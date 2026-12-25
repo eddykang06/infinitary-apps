@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FACT_GAP } from "./factGap.ts";
 import { dateTimeFormat } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated";
 import { type TaskStatusInput, type TaskStatusReading, waitChainWords } from "./taskPresentation";
@@ -49,8 +50,11 @@ export function taskWaitText(
   // A wait with no next event says nothing of time (INF-6805's plan, item 3), and no
   // line estimates an end. The one exception is below: background work says when it
   // began, a fact that already happened.
-  const event = wait.next ? waitEventWords(wait.next.kind, wait.next.at, now, clock) : null;
-  const recorded = detail && wait.since !== undefined ? clock(wait.since) : null;
+  const event = wait.next
+    ? `${words[wait.next.kind]}${wait.next.at <= now ? " was due" : ""} ${clock(wait.next.at)}`
+    : null;
+  const recorded =
+    detail && wait.since !== undefined ? `${FACT_GAP}wait recorded ${clock(wait.since)}` : "";
   // A lone task wait whose line goes further, or ends in a hold, says where
   // it stops in place of its label, as the tile does (INF-5578).
   if (line) {
@@ -65,38 +69,7 @@ export function taskWaitText(
   // language is left with the English label.
   if (wait.kind === "job" && !event && wait.since !== undefined)
     return m.taskWaitBackgroundRunningSince({ time: clock(wait.since) });
-  if (event && recorded) return m.taskWaitLineRecorded({ label, event, time: recorded });
-  if (event) return m.taskWaitLine({ label, event });
-  if (recorded) return m.taskWaitLabelRecorded({ label, time: recorded });
-  return label;
-}
-
-type WaitEventKind = NonNullable<TaskWait["next"]>["kind"] | "events";
-
-const WAIT_EVENT_WORDS: Record<WaitEventKind, (time: string) => string> = {
-  "next-read": (time) => m.taskWaitNextRead({ time }),
-  "check-back": (time) => m.taskWaitNextCheckBack({ time }),
-  reset: (time) => m.taskWaitNextReset({ time }),
-  start: (time) => m.taskWaitNextStart({ time }),
-  events: (time) => m.taskWaitNextEvents({ time }),
-};
-
-const WAIT_DUE_WORDS: Record<WaitEventKind, (time: string) => string> = {
-  "next-read": (time) => m.taskWaitDueRead({ time }),
-  "check-back": (time) => m.taskWaitDueCheckBack({ time }),
-  reset: (time) => m.taskWaitDueReset({ time }),
-  start: (time) => m.taskWaitDueStart({ time }),
-  events: (time) => m.taskWaitDueEvents({ time }),
-};
-
-/** A wait's next event at the local clock; `events` names several kinds due at once. */
-function waitEventWords(
-  kind: WaitEventKind,
-  at: number,
-  now: number,
-  clock: (at: number) => string,
-): string {
-  return (at <= now ? WAIT_DUE_WORDS : WAIT_EVENT_WORDS)[kind](clock(at));
+  return `${[label, event].filter(Boolean).join(FACT_GAP)}${recorded}`;
 }
 
 /**
@@ -249,7 +222,7 @@ export function taskWaitStatus(
   return reason
     ? {
         ...reading,
-        reason: [reading.reason, reason].filter(Boolean).join(" · "),
+        reason: [reading.reason, reason].filter(Boolean).join(FACT_GAP),
       }
     : reading;
 }

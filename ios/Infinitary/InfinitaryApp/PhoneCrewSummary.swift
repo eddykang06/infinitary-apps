@@ -121,7 +121,7 @@ struct PhoneCrewSummary: View {
     private func reviewing(_ builderID: String) -> some View {
         let builder = tasks.first { $0.id == builderID }
         return keyRow(PhoneMessages.crewSummaryReviewing(), id: "crew-summary-reviewing") {
-            if let builder { keyButton(builder.key, task: builder) } else { Text(PhoneMessages.crewSummaryAnotherTask()).font(PhoneFont.micro) }
+            if let builder { keyButton(builder.key, task: builder) } else { Text(PhoneMessages.crewSummaryAnotherTask()).font(PhoneFont.caption) }
         }
     }
 
@@ -197,8 +197,8 @@ struct PhoneCrewSummary: View {
     }
 
     @ViewBuilder private func rows(_ facts: PhoneTaskFacts, now: Double) -> some View {
-        let project = PhoneWords.row([session.board?.projects.first { $0.id == task.projectId }?.name, task.place?.wordedWhere]
-            .compactMap { $0 }.filter { !$0.isEmpty }).joined()
+        let project = [session.board?.projects.first { $0.id == task.projectId }?.name, task.place?.wordedWhere].compactMap { $0 }.filter { !$0.isEmpty }
+            .joined(separator: PhoneWords.factGap)
         let plan = facts.status.mark == "done" || facts.status.mark == "dropped" ? nil : facts.plan.flatMap { $0.items.isEmpty ? nil : $0 }
         VStack(alignment: .leading, spacing: Self.rowGap) {
             factRow(PhoneMessages.uiTaskFactsTask()) {
@@ -226,9 +226,8 @@ struct PhoneCrewSummary: View {
                 let counts = PhoneTaskFacts.planCounts(plan.items)
                 factRow(PhoneMessages.uiTaskFactsProgress()) {
                     HStack(alignment: .firstTextBaseline, spacing: PhoneTheme.space2) {
-                        Text(counts.countWords()).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted).fixedSize()
-                        if counts.skipped > 0 { Text(PhoneMessages.uiTaskFactsPlanSkipped(count: counts.skipped)).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted).fixedSize() }
-                        Text("·").foregroundStyle(PhoneTheme.muted)
+                        Text(PhoneMessages.uiTaskFactsPlanCount(done: String(counts.done), total: String(counts.total))).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted).fixedSize()
+                        if counts.skipped > 0 { Text(PhoneMessages.uiTaskFactsPlanSkipped(count: counts.skipped)).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted).fixedSize() }
                         Text(counts.current ?? (counts.done == counts.total ? PhoneMessages.uiTaskFactsAllDone() : PhoneMessages.uiTaskFactsBetweenItems())).lineLimit(1)
                             .accessibilityIdentifier("crew-summary-plan")
                         Spacer(minLength: 0)
@@ -376,7 +375,7 @@ struct PhoneFooterRow: Layout {
 struct PhoneFactLabel: View {
     let text: String
     var body: some View {
-        Text(text).textCase(.uppercase).font(PhoneFont.label).tracking(PhoneFont.labelTracking).foregroundStyle(PhoneTheme.muted)
+        Text(text).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
     }
 }
 
@@ -567,7 +566,7 @@ struct PhoneSlotBadge: View {
         }
         HStack(spacing: 6) {
             PhoneSlotBars(slot: slot)
-            Text(label).textCase(.uppercase).font(PhoneFont.micro).fontWeight(.medium).tracking(PhoneFont.labelTracking).foregroundStyle(color)
+            Text(label).font(PhoneFont.caption).fontWeight(.medium).foregroundStyle(color)
         }
     }
 }

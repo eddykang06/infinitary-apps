@@ -1,4 +1,5 @@
 import { answerWaitWords } from "./cardLeave.ts";
+import { FACT_GAP } from "./factGap.ts";
 import { formatDate, formatTime } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { type RequiredActionStatus, stepAsksCaptain, stepWayBackWords } from "./requiredActions.ts";
@@ -99,17 +100,19 @@ export const PRESSING_STATUS = [
   "backlog",
 ] as const satisfies readonly TaskStatus[];
 
-/** Each status's word, in the language the process speaks. */
-const words: Record<TaskStatus, () => string> = {
-  backlog: m.taskStatusWordBacklog,
-  queued: m.taskStatusWordQueued,
-  starting: m.taskStatusWordStarting,
-  working: m.taskStatusWordWorking,
-  idle: m.taskStatusWordIdle,
-  interrupted: m.taskStatusWordInterrupted,
-  waiting: m.taskStatusWordWaiting,
-  done: m.taskStatusWordDone,
-  dropped: m.taskStatusWordDropped,
+/** The reason beside Backlog on started work that went back there (INF-2062). */
+export const STARTED_BACKLOG_REASON = "Started. Its work waits for your Start";
+
+const words: Record<TaskStatus, string> = {
+  backlog: "Backlog",
+  queued: "Queued",
+  starting: "Starting",
+  working: "Working",
+  idle: "Idle",
+  interrupted: "Interrupted",
+  waiting: "Waiting on you",
+  done: "Done",
+  dropped: "Dropped",
 };
 
 /**
@@ -340,7 +343,7 @@ export function waitRecordedTime(at: number, now: number): string {
 }
 
 export function taskStatusLabel(reading: TaskStatusReading): string {
-  return reading.reason ? `${reading.word} · ${reading.reason}` : reading.word;
+  return reading.reason ? `${reading.word}${FACT_GAP}${reading.reason}` : reading.word;
 }
 
 /**

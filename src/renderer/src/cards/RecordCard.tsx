@@ -1,5 +1,5 @@
 import type { DropTaskReview, TaskLifecycleOp } from "@shared/cards";
-import { type ReportSecretPlace, reportSecretPlaceSchema } from "@shared/hiddenSecrets";
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import { isSafeCardHref } from "@shared/linkify";
 import type { FrameTheme } from "@shared/plugins/frameDocument";
@@ -131,7 +131,7 @@ function deliveryWordsOf(detail: TaskDetail): string {
   return [
     ...(mode ? [DELIVERY_WORDS[mode] ?? mode] : []),
     ...(care ? [m.cardRecordCare({ care: RIGOR_LABELS[care] ?? care })] : []),
-  ].join(" · ");
+  ].join(FACT_GAP);
 }
 
 /**

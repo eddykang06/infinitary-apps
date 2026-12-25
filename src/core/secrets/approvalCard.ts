@@ -1,4 +1,5 @@
 import { SECRET_INSIDE_WORDS } from "@shared/secretInsideWords";
+import { FACT_GAP } from "@shared/factGap";
 import { secretName } from "@shared/secretNames";
 import {
   SECRET_APPROVAL_CARD_WORDS,
@@ -135,7 +136,7 @@ export function checkedFacts(
         ? words.inPlaceWindows
         : words.inPlace;
   const bound = (file: { path: string; sha256: string; copied: boolean }) =>
-    `${file.path} · ${placement(file)} · ${print(file.sha256)}`;
+    `${file.path}${FACT_GAP}${placement(file)}${FACT_GAP}${print(file.sha256)}`;
   return [
     ...(computer ? [{ name: words.computer, value: words.computerValue(computer) }] : []),
     { name: words.program, value: bound(facts.executable) },
@@ -143,13 +144,13 @@ export function checkedFacts(
       ? [
           {
             name: words.interpreter,
-            value: `${bound(facts.interpreter)}${facts.interpreter.arg ? ` · ${facts.interpreter.arg}` : ""}`,
+            value: `${bound(facts.interpreter)}${facts.interpreter.arg ? `${FACT_GAP}${facts.interpreter.arg}` : ""}`,
           },
         ]
       : []),
     ...facts.inputs.map((input) => ({
       name: words.file,
-      value: `${input.path} · ${words.input} · ${print(input.sha256)}`,
+      value: `${input.path}${FACT_GAP}${words.input}${FACT_GAP}${print(input.sha256)}`,
     })),
     { name: words.arguments, value: facts.argv.map(shellWord).join(" ") },
     { name: words.folder, value: facts.cwd },
@@ -188,20 +189,20 @@ export function brokerCheckedFacts(
   if (program) {
     const print = (sha256: string) => `${words.fingerprint} ${sha256.slice(0, FINGERPRINT_SHOWN)}`;
     const bound = (file: { path: string; sha256: string }) =>
-      `${file.path} · ${words.startsInPlace} · ${print(file.sha256)}`;
+      `${file.path}${FACT_GAP}${words.startsInPlace}${FACT_GAP}${print(file.sha256)}`;
     return [
       { name: words.program, value: bound(program.executable) },
       ...(program.interpreter
         ? [
             {
               name: words.interpreter,
-              value: `${bound(program.interpreter)}${program.interpreter.arg ? ` · ${program.interpreter.arg}` : ""}`,
+              value: `${bound(program.interpreter)}${program.interpreter.arg ? `${FACT_GAP}${program.interpreter.arg}` : ""}`,
             },
           ]
         : []),
       ...program.inputs.map((input) => ({
         name: words.file,
-        value: `${input.path} · ${words.readInPlace}`,
+        value: `${input.path}${FACT_GAP}${words.readInPlace}`,
       })),
       { name: words.arguments, value: program.argv.map(shellWord).join(" ") },
       { name: words.folder, value: program.cwd },
@@ -353,7 +354,10 @@ export function secretApprovalBody(
         row(words.request, text(run.operation));
   const checked = [
     ...use.secrets.map((secret) =>
-      row(SECRET_CHECKED_WORDS.secret, secretCheckedLine(identities, secret)),
+      row(
+        SECRET_CHECKED_WORDS.secret,
+        `${text(secretName(identities, secret.ref))}${FACT_GAP}<code>${text(secret.ref)}</code>${FACT_GAP}version ${secret.version}`,
+      ),
     ),
     // Each check reads as words; a path inside one wraps anywhere.
     ...use.facts.map((fact) => row(fact.name, text(fact.value))),
@@ -477,7 +481,7 @@ export function secretRowsBody(
     const checked = [
       ...use.secrets.map(
         (secret) =>
-          `<div><dt>${text(SECRET_CHECKED_WORDS.secret)}</dt><dd>${secretCheckedLine(identities, secret)}</dd></div>`,
+          `<div><dt>${text(SECRET_CHECKED_WORDS.secret)}</dt><dd>${text(secretName(identities, secret.ref))}${FACT_GAP}<code>${text(secret.ref)}</code>${FACT_GAP}version ${secret.version}</dd></div>`,
       ),
       ...use.facts.map(
         (fact) => `<div><dt>${text(fact.name)}</dt><dd>${text(fact.value)}</dd></div>`,
@@ -493,7 +497,7 @@ export function secretRowsBody(
       "</div>",
       `<ul class="secret-row-secrets" aria-label="${text(card.listSecrets)}">${secrets}</ul>`,
       `<p class="inf-ask-why">“${text(use.reason)}”</p>`,
-      `<p class="secret-row-task">${text(ask.task ? words.askedBy(ask.task) : card.askedApp)}${run.kind === "program" && run.computer ? ` · ${text(words.on(run.computer))}` : ""}</p>`,
+      `<p class="secret-row-task">${text(ask.task ? words.askedBy(ask.task) : card.askedApp)}${run.kind === "program" && run.computer ? `${FACT_GAP}${text(words.on(run.computer))}` : ""}</p>`,
       run.kind === "program" && run.inside
         ? `<p class="secret-row-task"><b>${text(SECRET_INSIDE_WORDS.label)}</b> ${text(SECRET_INSIDE_WORDS.of(run.inside, use.secrets.length > 1))}</p>`
         : "",
