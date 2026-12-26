@@ -226,7 +226,7 @@ struct PhoneCrewSummary: View {
                 let counts = PhoneTaskFacts.planCounts(plan.items)
                 factRow(PhoneMessages.uiTaskFactsProgress()) {
                     HStack(alignment: .firstTextBaseline, spacing: PhoneTheme.space2) {
-                        Text(PhoneMessages.uiTaskFactsPlanCount(done: String(counts.done), total: String(counts.total))).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted).fixedSize()
+                        Text(counts.countWords()).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted).fixedSize()
                         if counts.skipped > 0 { Text(PhoneMessages.uiTaskFactsPlanSkipped(count: counts.skipped)).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted).fixedSize() }
                         Text(counts.current ?? (counts.done == counts.total ? PhoneMessages.uiTaskFactsAllDone() : PhoneMessages.uiTaskFactsBetweenItems())).lineLimit(1)
                             .accessibilityIdentifier("crew-summary-plan")
