@@ -419,7 +419,7 @@
       },
       {
         "on": [
-          "ar-XB home/board-wait-dot",
+          "ar-XB home/board-wait-gap",
           "ar-XB home/card-action-feedback-accounts",
           "ar-XB home/card-overlay-message-alone",
           "ar-XB home/first-launch-remote-off",
@@ -433,7 +433,7 @@
           "ar-XB home/record-read-again",
           "ar-XB home/top-bar-pill-room",
           "en-XA home/first-launch-remote-off",
-          "pl home/board-wait-dot",
+          "pl home/board-wait-gap",
           "pl home/card-action-feedback-accounts",
           "pl home/card-overlay-message-alone",
           "pl home/first-launch-remote-off",
@@ -1347,7 +1347,7 @@
       },
       {
         "on": [
-          "en-XA home/board-wait-dot",
+          "en-XA home/board-wait-gap",
           "en-XA home/card-overlay-message-alone",
           "en-XA home/language-record",
           "en-XA home/load-clock",
