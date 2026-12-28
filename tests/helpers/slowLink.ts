@@ -88,7 +88,8 @@ export type LinkWay = "to the home" | "from the home";
  * A link that carries every byte in order, late: `roundTripMs` there and
  * back, and `loss` of what is sent, by `seed`, waits a round trip and the
  * least retransmission wait (200 ms) more, with all behind it, as TCP holds
- * what follows a lost packet. A way may be held, so a journey reads what the
+ * what follows a lost packet. An end that closes is heard of the same way,
+ * after all it sent. A way may be held, so a journey reads what the
  * window shows with no answer on its way, and the link cut.
  */
 export async function distantLink(
@@ -101,24 +102,30 @@ export async function distantLink(
   const carriers = new Set<() => void>();
   const ends = new Set<() => void>();
   const carry = (way: LinkWay, from: Socket, to: Socket) => {
-    const waiting: { chunk: Buffer; at: number }[] = [];
+    const waiting: { arrive: () => void; at: number }[] = [];
     let timer: NodeJS.Timeout | undefined;
     let before = 0;
+    let stopped = false;
     const send = () => {
       clearTimeout(timer);
       while (!held.has(way) && waiting[0] && waiting[0].at <= performance.now())
-        to.write(waiting.shift()?.chunk as Buffer);
+        waiting.shift()?.arrive();
       if (!held.has(way) && waiting[0])
         timer = setTimeout(send, Math.max(1, waiting[0].at - performance.now()));
     };
-    from.on("data", (chunk: Buffer) => {
+    const leave = (arrive: () => void) => {
+      if (stopped) return;
       const late = roundTripMs / 2 + (random() < loss ? roundTripMs + 200 : 0);
       before = Math.max(before, performance.now() + late);
-      waiting.push({ chunk, at: before });
+      waiting.push({ arrive, at: before });
       send();
-    });
+    };
+    from.on("data", (chunk: Buffer) => leave(() => to.write(chunk)));
+    from.on("close", () => leave(() => to.end()));
     carriers.add(send);
     return () => {
+      stopped = true;
+      waiting.length = 0;
       clearTimeout(timer);
       carriers.delete(send);
     };
@@ -137,8 +144,11 @@ export async function distantLink(
     };
     ends.add(end);
     for (const socket of [device, upstream]) {
-      socket.on("close", end);
-      socket.on("error", end);
+      socket.on("close", () => {
+        if (device.closed && upstream.closed) end();
+      });
+      // A socket that fails closes too, and the other end hears of that.
+      socket.on("error", () => {});
     }
   });
   server.listen(0, "127.0.0.1");
