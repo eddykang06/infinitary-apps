@@ -483,10 +483,6 @@ export class FirstmateAgent {
         this.events.turnInterrupted();
         this.sourceRead.turnEnded();
       },
-      onMessage: () =>
-        this.running
-          ? this.turn.liveCaptain !== undefined || this.turn.read.size > 0
-          : this.steers.held.length > 0,
       drain: () => void this.drainInbox(),
     });
     options.supervisor.setFirstmateHooks({
@@ -1773,14 +1769,8 @@ export class FirstmateAgent {
     if (admitted) void this.drainInbox();
   }
 
-  /**
-   * One watchdog pass over the orchestrator's own turn, on the supervisor's
-   * shared tick: the windows' quiet line, then the 10-minute feed line and
-   * 20-minute card a crewmate gets.
-   */
   checkQuiet(now: number): void {
-    this.quiet.check(now, this.isBusy(), this.stop.interruptible()?.id);
-    this.stop.offer.look(now);
+    this.stop.checkQuiet(now, this.isBusy());
   }
 
   /** Every drain of the lane, its own coalescing re-poke included, passes here (`FirstmateLane.drainInbox`). */

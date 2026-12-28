@@ -58,8 +58,6 @@ export type FirstmateStopHost = {
   release(): void;
   /** The interrupted turn is closed: what the agent kept of it goes. */
   closed(): void;
-  /** The turn, or the opening, holds a message of the person's. */
-  onMessage(): boolean;
   drain(): void;
 };
 
@@ -86,7 +84,7 @@ export class FirstmateStop {
       now: () => host.now(),
       interruptible: () => this.interruptible(),
       stopping: () => this.stopping(),
-      onMessage: () => host.onMessage(),
+      onMessage: () => this.onMessage(),
       quietMinutes: (startedAt, now) => host.quiet.quietMinutes(startedAt, now),
       tell: (turn) => host.options.turnTold?.(turn),
     });
@@ -176,6 +174,24 @@ export class FirstmateStop {
     this.host.turn.interrupted = undefined;
     this.host.options.broadcastEvent({ type: "firstmate_state", busy: this.host.engaged() });
     this.host.drain();
+  }
+
+  /** The turn, or the opening, holds a message of the person's. */
+  private onMessage(): boolean {
+    const { turn, steers } = this.host;
+    return this.host.running()
+      ? turn.liveCaptain !== undefined || turn.read.size > 0
+      : steers.held.length > 0;
+  }
+
+  /**
+   * One watchdog pass over the first mate's own turn, on the supervisor's
+   * shared tick: the 10-minute feed line and 20-minute card a crewmate gets,
+   * then the windows' quiet line.
+   */
+  checkQuiet(now: number, busy: boolean): void {
+    this.host.quiet.check(now, busy, this.interruptible()?.id);
+    this.offer.look(now);
   }
 
   /** The turn the captain interrupted, until it has ended. */
