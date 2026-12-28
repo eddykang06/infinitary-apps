@@ -83,10 +83,15 @@ async function putWorker(bench: Bench): Promise<void> {
   await put(`${WORKER_HOME}/worker.sh`, await source("./worker.sh"));
   await put(`${WORKER_HOME}/attach.sh`, await source("../helpers/attach.sh"));
   await put(`${WORKER_HOME}/relay.sh`, await source("../helpers/relay.sh"));
+  await put(`${WORKER_HOME}/relay.pl`, await source("../helpers/relay.pl"));
   const task = { id: "task-1", instructions: "Say each step, then stop.", grants: [] };
   requireShape(task, "task.schema.json", "task");
   await put(`${WORKER_HOME}/task.json`, JSON.stringify(task));
 }
+
+/** A provider's own template may have no BusyBox, whose nc relay.sh needs. */
+const RELAY = `if nc --help 2>&1 | grep -q BusyBox; then exec sh ${WORKER_HOME}/relay.sh "$@"; fi
+exec perl ${WORKER_HOME}/relay.pl "$@"`;
 
 const WORKER_VALUES = {
   WORKENV_TASK: `${WORKER_HOME}/task.json`,
@@ -375,7 +380,9 @@ const numbered: Check[] = [
       const relay = async (service: string, inside: number) => {
         const { child, ended } = await bench.start(id, [
           "sh",
-          `${WORKER_HOME}/relay.sh`,
+          "-c",
+          RELAY,
+          "relay",
           service,
           String(inside),
         ]);
