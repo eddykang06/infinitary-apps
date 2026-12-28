@@ -95,7 +95,8 @@ const FIELDS: Value[][] = [
     },
   ],
   [
-    { spec: {} },
+    // worker-environments/README.md, "The environment spec": a spec that names no network asks for none.
+    { spec: {}, refused: guestsRefuse("network.egress") },
     { spec: { network: { egress: "none" } }, refused: guestsRefuse("network.egress") },
     { spec: { network: { egress: "open" } } },
     { spec: { network: { egress: { allow: ["example.com"] } } }, refused: "network.egress" },
