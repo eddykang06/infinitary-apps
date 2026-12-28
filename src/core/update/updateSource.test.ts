@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fileRequestsSettled } from "../../../tests/helpers/fileRequests";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { downloadUpdate, UpdateChecksumProblem } from "./updateDownload";
 import { githubTwin, worthMoving } from "./updateSource";
@@ -99,19 +100,6 @@ function answer(how: Answer, signal: AbortSignal | null | undefined): Response {
 }
 
 /**
- * Lets the download run until it waits on the clock alone: no file request
- * under way for several turns, since each one's end can start the next.
- */
-async function settled() {
-  for (let quiet = 0; quiet < 10; ) {
-    await new Promise((resolve) => setImmediate(resolve));
-    quiet = process.getActiveResourcesInfo().some((name) => name.startsWith("FSReq"))
-      ? 0
-      : quiet + 1;
-  }
-}
-
-/**
  * Runs one update with each place's answers in turn, the last one repeating;
  * `speeds` is each place's bytes a second in a speed test. Time passes only
  * as the download waits, up to `limitSeconds`; one still waiting then has
@@ -157,10 +145,10 @@ async function update(options: {
     },
   );
   const limit = started + (options.limitSeconds ?? 120) * 1000;
-  await settled();
+  await fileRequestsSettled();
   while (outcome === "waiting" && performance.now() < limit) {
     await vi.advanceTimersByTimeAsync(1000);
-    await settled();
+    await fileRequestsSettled();
   }
   const run = { outcome: outcome as "kept" | "waiting" | Error, asked: [...asked], file };
   over.abort(new TypeError("terminated"));

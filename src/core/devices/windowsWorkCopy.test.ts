@@ -7,6 +7,7 @@ import { remoteLoginWords } from "@shared/remoteLogin";
 import { WINDOWS_WORK_COPY_CHANGE } from "@shared/workUpdate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HOME_APP, stops, world } from "../../../tests/helpers/computerUpdateWorld";
+import { fileRequestsSettled } from "../../../tests/helpers/fileRequests";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { accessLists, windowsZip, zipTar } from "../../../tests/helpers/windowsZip";
 import { changesWithout } from "../connection/contractChanges";
@@ -191,9 +192,10 @@ describe("a Windows PC whose work keeps its own copy", () => {
     }).then((got) => {
       answer = got;
     });
+    await fileRequestsSettled();
     for (let second = 0; second < 90 && !answer; second++) {
       await vi.advanceTimersByTimeAsync(1000);
-      for (let turn = 0; turn < 20; turn++) await new Promise((resolve) => setImmediate(resolve));
+      await fileRequestsSettled();
     }
     expect(answer).toMatchObject({ fallback: "failed", total: 450_000_000 });
     await done;
