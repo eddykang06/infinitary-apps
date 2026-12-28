@@ -1,5 +1,6 @@
 import type { DecisionAnswer, DecisionQuestion } from "@shared/decisions";
 import { nativeServing } from "../../src/core/decisions/decisionModel";
+import { READING_QUESTION_VERSION } from "../../src/core/decisions/mergeQuestion";
 import { type MergeWords, WORDS_QUESTION_VERSION } from "../../src/core/decisions/mergeWords";
 import type { AppDatabase } from "../../src/core/storage/db";
 
@@ -65,4 +66,20 @@ export function beforeWordsQuestion(db: AppDatabase, otherFacts: boolean): void 
        '$.contextSha',CASE WHEN ? THEN 'other facts' ELSE json_extract(facts_json,'$.contextSha') END)
      WHERE kind='merge' AND facts_json IS NOT NULL`,
   ).run(`+${WORDS_QUESTION_VERSION}`, otherFacts ? 1 : 0);
+}
+
+/**
+ * Leaves the ledger as an update to the risk reading question finds it: no
+ * reading of any direction's risk rule, and answers an earlier version of that
+ * question gave.
+ */
+export function beforeReadingQuestion(db: AppDatabase): void {
+  db.prepare("DELETE FROM decisions WHERE kind='merge-reading' AND rule LIKE ?").run(
+    `%${READING_QUESTION_VERSION}`,
+  );
+  db.prepare(
+    `UPDATE decisions SET facts_json=json_set(facts_json,
+       '$.version',replace(json_extract(facts_json,'$.version'),?,'reading1'))
+     WHERE kind='merge' AND facts_json IS NOT NULL`,
+  ).run(READING_QUESTION_VERSION);
 }

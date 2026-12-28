@@ -60,6 +60,7 @@ function readingWords(value: string): string | null {
     none: m.mergeReadingNone,
     "merge-all-low": m.mergeReadingAllLow,
     "merge-no-high": m.mergeReadingNoHigh,
+    "merge-all-low-or-reviewed-no-high": m.mergeReadingAllLowOrReviewed,
     "ask-any-high": m.mergeReadingAskAnyHigh,
     "ask-not-all-low": m.mergeReadingAskNotAllLow,
     unsure,

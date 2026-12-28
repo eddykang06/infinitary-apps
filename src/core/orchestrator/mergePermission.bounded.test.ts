@@ -17,21 +17,35 @@
  *    neither made nor left to the person, unless what was already read leaves it
  *    to the person (INF-20895's report: at the first start of an update,
  *    approvals ended before that read).
+ * 5. A direction that gives two risk rules joined by "or" merges a change that
+ *    meets either: every dimension rated low, or none rated high and a Careful
+ *    review passed for that very version. A change that meets neither is left
+ *    to the person, and so is one whose ratings were not declared (INF-21138's
+ *    goal: a direction for plan-approved work gave these two rules, no reading
+ *    held both, and every merge under it asked).
  *
  * A bounded check of the real `MergeDirections`, ledger and merge gate with a
  * stand-in decision model: two directions with every reading of their words,
  * every answer to the merge question, and every setting that may merge.
  */
+import { RISK_DIMENSIONS, type RiskDeclaration, type RiskLevel } from "@shared/cards";
 import type { DecisionAnswer } from "@shared/decisions";
+import type { Rigor } from "@shared/rigor";
 import { expect, it } from "vitest";
 import { fakeCrewmate, setup } from "../../../tests/helpers/crewHarness";
-import { beforeWordsQuestion, wordsRead } from "../../../tests/helpers/mergeReadings";
+import {
+  beforeReadingQuestion,
+  beforeWordsQuestion,
+  wordsRead,
+} from "../../../tests/helpers/mergeReadings";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import type { ComputerCopiesSide } from "../computers/copies";
 import { nativeServing } from "../decisions/decisionModel";
-import type { MergeDirection } from "../decisions/mergeQuestion";
+import type { MergeDirection, RadarReading } from "../decisions/mergeQuestion";
 import type { MergeWords } from "../decisions/mergeWords";
 import { DecisionStore } from "../storage/decisionStore";
+import type { TaskDelivery } from "../storage/taskRecords";
 import { seedTask } from "../tasks/seedTask";
 import { seedProject } from "../workspace/seedProject";
 import { MergeDirections } from "./mergeDirections";
@@ -103,9 +117,13 @@ function harness() {
   const at = {
     directions: [] as MergeDirection[],
     words: {} as Record<string, Read>,
+    /** The risk rule each direction's words give; one not listed names no rating. */
+    rules: {} as Record<string, RadarReading | "failed">,
     answer: ANSWERS[0] as (typeof ANSWERS)[number],
     /** What an answer about a direction's words waits for. */
     hear: Promise.resolve(),
+    /** What an answer about a direction's risk rule waits for. */
+    rate: Promise.resolve(),
   };
   const owner = () =>
     new MergeDirections(
@@ -132,15 +150,16 @@ function harness() {
               return { merge: { ...at.answer, version: serving.versions.merge ?? "" } };
             const id = (JSON.parse(String(state.facts.direction)) as { id: string }).id.slice(2);
             if (questions.words) await at.hear;
-            return (
-              wordsRead(questions, at.words[id]) ?? {
-                reading: {
-                  value: "none",
-                  outcome: "answered",
-                  version: serving.versions.reading ?? "",
-                },
-              }
-            );
+            const said = wordsRead(questions, at.words[id]);
+            if (said) return said;
+            await at.rate;
+            const version = serving.versions.reading ?? "";
+            const rule = at.rules[id] ?? "none";
+            if (rule === "failed")
+              return { reading: { value: "unsure", outcome: "failed", version } };
+            // As the question asks: a rule no option states is unsure.
+            const value = Object.hasOwn(questions.reading?.criteria ?? {}, rule) ? rule : "unsure";
+            return { reading: { value, outcome: "answered", version } };
           },
         },
       },
@@ -436,4 +455,265 @@ it("keeps leaving a merge to the person after another fact changes, until the di
   expect(merges(directions, record)).toBe(false);
   at.directions = [TESTS];
   expect(merges(directions, record)).toBe(true);
+});
+
+/** Rule 5's direction, in words like the ones no reading held (INF-21138). */
+const EITHER: MergeDirection = {
+  ...TESTS,
+  text: "In meter, a pull request from a plan I approved merges on its own once its checks pass, when either: 1. every risk dimension is low; or 2. every dimension is low or medium, none is high, and the change passed a Careful review.",
+};
+const EITHER_RULE = "merge-all-low-or-reviewed-no-high" as RadarReading;
+
+const rated = (levels: Partial<Record<keyof RiskDeclaration, RiskLevel>>, rest: RiskLevel) =>
+  Object.fromEntries(
+    RISK_DIMENSIONS.map((dimension) => [
+      dimension,
+      { level: levels[dimension] ?? rest, why: "As the crewmate rated it" },
+    ]),
+  ) as RiskDeclaration;
+
+/** None declared, every dimension at one level, each one alone above low, and one high among mediums. */
+const RATINGS: (RiskDeclaration | undefined)[] = [
+  undefined,
+  ...(["low", "medium", "high"] as const).map((level) => rated({}, level)),
+  ...RISK_DIMENSIONS.flatMap((dimension) =>
+    (["medium", "high"] as const).map((level) => rated({ [dimension]: level }, "low")),
+  ),
+  rated({ sensitivity: "high" }, "medium"),
+];
+
+const EARLIER = "7d793037a0760186574b0282f2f435e7a1b2c3d4";
+const CARES = ["quick", "standard", "reviewed"] as const satisfies readonly Rigor[];
+const REVIEWS: Record<string, Partial<TaskDelivery>> = {
+  "no review": {},
+  "passed this version": { reviewVerdict: "pass", reviewSha: HEAD },
+  "had findings": { reviewVerdict: "findings", reviewSha: HEAD },
+  "was blocked": { reviewVerdict: "blocked", reviewSha: HEAD },
+  "passed an earlier version": { reviewVerdict: "pass", reviewSha: EARLIER },
+  "passed an earlier version of the same change": {
+    reviewVerdict: "pass",
+    reviewSha: EARLIER,
+    reviewChange: "the-export-dates",
+    versionReadings: { [HEAD]: "the-export-dates" },
+  },
+};
+type Reviewed = { care: Rigor; review: string };
+const REVIEWED: Reviewed[] = CARES.flatMap((care) =>
+  Object.keys(REVIEWS).map((review) => ({ care, review })),
+);
+
+/** Rule 5, from its words alone. */
+function meetsEither(risk: RiskDeclaration | undefined, { care, review }: Reviewed): boolean {
+  const levels = Object.values(risk ?? {}).map((rating) => rating.level);
+  if (levels.length < RISK_DIMENSIONS.length) return false;
+  if (levels.every((level) => level === "low")) return true;
+  return !levels.includes("high") && care === "reviewed" && review === "passed this version";
+}
+
+function setReviewed(
+  h: ReturnType<typeof harness>["h"],
+  id: string,
+  { care, review }: Reviewed,
+): void {
+  h.tasks.updateFields(id, { policies: { rigor: care } }, "firstmate");
+  seedDelivery(h.tasks, id, {
+    reviewVerdict: undefined,
+    reviewSha: undefined,
+    reviewChange: undefined,
+    versionReadings: undefined,
+    ...REVIEWS[review],
+  });
+}
+
+const levelsOf = (risk: RiskDeclaration | undefined) =>
+  risk ? RISK_DIMENSIONS.map((dimension) => risk[dimension].level).join(" ") : "none declared";
+
+it("merges under a direction with two risk rules exactly when either is met and nothing else asks, for every rating, care, review, ban and answer", async () => {
+  const { h, at, owner, task, merges } = harness();
+  at.directions = [EITHER, BILLING];
+  at.rules = { [EITHER.id]: EITHER_RULE };
+  const wrong: string[] = [];
+  let cases = 0;
+  let merged = 0;
+  for (const billing of ["nothing", "bans-some", "bans-all"] as const) {
+    at.words = { [EITHER.id]: "permits", [BILLING.id]: billing };
+    at.directions = [EITHER, { ...BILLING, text: `${BILLING.text} Read as ${billing}.` }];
+    const directions = owner();
+    await directions.readAhead();
+    for (const setting of ["asks first", "set at start"] as const)
+      for (const answer of ANSWERS.filter(({ value }) => !value.endsWith(BILLING.id)))
+        for (const reviewed of REVIEWED)
+          for (const risk of RATINGS) {
+            at.answer = answer;
+            const record = task(setting);
+            setReviewed(h, record().id, reviewed);
+            await directions.offer(record(), undefined, CARD, risk);
+            const may = mayMerge(setting, at.words, answer) && meetsEither(risk, reviewed);
+            const does = merges(directions, record);
+            if (does !== may)
+              wrong.push(
+                `${JSON.stringify({ setting, billing, answer, ...reviewed })} rated ${levelsOf(risk)} ${does ? "merged" : "asked"}`,
+              );
+            if (may) merged++;
+            cases++;
+          }
+  }
+  expect(wrong.slice(0, 5)).toEqual([]);
+  expect(cases).toBe(3 * 2 * 6 * 18 * RATINGS.length);
+  // Worked out by hand: 18 ways to be all low and 8 to be rated medium with the review passed are
+  // 26. Asking first, one answer names the direction, under the two readings that ban nothing sure.
+  // Set at start, five answers do not ask where nothing is banned, two where some merges are.
+  expect(merged).toBe(26 * (2 + 5 + 2));
+});
+
+/** A change rated each way rule 5 tells apart, and one nobody rated. */
+const RATED = [undefined, rated({}, "low"), rated({ undo: "medium" }, "low"), rated({}, "high")];
+
+/**
+ * The review can change while the merge card is up, at the same version: a
+ * second review finds a fault, a pass is taken back or the care is lowered.
+ * Neither way the app merges by itself may then use the pass the offer read.
+ */
+it("merges under two risk rules only while the review it rests on still stands, for every review before and after the offer", async () => {
+  const { h, at, owner, task, merges } = harness();
+  at.directions = [EITHER];
+  at.words = { [EITHER.id]: "permits" };
+  at.rules = { [EITHER.id]: EITHER_RULE };
+  const directions = owner();
+  await directions.readAhead();
+  const wrong: string[] = [];
+  let cases = 0;
+  let merged = 0;
+  for (const setting of ["asks first", "set at start"] as const)
+    for (const risk of RATED)
+      for (const before of REVIEWED)
+        for (const after of REVIEWED) {
+          const record = task(setting);
+          setReviewed(h, record().id, before);
+          await directions.offer(record(), undefined, CARD, risk);
+          setReviewed(h, record().id, after);
+          const stands = meetsEither(risk, before) && meetsEither(risk, after);
+          const does = merges(directions, record);
+          // An approval under the direction itself asks again once any fact it read changed.
+          const may = setting === "set at start" || before === after ? stands : does && stands;
+          if (does !== may)
+            wrong.push(
+              `${JSON.stringify({ setting, before, after })} rated ${levelsOf(risk)} ${does ? "merged" : "asked"}`,
+            );
+          if (does && setting === "set at start") merged++;
+          cases++;
+        }
+  expect(wrong.slice(0, 5)).toEqual([]);
+  expect(cases).toBe(2 * RATED.length * 18 * 18);
+  // Every pair of reviews where all are low, and the one pair that passed this version both times.
+  expect(merged).toBe(18 * 18 + 1);
+});
+
+/**
+ * A merge set at start that no offer compared with the direction's risk rule,
+ * as when the offer could not record its answer: its ratings were never
+ * declared, so it meets no rule that merges by them.
+ */
+it("holds a merge set at start that was never offered unless the direction names no risk rating, and settles nothing while that is first read", async () => {
+  const wrong: string[] = [];
+  const RULES = ["none", "merge-all-low", "merge-no-high", EITHER_RULE, "ask-any-high"] as const;
+  let cases = 0;
+  for (const rule of [...RULES, "unsure", "failed"] as const)
+    for (const reviewed of REVIEWED) {
+      const { h, at, owner, task, merges } = harness();
+      at.directions = [EITHER];
+      at.words = { [EITHER.id]: "permits" };
+      at.rules = { [EITHER.id]: rule };
+      const label = JSON.stringify({ rule, ...reviewed });
+      const directions = owner();
+      const record = task("set at start");
+      setReviewed(h, record().id, reviewed);
+      if (merges(directions, record)) wrong.push(`${label} merged before it was read`);
+      let rate = () => {};
+      at.rate = new Promise((resolve) => (rate = resolve));
+      const reading = directions.readAhead();
+      const heard = directions.heard(record());
+      await heard;
+      const waits = directions.current(record(), undefined, HEAD) === "checking";
+      if (!waits || merges(directions, record) || !directions.heard(record()))
+        wrong.push(`${label} was settled while its risk rule was read`);
+      rate();
+      await reading;
+      if (merges(directions, record) !== (rule === "none")) wrong.push(`${label} once it was read`);
+      if (directions.current(record(), undefined, HEAD) === "checking")
+        wrong.push(`${label} still waits once it was read`);
+      cases++;
+    }
+  expect(wrong.slice(0, 5)).toEqual([]);
+  expect(cases).toBe(7 * 18);
+});
+
+/**
+ * An update that reads the directions' risk rules anew answers no merge by
+ * itself: an approval given under one risk rule goes on, and a merge left to
+ * the person because no reading held its two rules stays with them until it is
+ * offered again, when it merges if it meets either.
+ */
+it("changes no standing answer when an update reads risk rules anew, and lets a new offer merge by them, for every rule, rating, review and answer", async () => {
+  const { h, at, owner, task, merges } = harness();
+  const wrong: string[] = [];
+  const reviews = [
+    { care: "standard", review: "no review" },
+    { care: "reviewed", review: "passed this version" },
+  ] as const;
+  const quiet: MergeDirection = { ...BILLING, text: "In meter, write billing notes in English." };
+  const answers = ["merge:d:d-tests", "ask:d:d-tests", "none", "unsure"];
+  let cases = 0;
+  let released = 0;
+  for (const setting of ["asks first", "merges by itself", "set at start"] as const)
+    for (const rule of ["none", "merge-all-low", "merge-no-high", EITHER_RULE] as const)
+      for (const risk of RATED)
+        for (const reviewed of reviews)
+          for (const value of answers) {
+            const label = JSON.stringify({ setting, rule, value, ...reviewed });
+            const direction = { ...EITHER, text: `${EITHER.text} ${label} ${levelsOf(risk)}` };
+            const met = {
+              none: true,
+              "merge-all-low": !!risk && meetsEither(risk, { care: "standard", review: "" }),
+              "merge-no-high": !!risk && !levelsOf(risk).includes("high"),
+              [EITHER_RULE]: meetsEither(risk, reviewed),
+            }[rule as string];
+            const may = (met: boolean | undefined) =>
+              setting === "asks first"
+                ? value === "merge:d:d-tests" && !!met
+                : value !== "ask:d:d-tests" && (setting === "merges by itself" || !!met);
+            const check = (when: string, expected: boolean) => {
+              const does = merges(owner(), record);
+              if (does !== expected)
+                wrong.push(`${label} rated ${levelsOf(risk)} ${when} ${does ? "merged" : "asked"}`);
+            };
+            const record = task(setting);
+            setReviewed(h, record().id, reviewed);
+            at.directions = [direction];
+            at.words = { [direction.id]: "permits", [quiet.id]: "nothing" };
+            at.answer = { value, outcome: "answered" };
+            // The earlier question had no option for two rules, so it kept them as unsure.
+            at.rules = { [direction.id]: rule === EITHER_RULE ? "unsure" : rule };
+            await owner().offer(record(), undefined, CARD, risk);
+            beforeReadingQuestion(h.db);
+            const stood = may(rule === EITHER_RULE ? false : met);
+            check("before the rule was read anew", stood);
+
+            at.rules = { [direction.id]: rule };
+            await owner().readAhead();
+            check("once it was read anew", stood);
+            at.directions = [direction, quiet];
+            await owner().readAhead();
+            // An approval under the direction itself asks again once another fact changed.
+            check("after another direction came", stood && setting !== "asks first");
+            await owner().offer(record(), undefined, CARD, risk);
+            check("once offered again", may(met));
+            if (may(met) && !stood) released++;
+            cases++;
+          }
+  expect(wrong.slice(0, 5)).toEqual([]);
+  expect(cases).toBe(3 * 4 * RATED.length * 2 * 4);
+  // All low either way, or one medium with the review passed: 3 under one answer where the project
+  // asks first and under three where the merge was set at start.
+  expect(released).toBe(3 * (1 + 3));
 });

@@ -11,8 +11,9 @@
  * `answerAsks`, which settleOwners.startSetMerge.test.ts drives end to end.
  *
  * A bounded check: every declared rating on every dimension (3^7, and none
- * declared), every reading the reading question can keep or not keep, every
- * kind of answer and every way the cited direction can stand or not.
+ * declared), with and without a Careful review passed for the offered version,
+ * every reading the reading question can keep or not keep, every kind of
+ * answer and every way the cited direction can stand or not.
  */
 import { RISK_DIMENSIONS, type RiskDeclaration, type RiskLevel } from "@shared/cards";
 import type { DecisionAnswer } from "@shared/decisions";
@@ -47,6 +48,7 @@ const READINGS: (RadarReading | undefined)[] = [
   "unsure",
   "merge-all-low",
   "merge-no-high",
+  "merge-all-low-or-reviewed-no-high",
   "ask-any-high",
   "ask-not-all-low",
   ...RISK_DIMENSIONS.map((dimension) => `ask-high-${dimension}` as const),
@@ -78,14 +80,23 @@ const DIRECTIONS: [string, MergeDirection | undefined][] = [
   ["retired", undefined],
 ];
 
-/** Whether the change's ratings let the reading's rule merge or make it ask, from its words. */
-function ruleHolds(reading: RadarReading, risk: RiskDeclaration | undefined): boolean {
+/** Whether the reading's rule leaves the change to the person, from its words. */
+function ruleHolds(
+  reading: RadarReading,
+  risk: RiskDeclaration | undefined,
+  reviewed: boolean,
+): boolean {
   const levels = risk ? RISK_DIMENSIONS.map((dimension) => risk[dimension].level) : undefined;
   switch (reading) {
     case "merge-all-low":
       return !levels || levels.some((level) => level !== "low");
     case "merge-no-high":
       return !levels || levels.includes("high");
+    case "merge-all-low-or-reviewed-no-high":
+      return (
+        !levels ||
+        (!levels.every((level) => level === "low") && (levels.includes("high") || !reviewed))
+      );
     case "ask-any-high":
       return !levels || levels.includes("high");
     case "ask-not-all-low":
@@ -101,22 +112,26 @@ function ruleHolds(reading: RadarReading, risk: RiskDeclaration | undefined): bo
 it("holds a start-set merge only for the cited direction's own exception or risk rule, for every rating, reading, answer and direction", () => {
   let cases = 0;
   for (const risk of declarations())
-    for (const reading of READINGS)
-      for (const answer of ANSWERS)
-        for (const [state, current] of DIRECTIONS) {
-          const expected =
-            state !== "stands" ||
-            reading === undefined ||
-            reading === "unsure" ||
-            ruleHolds(reading, risk) ||
-            (answer?.outcome === "answered" && answer.value === `ask:d:${CITED.id}`);
-          const kept = { radar: reading, words: "permits" as const };
-          const held = startHold(CITED, current, kept, answer, risk, false) !== undefined;
-          if (held !== expected)
-            expect(held, JSON.stringify({ risk, reading, answer, state })).toBe(expected);
-          cases++;
-        }
-  expect(cases).toBe((LEVELS.length ** RISK_DIMENSIONS.length + 1) * 14 * 8 * 5);
+    for (const reviewed of [false, true])
+      for (const reading of READINGS)
+        for (const answer of ANSWERS)
+          for (const [state, current] of DIRECTIONS) {
+            const expected =
+              state !== "stands" ||
+              reading === undefined ||
+              reading === "unsure" ||
+              ruleHolds(reading, risk, reviewed) ||
+              (answer?.outcome === "answered" && answer.value === `ask:d:${CITED.id}`);
+            const kept = { radar: reading, words: "permits" as const };
+            const held =
+              startHold(CITED, current, kept, answer, risk, false, reviewed) !== undefined;
+            if (held !== expected)
+              expect(held, JSON.stringify({ risk, reviewed, reading, answer, state })).toBe(
+                expected,
+              );
+            cases++;
+          }
+  expect(cases).toBe((LEVELS.length ** RISK_DIMENSIONS.length + 1) * 2 * 15 * 8 * 5);
 });
 
 const ALL_LOW = Object.fromEntries(
@@ -140,7 +155,8 @@ const WORDS_READ: (MergeWords | undefined)[] = [
  * cited a direction on how work is done, and the setting merged under it. A
  * merge set at start stands only while the cited direction's own words were
  * read as permitting merges, and no direction's ban holds it. The ratings are
- * the three an answer can turn on here: none declared, all low and one high.
+ * the three an answer can turn on here: none declared, all low and one high,
+ * none of which a review changes.
  */
 it("holds a start-set merge unless the cited direction's words permit merging and nothing bans it, for every words reading", () => {
   let cases = 0;
@@ -156,7 +172,7 @@ it("holds a start-set merge unless the cited direction's words permit merging an
                 (words === "permits" || words === "permits-bans-some") &&
                 radar !== undefined &&
                 radar !== "unsure" &&
-                !ruleHolds(radar, risk) &&
+                !ruleHolds(radar, risk, false) &&
                 !(answer?.outcome === "answered" && answer.value === `ask:d:${CITED.id}`);
               const hold = startHold(CITED, current, { radar, words }, answer, risk, banned);
               if ((hold === undefined) !== merges)
@@ -165,7 +181,7 @@ it("holds a start-set merge unless the cited direction's words permit merging an
                 );
               cases++;
             }
-  expect(cases).toBe(8 * 2 * 3 * 14 * 8 * 5);
+  expect(cases).toBe(8 * 2 * 3 * 15 * 8 * 5);
 });
 
 it("names why it holds: a ban, the direction moved, an unclear reading, words that permit nothing, its risk rule, or the question's ask", () => {

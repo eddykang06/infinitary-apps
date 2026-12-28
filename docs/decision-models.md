@@ -335,6 +335,14 @@ The listed uses are:
   whenever directions change and once this use is turned on,
   one request per direction asked three times with the majority kept,
   and a merge offer asks only for a direction it finds no kept reading for.
+  Words that give two risk rules joined by "or" have one reading of their own,
+  `merge-all-low-or-reviewed-no-high`:
+  a change merges when every dimension is low, reviewed or not,
+  and also when none is high and a Careful review passed.
+  Code checks that review itself (`MergeDirections.carefulPass`):
+  the task runs at Careful and its review passed the very version offered,
+  so a pass on an earlier version never counts, even one of the same change.
+  Any other second condition, such as a kind of change or someone's approval, has no reading, so the words read as unsure and its merges ask.
   What each direction's own words say about merging is a second question kept the same way (`wordsQuestion`, `WORDS_READING`, `src/core/decisions/mergeWords.ts`), and it is read before the first:
   they permit some merges, permit some and forbid others, only ask first, forbid the app some merges, forbid it every merge, or say nothing about merging, such as an order for screenshots.
   Words that let some changes merge and leave the others to ask first,
@@ -372,7 +380,8 @@ The listed uses are:
   a reasoned turn on a model Pi serves opens without the single word's output allowance,
   as a set or JSON answer does.
   Code still only makes the answer safer: a met ask reading asks, and a merge becomes unsure when its direction's reading is not met or any direction's reading is missing (`mergeChoice`).
-  A reading that got no answer fails the offer's answer, so the next offer asks again, and the recorded version names all three questions' versions, such as `merge15+reading11+words2`.
+  `mergePermission.bounded.test.ts` runs the whole path, from the readings to the merge gate, over every reading, answer, setting and review and a list of ratings, and `mergeQuestion.radar.test.ts` compares every declaration of ratings with every reading.
+  A reading that got no answer fails the offer's answer, so the next offer asks again, and the recorded version names all three questions' versions, such as `merge15+reading12+words2`.
   For an instructed batch rebuild the app measures the offered commit from the batch or practice version it was rebuilt on, excluding other members’ work; an ordinary change is measured against its merge destination.
   Showing the same version with unchanged card words and facts reuses the recorded answer without another model call or Activity line.
   An explicit abstention counts as an answer; a timeout or failed call does not, so the next offer tries again.

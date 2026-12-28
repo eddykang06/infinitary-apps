@@ -1,11 +1,6 @@
 import { readFileSync } from "node:fs";
 import { wordsSha } from "@core/decisions/mergeReadings";
-import {
-  mergeQuestion,
-  mergeState,
-  type RadarReading,
-  READING_QUESTION_VERSION,
-} from "@core/decisions/mergeQuestion";
+import { mergeQuestion, mergeState, type RadarReading } from "@core/decisions/mergeQuestion";
 import { fenced } from "@shared/outsideData";
 import { fixtures, sha, type Split, voted } from "./cases";
 import type { MergeCase } from "./metrics";
@@ -26,9 +21,8 @@ const invisible = new Set([
 ]);
 
 export function loadSplit(split: string, cases?: string, readingsFile?: string) {
-  // The saved readings are served beside each case, so they must be the app's own.
-  if (manifest.merge !== voted.merge || manifest.reading !== READING_QUESTION_VERSION)
-    throw Error("The study needs the votes and the reading question its manifest names");
+  if (manifest.merge !== voted.merge || manifest.reading !== voted.reading)
+    throw Error("The study needs the votes and the readings its manifest names");
   const part = manifest.splits.find((p) => p.split === split);
   if (!part && split !== "diagnostic" && split !== "private") throw Error("Unknown study split");
   const file =

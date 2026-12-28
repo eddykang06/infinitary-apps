@@ -25,6 +25,7 @@ import {
   type MergeReaders,
   type MergingSignIn,
   mergeAnswerVersion,
+  outsideRiskRule,
   readMergeQuestion,
   type StartHold,
   startHold,
@@ -219,13 +220,18 @@ function recheckEnd(changes: string, receipt: MergeReceipt | undefined): string 
 export class MergeDirections {
   private readonly pending = new Map<string, { head: string }>();
   /**
-   * Directions whose words on merging are out to be read for the first time:
-   * one may be a ban, so a setting merges nothing past it until that read
-   * ended. A read that failed holds nothing after it (`settingHeld`). Each
-   * read ahead keeps its own set, so one that ends never clears what another
-   * still reads, with what settles once its set was read (`heard`).
+   * Directions whose words on merging, or risk rule, are out to be read for the
+   * first time. The words may be a ban, so a setting merges nothing past them
+   * until that read ended; a risk rule holds only a merge set at start under
+   * that direction which no offer compared with it. A read of the words that
+   * failed holds nothing after it (`settingHeld`). Each read ahead keeps its
+   * own sets, so one that ends never clears what another still reads, with
+   * what settles once its set was read (`heard`).
    */
-  private readonly unheard = new Map<ReadonlySet<string>, Promise<void>>();
+  private readonly unheard = new Map<
+    ReadonlySet<string>,
+    { of: keyof MergeReaders; ended: Promise<void> }
+  >();
   private readonly readers: MergeReaders;
   private readonly reads: MergeQuestionReads;
   constructor(
@@ -271,8 +277,8 @@ export class MergeDirections {
    * Read each direction whose words have no kept reading yet, so a merge offer
    * finds every reading kept and asks only the merge question: run at start,
    * whenever a direction is added, revised or retired, and once the merge use
-   * is turned on. Nothing is read while it is off. Whether any direction's words on merging had
-   * no reading, since the merges those held (`unheard`) go on or end now.
+   * is turned on. Nothing is read while it is off. Whether any direction had a
+   * reading missing, since the merges those held (`unheard`) go on or end now.
    */
   async readAhead(): Promise<boolean> {
     if (!this.enabled() || !this.input.everyDirection) return false;
@@ -281,44 +287,54 @@ export class MergeDirections {
     // What the words say about merging comes first for all of them, since no
     // merge under a direction stands without it.
     const directions = this.input.everyDirection();
-    const { words, radar } = this.readers;
-    const kept = words.kept(directions);
-    const unheard = new Set(directions.filter((d) => !kept[d.id]).map(heardAs));
-    const found = unheard.size > 0;
-    let ended = () => {};
-    this.unheard.set(unheard, new Promise((resolve) => (ended = resolve)));
-    const read = async (reader: typeof words | typeof radar) => {
-      for (const d of directions) {
-        if (!this.enabled()) return;
-        await reader.readAhead(d, () => AbortSignal.timeout(MERGE_DECISION_DEADLINE_MS));
-        if (reader === words) unheard.delete(heardAs(d));
-      }
-    };
+    const passes = (["words", "radar"] as const).map((of) => {
+      const reader = this.readers[of];
+      const kept = reader.kept(directions);
+      const unread = new Set(directions.filter((d) => !kept[d.id]).map(heardAs));
+      let end = () => {};
+      this.unheard.set(unread, { of, ended: new Promise((resolve) => (end = resolve)) });
+      return { reader, unread, end };
+    });
+    const found = passes.some(({ unread }) => unread.size > 0);
     try {
-      await read(words);
+      for (const { reader, unread, end } of passes) {
+        for (const d of directions) {
+          if (!this.enabled()) return found;
+          await reader.readAhead(d, () => AbortSignal.timeout(MERGE_DECISION_DEADLINE_MS));
+          unread.delete(heardAs(d));
+        }
+        this.unheard.delete(unread);
+        end();
+      }
     } finally {
-      this.unheard.delete(unheard);
-      ended();
+      for (const { unread, end } of passes) {
+        this.unheard.delete(unread);
+        end();
+      }
     }
-    await read(radar);
     return found;
   }
 
-  /** Whether any of these directions' words are still out to be read for the first time. */
-  private stillUnheard(directions: readonly MergeDirection[]): boolean {
-    const reads = [...this.unheard.keys()];
-    return directions.some((d) => reads.some((unheard) => unheard.has(heardAs(d))));
+  /** Whether any of these directions' words, or risk rules, are still out to be read for the first time. */
+  private stillUnheard(
+    directions: readonly MergeDirection[],
+    of: keyof MergeReaders = "words",
+  ): boolean {
+    const reads = [...this.unheard].filter(([, read]) => read.of === of);
+    return directions.some((d) => reads.some(([unread]) => unread.has(heardAs(d))));
   }
 
   /**
    * What a merge the app would make by itself waits for while a direction is
-   * first read (`current`): it settles once the words now out were read, when
-   * whoever waited asks again. Undefined when the merge waits for no such read.
+   * first read (`current`): it settles once the words now out were read, or
+   * with none out the risk rules, when whoever waited asks again. Undefined
+   * when the merge waits for no such read.
    */
   heard(record: TaskRecord, review?: string): Promise<unknown> | undefined {
-    return this.unheard.size > 0 && this.current(record, review) === "checking"
-      ? Promise.all(this.unheard.values())
-      : undefined;
+    if (this.unheard.size === 0 || this.current(record, review) !== "checking") return undefined;
+    const reads = [...this.unheard.values()];
+    const words = reads.filter((read) => read.of === "words");
+    return Promise.all((words.length > 0 ? words : reads).map((read) => read.ended));
   }
 
   /** Whether the merge question is asked of this task's merge cards. */
@@ -396,6 +412,19 @@ export class MergeDirections {
     };
   }
 
+  /**
+   * Whether the task runs at Careful and its review passed exactly `head`: what
+   * a direction's second risk rule may ask (`radarMet`). Never a pass carried
+   * from an earlier version, even one holding the same change.
+   */
+  private carefulPass(record: TaskRecord, head: string): boolean {
+    return (
+      this.host.tasks.policiesOf(record)?.rigor.value === "reviewed" &&
+      record.delivery?.reviewSha === head &&
+      record.delivery.reviewVerdict === "pass"
+    );
+  }
+
   private context(record: TaskRecord, repo: string, facts: ReturnType<MergeDirections["facts"]>) {
     const project = this.host.repos.get(repo);
     return sha([facts, project?.origin, record.shape?.into ?? project?.workingBranch]);
@@ -452,7 +481,7 @@ export class MergeDirections {
     if (!facts) return undefined;
     const fresh = receipt?.contextSha === this.context(record, t.repo, facts);
     if (!receipt || !fresh || !answerAsks(receipt)) {
-      const held = this.settingHeld(t.head, facts, receipt);
+      const held = this.settingHeld(record, t.head, facts, receipt);
       if (held) return held;
     }
     // An answer that failed, or that an earlier version of the questions gave, may have read no
@@ -487,17 +516,25 @@ export class MergeDirections {
    * same words at this question's version; until it is asked again, such a ban
    * may cover this change. An answer that left the merge to the person stands
    * the same way after the facts it read change, while the words of the
-   * direction it named do. And a merge set at start stands on the cited
-   * direction's words, so with no answer at this version of the question it
-   * is left to the person unless they were read as permitting merges. While
-   * they are out to be read for the first time nothing is settled yet: an ask
-   * then would end a kept approval that the read may let go on.
+   * direction it named do, and after an update changes the questions: a new
+   * version of them answers nothing by itself. And a merge set at start stands
+   * on the cited direction's words, so with no answer at this version of the
+   * question it is left to the person unless they were read as permitting
+   * merges. While they are out to be read for the first time nothing is settled
+   * yet: an ask then would end a kept approval that the read may let go on.
+   *
+   * That merge stands on the direction's risk rule too. The offer compared it
+   * with the ratings, which stay as they are for its card; the review a second
+   * rule may ask does not, so a merge that stood on it is read again here. A
+   * merge no offer compared with the rule is compared now, and one whose
+   * ratings nobody declared meets none.
    *
    * None of these is the answer an approval under a direction was taken on, so
    * that approval asks again instead (`recheck`), as a setting's does first
    * where only an earlier version's answer is `outdated`.
    */
   private settingHeld(
+    record: TaskRecord,
     head: string,
     facts: NonNullable<ReturnType<MergeDirections["facts"]>>,
     receipt: MergeReceipt | undefined,
@@ -514,12 +551,11 @@ export class MergeDirections {
         undefined,
       ) ?? banHolding(directions, words, answered?.answer);
     const direction = directions.find((d) => d.id === ban?.id);
-    const asked = directions.find((d) => d.id === answered?.direction?.id);
+    const asked = directions.find((d) => d.id === receipt?.direction?.id);
+    const read = receipt?.digest?.directions.find((d) => d.id === asked?.id);
     const asks =
-      answered &&
-      answerAsks(answered) &&
-      (start || (asked && weighed.get(asked.id) === short(asked)))
-        ? answered
+      receipt && answerAsks(receipt) && (start || (asked && read?.sha === short(asked)))
+        ? receipt
         : undefined;
     const held = {
       row: 0,
@@ -537,13 +573,29 @@ export class MergeDirections {
         ...(start ? { start: { ...start, hold: "banned" } } : {}),
       };
     if (asks) return asks;
-    if (!start || answered) return undefined;
+    if (!start) return undefined;
+    const waits = (hold: StartHold): MergeReceipt => ({
+      ...held,
+      choice: "unsure",
+      start: { ...start, hold },
+    });
+    const offered = receipt?.start;
+    const compared = offered?.id === start.id && offered.revision === start.revision;
+    if (compared && offered.reviewed && !this.carefulPass(record, head)) return waits("risk");
+    if (compared && answered) return undefined;
     const cited = directions.find((d) => d.id === start.id && d.revision === start.revision);
-    const said = cited && words[cited.id];
-    if (permitsMerging(said)) return undefined;
-    if (cited && !said && this.stillUnheard([cited])) return "checking";
-    const hold = !cited ? "changed" : !said || said === "unsure" ? "unread" : "unpermitted";
-    return { ...held, choice: "unsure", start: { ...start, hold } };
+    if (!cited) return waits("changed");
+    const said = words[cited.id];
+    if (!said && this.stillUnheard([cited])) return "checking";
+    if (!said || said === "unsure") return waits("unread");
+    if (!permitsMerging(said)) return waits("unpermitted");
+    if (compared) return undefined;
+    const rule = this.readers.radar.kept([cited])[cited.id];
+    if (!rule && this.stillUnheard([cited], "radar")) return "checking";
+    if (!rule || rule === "unsure") return waits("unread");
+    return outsideRiskRule(rule, receipt?.card?.risk, this.carefulPass(record, head))
+      ? waits("risk")
+      : undefined;
   }
 
   /**
@@ -714,6 +766,8 @@ export class MergeDirections {
    * Why a start-set task's merge waits for the person, read from any ban, the
    * cited direction as it stands now, its kept readings - never one read for
    * this offer only - and the question's own answer, whatever its outcome.
+   * `reviewed` marks a merge only the passed review lets through, since that
+   * review may be taken back while the card is up (`settingHeld`).
    */
   private startHeld(
     cited: StartDirection,
@@ -721,14 +775,18 @@ export class MergeDirections {
     result: { answer?: Pick<DecisionAnswer, "outcome" | "value"> },
     risk: RiskDeclaration | undefined,
     banned: boolean,
-  ): { hold?: StartHold } {
+    carefulPass: boolean,
+  ): { hold?: StartHold; reviewed?: true } {
     const current = directions.find((d) => d.id === cited.id);
     const { radar, words } = this.readers;
     const kept = current
       ? { radar: radar.kept([current])[current.id], words: words.kept([current])[current.id] }
       : {};
-    const hold = startHold(cited, current, kept, result.answer, risk, banned);
-    return hold ? { hold } : {};
+    const hold = startHold(cited, current, kept, result.answer, risk, banned, carefulPass);
+    if (hold) return { hold };
+    return kept.radar && carefulPass && outsideRiskRule(kept.radar, risk, false)
+      ? { reviewed: true }
+      : {};
   }
 
   private async ask(
@@ -741,6 +799,7 @@ export class MergeDirections {
     const facts = this.facts(record, t.head, t.repo, !t.pull);
     if (!facts) return undefined;
     const contextSha = this.context(record, t.repo, facts);
+    const carefulPass = this.carefulPass(record, t.head);
     const mark = this.input.models.switchMark();
     const token = { head: t.head },
       key = `${record.id}:${t.key}`;
@@ -785,7 +844,13 @@ export class MergeDirections {
           .fileStats(record.id, t.head, branch, batchBases);
         if (!files || controller.signal.aborted) return fallback;
         const { risk, ...card } = offeredCard;
-        const input = { ...facts, card, files, ...(risk ? { risk } : {}) };
+        const input = {
+          ...facts,
+          card,
+          files,
+          ...(risk ? { risk } : {}),
+          ...(carefulPass ? { carefulPass } : {}),
+        };
         // Compare the actual question inputs, never the random fence around the card.
         stateSha = sha(input);
         return (
@@ -864,6 +929,7 @@ export class MergeDirections {
                     { answer },
                     offeredCard.risk,
                     banned,
+                    carefulPass,
                   ),
                 },
               }

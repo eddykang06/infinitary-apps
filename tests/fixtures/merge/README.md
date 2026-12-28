@@ -13,6 +13,20 @@ Models wrote the wordings from a description of the situations alone, without se
 The rows starting with `second-` are a second set, written the same way after the questions were first tuned.
 The questions have since been adjusted on misses from both sets, so a new claim about unseen wording needs new wordings.
 
+# Two risk rules in one direction
+
+`reading-87` onward in `readings.jsonl` are directions that let a change merge in either of two cases, or that only look as if they did.
+Two cases have a reading of their own only when they are every dimension low, or none high with a passed Careful review.
+Each held-out row's `group` names what its words do: give those two cases (`two-rules`), ask one level and a review of every change, say one level twice, or allow medium on some other condition, which no reading states.
+A model wrote the held-out wordings from a description of those groups alone, without seeing the question, the code or the development rows.
+The question was tuned on the development rows only.
+It changed once after the held-out rows were first scored: that run read a one-rule direction, "unless any dimension is high, or one is not assessed", as unsure in some runs.
+`reading-181` onward are development rows written for that shape, the new wording was tuned on them, and every held-out score was then taken again.
+
+The `either-` rows of `eval.jsonl` offer real changes of this repository under such a direction beside unrelated ones, in a project that asks first.
+Each change is offered rated low throughout and rated medium with its Careful review passed, which merge,
+and in three of five ways that meet neither case, which ask: medium with no review, with a review of an earlier version or with findings, one rating high though reviewed, and no ratings declared.
+
 # Merge study
 
 From the repository root with dependencies and full Git history, point this command at an existing empty directory outside the checkout:

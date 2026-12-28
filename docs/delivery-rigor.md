@@ -247,6 +247,7 @@ What such a direction can ask, and who carries it out:
 - **Merge without asking, or ask first.**
   The app's own merge decision reads the declared reading at the merge offer, beside the card's words and the other facts it reads ("Changing policy on open work"), so a direction naming a reading can let a matching change merge on a project that asks first, or make it ask on one that merges by itself.
   There is no second path, and the merge still waits for every hold, check and review.
+  Such a direction may also let a change with medium ratings merge once a Careful review passed it, beside changes rated low throughout.
 - **Findings and comments answered.**
   The crewmate shows its merge card only once an independent review passed at the offered version and every comment on its pull request is answered.
   Reading comments needs the Pull request comments runbook, which starts off and is one switch for every project; when it is off, the crewmate reports the direction with `needs_firstmate` and the first mate asks the captain to switch it on.
@@ -354,7 +355,7 @@ when the cited direction changed or was retired between the task's start and the
 its own words were not read as permitting merges,
 another direction forbids the merge (`banHolding`),
 its kept risk reading is missing or unsure,
-its risk rule is not met by the declared ratings as `mergeChoice` compares them,
+its risk rule is not met by the declared ratings, or by the review a second rule asks for, as `mergeChoice` compares them,
 or the answer asks naming that direction (`startHold`,
 `src/core/decisions/mergeQuestion.ts`).
 Any other answer,
@@ -370,7 +371,10 @@ a revision or retirement of it after that does not end the approval,
 and the task's setting merges it (the captain's answer to the careful review:
 "Keep merging;
 correct the words that promise a wait").
-A receipt that failed to record does not end it either, as long as the cited direction's words were read as permitting merges.
+A receipt that failed to record does not end it either, as long as the cited direction's words were read as permitting merges and name no risk rating.
+Where they name one, nobody declared this change's ratings, so the card waits for the captain's click.
+A change that merges only because a Careful review passed is checked again when the merge is made:
+a review taken back, a later one with findings, or care lowered below Careful ends the approval.
 A direction that forbids the merge, recorded or first read after that, does end it, and the card waits for the captain's click (`MergeDirections.settingHeld`).
 At an update that asks a new question of the directions' words, nothing has read them at its first start:
 the approval waits for that read, keeps its place in line,
@@ -399,6 +403,10 @@ The merge gate checks direction-issued approvals at the offered version, not at 
 The merge question reads the risk radar the crewmate declared on the offered card as its own fact, `risk_radar`, each dimension listed under its declared level, or "none declared" (`riskRadarFact`, `src/core/decisions/mergeQuestion.ts`), so a direction naming a reading is judged on the declared levels rather than the card's words.
 Beside it, the app asks the decision model which reading each direction's words name, such as low on every dimension to merge or high on Undo to ask, once for each direction's words, and keeps the answer (`MergeReadings`); code compares that reading with the declared levels and serves the result to the merge question beside the direction (`radarMet`, `mergeChoice`, `docs/decision-models.md`, "merge").
 A direction that lets some changes merge at a level, such as a sweep fix that merges unless any dimension is high, reads as that merge level even when it asks otherwise.
+A direction may give two risk rules joined by "or":
+every dimension low, or none high and a Careful review passed.
+A change that meets either merges, and one that meets neither asks;
+the review counts only where the task runs at Careful and it passed the very version offered.
 A direction whose ask reading the declared levels meet makes the offer ask, also for a change outside any other condition its words set, since asking is the safe side of a misread.
 A merge under a direction stands only when that direction's own words were read as permitting merges and its risk reading is none or met,
 and otherwise the answer is unsure;

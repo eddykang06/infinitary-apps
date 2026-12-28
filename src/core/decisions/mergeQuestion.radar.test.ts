@@ -13,6 +13,7 @@ const READINGS: RadarReading[] = [
   "none",
   "merge-all-low",
   "merge-no-high",
+  "merge-all-low-or-reviewed-no-high",
   "ask-any-high",
   "ask-not-all-low",
   ...RISK_DIMENSIONS.map((dimension) => `ask-high-${dimension}` as const),
@@ -50,6 +51,11 @@ function* declarations(): Generator<RiskDeclaration | undefined> {
   }
 }
 
+/** Each of them, with and without a Careful review passed for the offered version. */
+function* reviewedDeclarations(): Generator<[RiskDeclaration | undefined, boolean]> {
+  for (const risk of declarations()) for (const reviewed of [false, true]) yield [risk, reviewed];
+}
+
 /** The ask readings' conditions, written from the direction words they classify. */
 function asksAt(reading: RadarReading, risk: RiskDeclaration | undefined): boolean {
   if (!reading.startsWith("ask-")) return false;
@@ -61,12 +67,18 @@ function asksAt(reading: RadarReading, risk: RiskDeclaration | undefined): boole
 }
 
 /** The merge readings' conditions, written from the direction words they classify. */
-function mergesAt(reading: RadarReading | undefined, risk: RiskDeclaration | undefined): boolean {
+function mergesAt(
+  reading: RadarReading | undefined,
+  risk: RiskDeclaration | undefined,
+  reviewed: boolean,
+): boolean {
   if (reading === "none") return true;
   if (!risk) return false;
   const levels = Object.values(risk).map((rating) => rating.level);
   if (reading === "merge-all-low") return levels.every((level) => level === "low");
   if (reading === "merge-no-high") return !levels.includes("high");
+  if (reading === "merge-all-low-or-reviewed-no-high")
+    return levels.every((level) => level === "low") || (reviewed && !levels.includes("high"));
   return false;
 }
 
@@ -75,10 +87,12 @@ function mergesAt(reading: RadarReading | undefined, risk: RiskDeclaration | und
  * based on risk radar that affects whether the PR can merge without asking or
  * not", and the first mate's ruling on INF-14691 that a wrong merge is a
  * merge without the captain's consent. Code, not the model, compares a
- * direction's reading with the declared ratings, across every declaration,
- * reading and model answer: a merge stands only when its direction's reading
- * is met and every direction was read, a met ask reading always asks, none
- * stands only once every direction was read, and no answer becomes a merge.
+ * direction's reading with the declared ratings, and with a Careful review
+ * passed for the offered version where the words give that as a second way
+ * (INF-21138's goal), across every declaration, reading and model answer: a
+ * merge stands only when its direction's reading is met and every direction
+ * was read, a met ask reading always asks, none stands only once every
+ * direction was read, and no answer becomes a merge.
  */
 it("merges only when the declared ratings meet the merge direction's reading, across every declaration", () => {
   const answers: (DecisionAnswer | undefined)[] = [
@@ -92,7 +106,7 @@ it("merges only when the declared ratings meet the merge direction's reading, ac
   ];
   let cases = 0;
   const wrong: string[] = [];
-  for (const risk of declarations())
+  for (const [risk, reviewed] of reviewedDeclarations())
     for (const reading of [...READINGS, undefined])
       for (const otherReading of ["none", "ask-high-sensitivity", undefined] as const)
         for (const answer of answers) {
@@ -100,16 +114,14 @@ it("merges only when the declared ratings meet the merge direction's reading, ac
             ...(reading ? { [radar.id]: reading } : {}),
             ...(otherReading ? { [other.id]: otherReading } : {}),
           };
-          const choice = mergeChoice(answer, [radar, other], risk, readings, {
-            [radar.id]: "permits",
-            [other.id]: "permits",
-          });
+          const permits = { [radar.id]: "permits", [other.id]: "permits" } as const;
+          const choice = mergeChoice(answer, [radar, other], risk, readings, permits, reviewed);
           const answered = answer?.outcome === "answered" ? answer.value : undefined;
           cases++;
           const want = (expected: string | undefined) => {
             if (choice !== expected)
               wrong.push(
-                `${JSON.stringify({ risk, reading, otherReading, answer })} gave ${choice}, not ${expected}`,
+                `${JSON.stringify({ risk, reviewed, reading, otherReading, answer })} gave ${choice}, not ${expected}`,
               );
           };
           if (reading && asksAt(reading, risk)) {
@@ -123,15 +135,17 @@ it("merges only when the declared ratings meet the merge direction's reading, ac
           if (choice.startsWith("merge:")) want(answered);
           const everyRead = reading !== undefined && otherReading !== undefined;
           if (answered === "merge:d:d-radar")
-            want(everyRead && mergesAt(reading, risk) ? "merge:d:d-radar" : "unsure");
+            want(everyRead && mergesAt(reading, risk, reviewed) ? "merge:d:d-radar" : "unsure");
           if (answered === "merge:d:d-other")
-            want(everyRead && mergesAt(otherReading, risk) ? "merge:d:d-other" : "unsure");
+            want(
+              everyRead && mergesAt(otherReading, risk, reviewed) ? "merge:d:d-other" : "unsure",
+            );
           if (answered?.startsWith("ask:")) want(answered);
           if (answered === "none") want(reading && otherReading ? "none" : "unsure");
           if (!answered || answered === "unsure") want("unsure");
         }
   expect(wrong.slice(0, 3)).toEqual([]);
-  expect(cases).toBe((3 ** 7 + 1) * (READINGS.length + 1) * 3 * 7);
+  expect(cases).toBe((3 ** 7 + 1) * 2 * (READINGS.length + 1) * 3 * 7);
 });
 
 /**
@@ -154,19 +168,20 @@ it("serves each direction's risk condition already met or not, across every decl
     directions: [radar],
   };
   const wrong: string[] = [];
-  for (const risk of declarations())
+  for (const [risk, carefulPass] of reviewedDeclarations())
     for (const reading of READINGS) {
-      const served = JSON.parse(
-        String(mergeState({ ...facts, risk }, { [radar.id]: reading }).facts.applicable_directions),
-      )[0];
+      const state = mergeState({ ...facts, risk, carefulPass }, { [radar.id]: reading });
+      const served = JSON.parse(String(state.facts.applicable_directions))[0];
       const rated = reading !== "none" && reading !== "unsure";
-      const met = reading.startsWith("ask-") ? asksAt(reading, risk) : mergesAt(reading, risk);
+      const met = asksAt(reading, risk) || mergesAt(reading, risk, carefulPass);
       if (
         rated
           ? served.risk_condition_met !== met || !served.risk_condition
           : "risk_condition" in served
       )
-        wrong.push(`${reading} at ${JSON.stringify(risk)} served ${JSON.stringify(served)}`);
+        wrong.push(
+          `${reading} at ${JSON.stringify({ risk, carefulPass })} served ${JSON.stringify(served)}`,
+        );
     }
   expect(wrong.slice(0, 3)).toEqual([]);
 });

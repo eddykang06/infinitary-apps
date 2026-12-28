@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "two-risk-rules-in-one-direction",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "One merge direction can give two risk rules",
+      "body": "A direction can now say \"merge when every risk is low, or when none is high and a careful review passed\", and a change that meets either rule merges on its own. Before, the decision model had no way to answer for two rules at once, so every merge under such a direction asked you. The review counts only when it passed the very version being merged, and a change that meets neither rule still waits for your click.",
+      "noPicture": "No screen looks different: changes that meet either rule merge instead of waiting for a click.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

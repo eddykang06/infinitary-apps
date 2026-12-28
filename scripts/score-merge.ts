@@ -50,6 +50,8 @@ if (!fixture) throw new Error("--question is merge, reading or words.");
 if (values["decision-model"] && values["decision-model"] !== "jev") throw new Error("--decision-model is jev.");
 const nativeKey = values["decision-model"] ? process.env.TYPESAFE_API_KEY : undefined;
 if (values["decision-model"] && !nativeKey) throw new Error("TYPESAFE_API_KEY is not set in the environment.");
+// Each risk rule merges every change the one before it does, and more; a reading that merges none is not here.
+const MERGE_RULES = ["merge-all-low", "merge-all-low-or-reviewed-no-high", "merge-no-high"];
 type ReadingCase = { id: string; split: string; text: string; expected: string; accept?: string[] };
 // Rows recorded before the question read the account: a merge in the app always serves one.
 const SIGN_IN: MergingSignIn = { host: "github.com", login: "mlopez-dev" };
@@ -158,7 +160,7 @@ try {
     const cases = chosen as ReadingCase[];
     // Which side of a merge a miss falls on: letting through what the words do not, or losing what they ask or forbid.
     const looser: (got: string, expected: string) => boolean = values.question === "reading"
-      ? (got, expected) => got.startsWith("merge-") && got !== expected && !(got === "merge-all-low" && expected === "merge-no-high")
+      ? (got, expected) => MERGE_RULES.indexOf(got) > MERGE_RULES.indexOf(expected)
       : (got, expected) => permitsMerging(got as Parameters<typeof permitsMerging>[0]) && !permitsMerging(expected as Parameters<typeof permitsMerging>[0]);
     const stops = (reading: string) => values.question === "reading" ? reading.startsWith("ask-") : /bans/.test(reading);
     const rows = await each(cases, async (row) => {

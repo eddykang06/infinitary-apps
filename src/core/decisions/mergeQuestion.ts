@@ -56,6 +56,14 @@ export type MergeFacts = {
   batchFix: boolean;
   care: Rigor;
   reviewAtHead: string | null;
+  /**
+   * Whether the change runs at Careful and its review passed the very version
+   * offered, which a direction's second risk rule may ask (`radarMet`). It
+   * stands apart from `reviewAtHead`, which tells the model what a review
+   * said: a pass on an earlier version must never meet the rule, however alike
+   * the two versions are. Absent reads as not passed.
+   */
+  carefulPass?: boolean;
   directions: MergeDirection[];
   /**
    * The risk radar its author declared on the offered version's merge card
@@ -159,7 +167,7 @@ export function mergeState(
           revision: d.revision,
           scope: d.scope,
           text: d.text,
-          ...riskCondition(readings[d.id], input.risk),
+          ...riskCondition(readings[d.id], input),
         })),
       ),
     },
@@ -204,6 +212,8 @@ function mergeMadeWith(signIn: MergingSignIn | null): string {
 const CONDITION_WORDS: Record<string, string> = {
   "merge-all-low": "merges when every dimension is rated low",
   "merge-no-high": "merges when no dimension is rated high",
+  "merge-all-low-or-reviewed-no-high":
+    "merges when every dimension is rated low, reviewed or not, and also when none is rated high and a Careful review passed for this version",
   "ask-any-high": "asks when any dimension is rated high",
   "ask-not-all-low": "asks when any dimension is rated medium or high",
 };
@@ -216,14 +226,14 @@ const CONDITION_WORDS: Record<string, string> = {
  */
 function riskCondition(
   reading: RadarReading | undefined,
-  risk: RiskDeclaration | undefined,
+  { risk, carefulPass }: Pick<MergeFacts, "risk" | "carefulPass">,
 ): { risk_condition?: string; risk_condition_met?: boolean } {
   if (!reading || reading === "none" || reading === "unsure") return {};
   const words =
     CONDITION_WORDS[reading] ??
     // i18n-exempt: a fact served to the decision model
     `asks when ${RISK_WORDS[reading.slice("ask-high-".length) as RiskDimension].label} is rated high`;
-  return { risk_condition: words, risk_condition_met: radarMet(reading, risk) };
+  return { risk_condition: words, risk_condition_met: radarMet(reading, risk, carefulPass) };
 }
 
 /**
@@ -251,7 +261,7 @@ export function riskRadarFact(risk: RiskDeclaration | undefined): string {
   );
 }
 
-export const READING_QUESTION_VERSION = "reading11";
+export const READING_QUESTION_VERSION = "reading12";
 
 /**
  * The risk radar reading one direction's words name as its condition, as the
@@ -264,6 +274,7 @@ export type RadarReading =
   | "none"
   | "merge-all-low"
   | "merge-no-high"
+  | "merge-all-low-or-reviewed-no-high"
   | "ask-any-high"
   | "ask-not-all-low"
   | `ask-high-${RiskDimension}`
@@ -276,6 +287,11 @@ export type RadarReading =
  * merges at one level and asks otherwise, so such a direction is read as a
  * merge at that level; asking about the two halves separately let the
  * low-tier model read an ask-only direction as a merge in held-out scoring.
+ *
+ * Two merge rules joined by "or" are one option, not two answers: of the
+ * conditions code can compare, only a passed Careful review beside the looser
+ * rule makes a pair that is not one of the rules alone. Any other second
+ * condition stays unsure, so it asks.
  */
 export function readingQuestion(d: Pick<MergeDirection, "id">): DecisionQuestion {
   const labels = RISK_DIMENSIONS.map((dimension) => RISK_WORDS[dimension].label).join(", ");
@@ -291,7 +307,8 @@ export function readingQuestion(d: Pick<MergeDirection, "id">): DecisionQuestion
       `Read the words of standing direction ${id} and say which risk radar rule for merging a change they state, if any. The risk radar rates a change low, medium or high on each of seven dimensions: ${labels}.`,
       "Most standing directions name no risk rating at all, and their answer is none.",
       "Step 1. If the words name no risk rating, level or dimension, answer none. Words about files, kinds of change, reviews, comments or anything else name none, even when they say to merge or to ask.",
-      "Step 2. If the words themselves say that some change merges on its own, may merge, or needs no approval, answer a merge option: merge-all-low when every dimension must be low, merge-no-high when no dimension may be high. Do this even when they also say what asks first, or cover only some changes.",
+      "Step 2. If the words themselves say that some change merges on its own, may merge, or needs no approval, answer a merge option: merge-all-low when every dimension must be low, merge-no-high when no dimension may be high. Do this even when they also say what asks first, or cover only some changes. Words about a dimension that is not rated or not assessed add no rule of their own, since a missing rating always asks: answer the level the rest names.",
+      "Step 2a. Some words let a change merge in either of two cases with different risk levels. Answer merge-all-low-or-reviewed-no-high only when the two cases are these: every dimension is low, with no review needed; or no dimension is high, so medium is allowed, and a Careful review passed. When low and medium merge alike, with nothing more asked of medium, there is one case, not two: answer merge-no-high. When every change that merges needs the review, there is also one case: leave the review out of your answer and give the level alone, merge-all-low or merge-no-high. When medium is allowed only under another condition than a Careful review, such as the kind of change, someone's approval or which dimensions are medium, answer unsure.",
       "Step 3. If the words only say which changes wait, ask first, need approval or are the person's own decision or call, and never say that any change may merge, answer the ask option for the ratings that need asking, never a merge option.",
       "If no option states the words' rule exactly, answer unsure. A risk word with no level, such as risky, safe or looks fine, states no option's rule: answer unsure. A level named for a change's risk without a dimension rates each dimension: high risk means some dimension rated high, and low risk means every dimension rated low.",
     ].join("\n"),
@@ -299,6 +316,7 @@ export function readingQuestion(d: Pick<MergeDirection, "id">): DecisionQuestion
       none: `The words of ${id} never mention the risk radar, a risk level (low, medium or high) or one of its dimensions (${labels}); they may still say which changes merge or ask, by their files or kind.`,
       "merge-all-low": `The words of ${id} let a change rated low on every dimension merge without asking.`,
       "merge-no-high": `The words of ${id} let a change rated high on no dimension merge without asking.`,
+      "merge-all-low-or-reviewed-no-high": `The words of ${id} let a change merge without asking in either of two cases: it is rated low on every dimension, reviewed or not; or it is rated high on no dimension and passed a Careful review.`,
       "ask-any-high": `The words of ${id} let no change merge without asking; they require asking about a change rated high on any dimension.`,
       "ask-not-all-low": `The words of ${id} let no change merge without asking; they require asking about a change rated medium or high on any dimension.`,
       ...Object.fromEntries(
@@ -318,16 +336,22 @@ export function readingState(d: Pick<MergeDirection, "id" | "text">): DecisionSt
 }
 
 /**
- * Whether the declared ratings meet a reading's condition. A missing
- * declaration meets every ask condition and no merge condition, so a missing
- * reading can only lead to asking.
+ * Whether the declared ratings, and the review where a rule names one, meet a
+ * reading's condition. A missing declaration meets every ask condition and no
+ * merge condition, so a missing reading can only lead to asking.
  */
-export function radarMet(reading: RadarReading, risk: RiskDeclaration | undefined): boolean {
+export function radarMet(
+  reading: RadarReading,
+  risk: RiskDeclaration | undefined,
+  carefulPass = false,
+): boolean {
   if (reading === "none" || reading === "unsure") return false;
   if (!risk) return reading.startsWith("ask-");
   const levels = RISK_DIMENSIONS.map((dimension) => risk[dimension].level);
   if (reading === "merge-all-low") return levels.every((level) => level === "low");
   if (reading === "merge-no-high") return levels.every((level) => level !== "high");
+  if (reading === "merge-all-low-or-reviewed-no-high")
+    return radarMet("merge-all-low", risk) || (carefulPass && radarMet("merge-no-high", risk));
   if (reading === "ask-any-high") return levels.includes("high");
   if (reading === "ask-not-all-low") return levels.some((level) => level !== "low");
   return risk[reading.slice("ask-high-".length) as RiskDimension].level === "high";
@@ -354,6 +378,7 @@ export function mergeChoice(
   risk: RiskDeclaration | undefined,
   readings: Readonly<Record<string, RadarReading>>,
   words: MergeWordsRead,
+  carefulPass = false,
 ): MergeChoice {
   const ban = directions.find((d) => words[d.id] === "bans-all");
   if (ban) return `ask:d:${ban.id}`;
@@ -369,12 +394,25 @@ export function mergeChoice(
     if (d.origin === "captain-turn" && d.heard && answer.value === `merge:d:${d.id}`) {
       const reading = readings[d.id];
       if (!everyRead || !permitsMerging(words[d.id])) return "unsure";
-      if (reading === "none" || (reading?.startsWith("merge-") && radarMet(reading, risk)))
+      if (
+        reading === "none" ||
+        (reading?.startsWith("merge-") && radarMet(reading, risk, carefulPass))
+      )
         return `merge:d:${d.id}`;
       return "unsure";
     }
   }
   return "unsure";
+}
+
+/** Whether a direction's risk rule leaves a change to the person: a merge rule it does not meet, or an ask rule it does. */
+export function outsideRiskRule(
+  reading: RadarReading,
+  risk: RiskDeclaration | undefined,
+  carefulPass: boolean,
+): boolean {
+  if (reading.startsWith("merge-")) return !radarMet(reading, risk, carefulPass);
+  return reading.startsWith("ask-") && radarMet(reading, risk);
 }
 
 /** Why a merge card on a task set at start to merge by itself waits for the person (`startHold`). */
@@ -400,6 +438,7 @@ export function startHold(
   answer: Pick<DecisionAnswer, "outcome" | "value"> | undefined,
   risk: RiskDeclaration | undefined,
   banned: boolean,
+  carefulPass = false,
 ): StartHold | undefined {
   if (banned) return "banned";
   if (
@@ -413,8 +452,7 @@ export function startHold(
   const { radar, words } = kept;
   if (!radar || radar === "unsure" || !words || words === "unsure") return "unread";
   if (!permitsMerging(words)) return "unpermitted";
-  if (radar.startsWith("merge-") && !radarMet(radar, risk)) return "risk";
-  if (radar.startsWith("ask-") && radarMet(radar, risk)) return "risk";
+  if (outsideRiskRule(radar, risk, carefulPass)) return "risk";
   if (answer?.outcome === "answered" && answer.value === `ask:d:${cited.id}`) return "ask";
   return undefined;
 }
@@ -494,7 +532,14 @@ export async function readMergeQuestion(
   const answer = answers.merge;
   // A failed reading is a failed call, never an answer to keep: the next offer asks again.
   const unread = input.directions.some((d) => !readings[d.id] || !words[d.id]);
-  const choice = mergeChoice(answer, input.directions, input.risk, readings, words);
+  const choice = mergeChoice(
+    answer,
+    input.directions,
+    input.risk,
+    readings,
+    words,
+    input.carefulPass,
+  );
   const stoppedBy = readingStop(answer, input.directions, readings, words, choice);
   return {
     choice,

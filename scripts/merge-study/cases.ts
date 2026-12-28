@@ -16,7 +16,9 @@ export const model = "claude-opus-5-5";
 /**
  * The questions the labels were voted on with. A label says which direction
  * covers a change, so it outlives them: a later merge question is scored on
- * the same cases, while new votes need the questions named here.
+ * the same cases, while new votes need the questions named here. The saved
+ * readings outlive a later reading question only while it reads every study
+ * wording the same, so score that before you change its version.
  */
 export const voted: { merge: string; reading: string } = { merge: "merge14", reading: "reading11" };
 export const splits = ["training", "development", "held-out"] as const;
