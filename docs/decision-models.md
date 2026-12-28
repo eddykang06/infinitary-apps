@@ -380,12 +380,8 @@ The listed uses are:
   a reasoned turn on a model Pi serves opens without the single word's output allowance,
   as a set or JSON answer does.
   Code still only makes the answer safer: a met ask reading asks, and a merge becomes unsure when its direction's reading is not met or any direction's reading is missing (`mergeChoice`).
-  `mergePermission.bounded.test.ts` runs the whole path,
-  from the readings to the merge gate,
-  over every reading,
-  answer,
-  setting and review and a list of ratings,
-  and `mergeQuestion.radar.test.ts` compares every declaration of ratings with every reading.
+  `mergePermission.bounded.test.ts` runs the whole path from the readings to the merge gate, for every reading and review and a list of ratings.
+  `mergeQuestion.radar.test.ts` compares every declaration of ratings with every reading.
   A reading that got no answer fails the offer's answer, so the next offer asks again, and the recorded version names all three questions' versions, such as `merge15+reading12+words2`.
   For an instructed batch rebuild the app measures the offered commit from the batch or practice version it was rebuilt on, excluding other members’ work; an ordinary change is measured against its merge destination.
   Showing the same version with unchanged card words and facts reuses the recorded answer without another model call or Activity line.
