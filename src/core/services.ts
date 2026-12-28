@@ -640,6 +640,7 @@ async function buildServices(
     tasks,
     repos,
     cardStore,
+    stack: () => supervisor.cards.ended.stack(),
     board: () => taskProtocol.builtBoard(),
     homeName,
   });
