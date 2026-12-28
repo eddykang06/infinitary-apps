@@ -441,9 +441,13 @@ const failed = (words: string) => ({
   isError: true,
 });
 
-/** The command from the folder its shell is in; one since removed leaves it where every command starts. */
+/**
+ * The command from the folder its shell is in; one since removed leaves it
+ * where every command starts. Both its outputs are joined there: a driver
+ * carries two streams, and what they said would arrive in another order.
+ */
 const from = (folder: string, command: string) =>
-  `cd -- ${quoted(folder)} 2>/dev/null || :\n${command}`;
+  `exec 2>&1\ncd -- ${quoted(folder)} 2>/dev/null || :\n${command}`;
 
 /**
  * The same, and a last line with `mark` that names the shell's folder when

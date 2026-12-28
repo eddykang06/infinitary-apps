@@ -120,6 +120,8 @@ What differs from the client's own tools:
 - A file longer than one answer comes as a page and says where the next begins.
 - After a restart of the app, a file has to be read again before a change, and the shell starts in the working copy.
 - A script that comes with a skill is on the computer, so it can be read there and not run.
+- After the first failed call of each tool, the client adds that tool's parameters and an offer to load it (measured on 2.1.358).
+  Loading these tools always would serve them beside the client's own, so they stay deferred.
 
 `claudeInsideTools.integration.test.ts` runs the same calls on the real client with its own tools and with these, and compares every answer and file;
 `claudeInsideCalls.bounded.test.ts` checks that each redirected call is judged as the client's own in every mode;

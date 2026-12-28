@@ -62,7 +62,20 @@ const PNG = Buffer.from(
 const BIN_DIR = resolve(__dirname, "../../../resources/axi-bin");
 
 type Call = [tool: string, input: Record<string, unknown>];
-type Result = { text: string; error: boolean; kinds: string[] };
+type Result = { text: string; error: boolean; picture: boolean };
+
+/**
+ * An answer without what the client adds to it by itself: its count of tokens,
+ * its note of a changed folder, and, at the first failure of a tool it did not
+ * serve, that tool's parameters.
+ */
+const answerAlone = (text: string) =>
+  text
+    .replace(
+      /\s*<system-reminder>\s*(?:<total_tokens>|# Environment update)[\s\S]*?<\/system-reminder>/g,
+      "",
+    )
+    .replace(/\n\nThis tool's input schema was not in your prompt[\s\S]*$/, "");
 
 let api: StubApi;
 beforeAll(async () => {
@@ -89,9 +102,9 @@ function resultOf(request: StubRequest, id: string): Result | undefined {
           ? [{ type: "text", text: block.content }]
           : (block.content ?? []);
       return {
-        text: parts.map((part) => part.text ?? "").join("\n"),
+        text: answerAlone(parts.map((part) => part.text ?? "").join("\n")),
         error: block.is_error === true,
-        kinds: parts.map((part) => part.type),
+        picture: parts.some((part) => part.type === "image"),
       };
     }
   }
@@ -365,7 +378,7 @@ describe.skipIf(process.platform === "win32")("a Claude crewmate with its work i
     // The app kept the long answer on the computer, where this Read alone may open it.
     expect(long?.text).toContain("40000");
     expect(start?.text).toContain("1\t1\n2\t2");
-    expect(picture?.kinds).toContain("image");
+    expect(picture?.picture).toBe(true);
     expect(notebook?.text).toContain('<cell id="cell-0">1+1</cell id="cell-0">\n2');
     expect(job?.text).toMatch(/job/i);
     expect(crew.ends).toEqual(["waited"]);
