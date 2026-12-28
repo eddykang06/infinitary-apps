@@ -4,7 +4,8 @@ import { PROTOCOL_VERSION, requireShape } from "../lib/protocol.ts";
 import { Bench, expect } from "./bench.ts";
 import { ALL, APART, type Check, FIRST, LAST, type Level, SHARED } from "./checks.ts";
 
-const USAGE = "node kit/run.ts [--image REFERENCE] [--report PATH] -- DRIVER COMMAND...";
+const USAGE =
+  "node kit/run.ts [--image REFERENCE | --template NAME] [--one-by-one] [--report PATH] -- DRIVER COMMAND...";
 /** Has git, a shell and BusyBox's nc, which the checks run inside. Pinned, so a run tests the driver alone. */
 const IMAGE =
   "docker.io/alpine/git@sha256:9715cfe170c5ace9f686bf65e325bca30296b8ad7ba20a910e4db2df17a224d5";
@@ -27,10 +28,17 @@ if (command === undefined) {
 }
 const { values } = parseArgs({
   args: process.argv.slice(2, split),
-  options: { image: { type: "string", default: IMAGE }, report: { type: "string" } },
+  options: {
+    image: { type: "string", default: IMAGE },
+    template: { type: "string" },
+    // For an account that may have only a few environments at a time.
+    "one-by-one": { type: "boolean", default: false },
+    report: { type: "string" },
+  },
 });
 
-const bench = new Bench({ command, args, env: process.env }, values.image);
+const { image, template } = values;
+const bench = new Bench({ command, args, env: process.env }, template ? { template } : { image });
 const outcomes = new Map<string, Outcome>();
 
 async function perform(check: Check): Promise<void> {
@@ -72,8 +80,13 @@ try {
   await perform(FIRST);
   if (outcomes.get(FIRST.id)?.outcome === "passed") {
     for (const check of SHARED) await perform(check);
-    await Promise.all(APART.map(perform));
     await perform(LAST);
+    if (values["one-by-one"]) {
+      for (const check of APART) {
+        await perform(check);
+        await bench.cleanUp();
+      }
+    } else await Promise.all(APART.map(perform));
   }
 } finally {
   await bench.cleanUp();

@@ -9,10 +9,23 @@ export type Setting = {
   /** Where this provider's SSH key and known machines are kept. */
   folder: string;
   env: ChildEnv;
+  /** One address that answers as each provider does, for a run without one. */
+  address?: string;
 };
 
+const ssh = ({ folder, env }: Setting) => new Ssh(folder, env);
+
 export const PROVIDERS: Record<ProviderName, (setting: Setting) => Provider> = {
-  e2b: ({ withKey }) => new E2b(withKey),
-  boat: ({ withKey, folder, env }) => new Boat(withKey, new Ssh(folder, env)),
-  agent37: ({ withKey, folder, env }) => new Agent37(withKey, new Ssh(folder, env)),
+  e2b: ({ withKey, address }) =>
+    new E2b(withKey, address ? { api: address, machines: address } : {}),
+  boat: (setting) =>
+    new Boat(setting.withKey, ssh(setting), setting.address && `${setting.address}/api/v1`),
+  agent37: (setting) =>
+    new Agent37(
+      setting.withKey,
+      ssh(setting),
+      setting.address
+        ? { api: setting.address, machine: (handle) => `${setting.address}/ssh/${handle}` }
+        : {},
+    ),
 };

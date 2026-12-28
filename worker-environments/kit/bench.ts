@@ -22,7 +22,7 @@ export type Ran = ExecEnd & { stdout: string; stderr: string };
 /** What every check works with: one driver, a fresh owner, and the environments made under it. */
 export class Bench {
   readonly driver: DriverCommand;
-  readonly image: string;
+  readonly base: EnvironmentSpec["base"];
   readonly connection: DriverConnection;
   readonly owner = `kit-${randomUUID()}`;
   facts!: DriverFacts;
@@ -30,9 +30,9 @@ export class Bench {
   shared!: Environment;
   readonly #others: string[] = [];
 
-  constructor(driver: DriverCommand, image: string) {
+  constructor(driver: DriverCommand, base: EnvironmentSpec["base"]) {
     this.driver = driver;
-    this.image = image;
+    this.base = base;
     this.connection = this.connect();
   }
 
@@ -50,7 +50,7 @@ export class Bench {
   spec(more: Partial<EnvironmentSpec> = {}): EnvironmentSpec {
     const { paid, lease } = this.facts.capabilities;
     return {
-      base: { image: this.image },
+      base: this.base,
       resources: { cpus: 1, memoryMiB: 512 },
       ...(this.facts.isolation === "none" && { isolation: "none" }),
       // A driver that can close the network gets no more than the kit needs.

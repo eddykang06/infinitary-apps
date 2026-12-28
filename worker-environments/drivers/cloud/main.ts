@@ -10,7 +10,8 @@ import { PROVIDERS } from "./providers.ts";
 
 const USAGE = `node main.ts --provider e2b|boat|agent37 serve
 node main.ts --provider e2b|boat|agent37 exec [--env NAME]... [--failure-file PATH] ID -- COMMAND...
-The provider's key is in E2B_API_KEY, BOAT_API_KEY or AGENT37_API_KEY.`;
+The provider's key is in E2B_API_KEY, BOAT_API_KEY or AGENT37_API_KEY.
+WORKENV_CLOUD_ADDRESS names an address that answers in the provider's place.`;
 
 const KEYS: Record<ProviderName, string> = {
   e2b: "E2B_API_KEY",
@@ -34,10 +35,9 @@ const withKey: WithKey = async (use) => {
 };
 /** What the programs this driver starts are given: everything but the key. */
 const { [KEYS[name]]: _, ...env } = process.env;
-const driver = new CloudDriver(
-  PROVIDERS[name]({ withKey, folder, env: () => env }),
-  new FileLedger(folder),
-);
+const address = process.env.WORKENV_CLOUD_ADDRESS;
+const provider = PROVIDERS[name]({ withKey, folder, env: () => env, ...(address && { address }) });
+const driver = new CloudDriver(provider, new FileLedger(folder));
 
 if (face === "serve") {
   await serve(driver.handlers(), process.stdin, process.stdout);
