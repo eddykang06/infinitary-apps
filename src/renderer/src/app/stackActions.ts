@@ -306,7 +306,7 @@ async function bringBack(set: ShellSet, cardId: string): Promise<boolean> {
     const words = error instanceof Error ? error.message : String(error);
     set((s) => ({
       cardActionErrors: { ...s.cardActionErrors, [cardId]: words },
-      pressNotice: words,
+      pressNotice: { card: cardId, words },
     }));
     return false;
   }
@@ -319,7 +319,7 @@ function restoreCard(get: ShellGet, set: ShellSet, cardId: string, then: () => v
   else
     void brought
       .then((back) => (back ? readCardsAgain(get).then(then) : undefined))
-      .catch((error: unknown) => set({ pressNotice: String(error) }));
+      .catch((error: unknown) => set({ pressNotice: { card: cardId, words: String(error) } }));
 }
 
 /** The stamp for a change of view the next draw plays (`ViewMove`). */
@@ -471,12 +471,12 @@ export async function openNotifiedCard(get: ShellGet): Promise<void> {
 }
 
 type AsideState = Pick<ShellState, "cards"> &
-  Partial<Pick<ShellState, "letThroughCardIds" | "letThroughFocus" | "presses">>;
+  Partial<Pick<ShellState, "letThroughCardIds" | "letThroughFocus">>;
 
 /**
  * The cards put aside that Put every card aside or bring them back would
- * bring back (INF-4002): on the stage but for being put aside, let through
- * by the project focus, and not being put aside by this window right now.
+ * bring back (INF-4002): on the stage but for being put aside, and let through
+ * by the project focus.
  */
 export function cardsPutAside(s: AsideState): Card[] {
   return asideCards(s, false);
@@ -495,12 +495,7 @@ function asideCards(s: AsideState, held: boolean): Card[] {
     letThroughCardIds: s.letThroughCardIds ?? [],
     letThroughFocus: s.letThroughFocus ?? null,
   });
-  const going = (s.presses ?? []).flatMap(({ intent }) =>
-    intent.kind === "putAside" ? [intent.card] : [],
-  );
-  return s.cards.filter(
-    (card) => card.minimized && onStage(card) && !going.includes(card.id) && holds(card) === held,
-  );
+  return s.cards.filter((card) => card.minimized && onStage(card) && holds(card) === held);
 }
 
 export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {

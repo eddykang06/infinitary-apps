@@ -294,7 +294,7 @@ async function start(): Promise<void> {
         if (here) return here.value;
         if (isBrowserWatchChannel(channel)) return watches.view(channel, args, thisWindow);
         if (channel === "inf:call:start")
-          return calls.start(() => link.invoke(channel, args), thisWindow);
+          return calls.start(() => link.ask(channel, args), thisWindow);
         return link.ask(channel, args);
       },
       on: (channel, handler) => {

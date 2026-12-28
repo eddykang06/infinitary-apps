@@ -89,7 +89,7 @@ export type LinkWay = "to the home" | "from the home";
  * back, and `loss` of what is sent, by `seed`, waits a round trip and the
  * least retransmission wait (200 ms) more, with all behind it, as TCP holds
  * what follows a lost packet. A way may be held, so a journey reads what the
- * window shows with no answer on its way, and the link cut or closed.
+ * window shows with no answer on its way, and the link cut.
  */
 export async function distantLink(
   home: string,
@@ -100,8 +100,6 @@ export async function distantLink(
   const held = new Set<LinkWay>();
   const carriers = new Set<() => void>();
   const ends = new Set<() => void>();
-  let open = true;
-  let dials = 0;
   const carry = (way: LinkWay, from: Socket, to: Socket) => {
     const waiting: { chunk: Buffer; at: number }[] = [];
     let timer: NodeJS.Timeout | undefined;
@@ -126,11 +124,6 @@ export async function distantLink(
     };
   };
   const server = createPlainServer((device: Socket) => {
-    dials += 1;
-    if (!open) {
-      device.destroy();
-      return;
-    }
     const upstream = plainConnect({ host, port: Number(port) });
     const stops = [
       carry("to the home", device, upstream),
@@ -157,8 +150,6 @@ export async function distantLink(
   };
   return {
     at: `127.0.0.1:${address.port}`,
-    /** How many times a device dialed it. */
-    dials: () => dials,
     hold: (way: LinkWay) => {
       held.add(way);
     },
@@ -168,14 +159,6 @@ export async function distantLink(
     },
     /** Ends each connection, losing what is on its way; a device may dial again at once. */
     cut,
-    /** Cuts the link and refuses every dial until `reopen`. */
-    shut: () => {
-      open = false;
-      cut();
-    },
-    reopen: () => {
-      open = true;
-    },
     close: async () => {
       cut();
       server.close();

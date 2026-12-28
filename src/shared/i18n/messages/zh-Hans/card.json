@@ -542,7 +542,6 @@
   "cardPlanCritiqueStartedWords": "评审已开始，附上你的话：{words}。评审结果出来后，这张卡片会回来。",
   "cardPlanCritiqueStarting": "评审：正在开始。",
   "cardPlanCritiqueStopped": "评审：未进行，因为它在报告前停止了。",
-  "cardPressUnconfirmed": "无法确认这项更改。再次发送之前，请先检查你的电脑。",
   "cardQuickAnswer": "快速回答",
   "cardReaderAsksTitle": "允许在 {place} 上写入并打开网页吗？",
   "cardReaderCallChanges": "更改你项目之外的内容。",
@@ -905,7 +904,6 @@
   "cardThreadReplyField": "回复这张卡片",
   "cardThreadRevisedBy": "由 {label} 修改",
   "cardThreadRevisedByAfterClose": "由 {label} 在卡片关闭后修改",
-  "cardThreadSending": "正在发送…",
   "cardThreadSettingAsProposed": "按提议",
   "cardThreadSettingChanged": "已更改",
   "cardThreadSettingsCount": {

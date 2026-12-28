@@ -602,7 +602,6 @@
   "cardPlanCritiqueStartedWords": "Critique lancée, avec vos mots : {words}. Cette carte revient quand la critique est là.",
   "cardPlanCritiqueStarting": "Critique : en démarrage.",
   "cardPlanCritiqueStopped": "Critique : pas faite, car elle s’est arrêtée avant son rapport.",
-  "cardPressUnconfirmed": "Impossible de confirmer la modification. Vérifiez votre ordinateur avant de l’envoyer de nouveau.",
   "cardQuickAnswer": "Réponse rapide",
   "cardReaderAsksTitle": "Autoriser les écritures sur {place} et des pages web ?",
   "cardReaderCallChanges": "Change quelque chose en dehors de votre projet.",
@@ -1005,7 +1004,6 @@
   "cardThreadReplyField": "Répondre à cette carte",
   "cardThreadRevisedBy": "Révisée par {label}",
   "cardThreadRevisedByAfterClose": "Révisée par {label}, après la fermeture de la carte",
-  "cardThreadSending": "Envoi…",
   "cardThreadSettingAsProposed": "comme proposé",
   "cardThreadSettingChanged": "modifié",
   "cardThreadSettingsCount": {

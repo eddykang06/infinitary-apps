@@ -43,7 +43,7 @@ export type PredictionSlice = {
   /** Cards a refusal brought back behind the one being read: new until shown. */
   returnedCardIds: string[];
   /** What became of a press whose card is not on the stage to say it, such as a refused bring back. */
-  pressNotice: string | null;
+  pressNotice: { card: string; words: string } | null;
   dismissPressNotice: () => void;
   /** One change request left or settled (`FirstmateApi.changes`). */
   followChange: (event: ChangeEvent) => void;
@@ -51,8 +51,8 @@ export type PredictionSlice = {
   applyCards: (cards: Card[], reading?: Reading) => void;
   /** The home's own thread of one card (`inf:cards:thread`): pushed, or read when `reading` says so. */
   applyThread: (cardId: string, messages: CardMessage[], reading?: Reading) => void;
-  /** A reading a newer push already took the place of: it still says whether a lost press was made. */
-  noteReading: (reading: Reading) => void;
+  /** A reading a push already took the place of: it still says whether a lost press was made. */
+  noteReading: (reading: Reading, heard: Heard) => void;
   /** Reads again what a lost answer left in doubt. */
   confirmLost: () => void;
   /** This window shows nothing of the first mate any more: its cards, threads and presses go. */
@@ -61,6 +61,8 @@ export type PredictionSlice = {
 
 /** What a sender gets back: the answer, or that it was lost with the press still drawn. */
 export type PressAnswer<T> = { answer: T } | { lost: true };
+
+type Heard = { cards?: Card[]; thread?: { cardId: string; messages: CardMessage[] } };
 
 type SentEvent = Extract<ChangeEvent, { phase: "sent" }>;
 
@@ -132,7 +134,7 @@ export async function sendPress<T>(
   } catch (error) {
     if (sent?.outcome !== "lost") throw error;
     if (sent.drawn) return { lost: true };
-    throw new Error(m.cardPressUnconfirmed());
+    throw new Error(m.phoneJoinUnconfirmed());
   }
 }
 
@@ -162,8 +164,6 @@ function keptFor(s: ShellState, homeCards: readonly Card[]): Partial<ShellState>
     requestColumns: keyedBy(s.requestColumns, hasEntry),
   };
 }
-
-type Heard = { cards?: Card[]; thread?: { cardId: string; messages: CardMessage[] } };
 
 export function predictionSlice(set: ShellSet, get: ShellGet): PredictionSlice {
   const homeOf = (s: ShellState, heard: Heard = {}): HomeLists => ({
@@ -277,15 +277,16 @@ export function predictionSlice(set: ShellSet, get: ShellGet): PredictionSlice {
   const finish = ({ press, end }: EndedPress): void => {
     const sent = sentRequests.get(press.id);
     clearTimeout(sent?.timer);
-    sentRequests.delete(press.id);
+    // A list may show a press before its answer comes: the answer still tells its sender what became of it.
+    if (sent?.outcome) sentRequests.delete(press.id);
     const { intent } = press;
     if ((end !== "refused" && end !== "unconfirmed") || intent.kind === "seen") return;
     if (end === "unconfirmed") {
-      const words = m.cardPressUnconfirmed();
+      const words = m.phoneJoinUnconfirmed();
       sent?.unconfirmed?.();
       if (intent.kind === "reply")
         set((s) => ({ replyErrors: { ...s.replyErrors, [intent.card]: words } }));
-      else if (intent.kind === "bringBack") set({ pressNotice: words });
+      else if (intent.kind === "bringBack") set({ pressNotice: { card: intent.card, words } });
       else set((s) => ({ cardActionErrors: { ...s.cardActionErrors, [intent.card]: words } }));
     }
     if (intent.kind === "reply" || intent.kind === "bringBack") return;
@@ -296,7 +297,22 @@ export function predictionSlice(set: ShellSet, get: ShellGet): PredictionSlice {
     else requestCharacterNotice();
   };
 
+  /** What an earlier press on these cards was answered with no longer stands once they are pressed again. */
+  const clearWords = (sent: readonly { event: SentEvent }[]): void => {
+    const again = new Set(
+      sent.flatMap(({ event: { press } }) =>
+        !press || press.kind === "reply" || press.kind === "seen" ? [] : [press.card],
+      ),
+    );
+    if (again.size === 0) return;
+    set((s) => ({
+      cardActionErrors: keyedBy(s.cardActionErrors, (id) => !again.has(id)),
+      pressNotice: s.pressNotice && again.has(s.pressNotice.card) ? null : s.pressNotice,
+    }));
+  };
+
   const draw = (sent: readonly { event: SentEvent; at: number }[]): void => {
+    clearWords(sent);
     const home = homeOf(get());
     const pressed: Press[] = [];
     for (const { event, at } of sent) {
@@ -348,7 +364,8 @@ export function predictionSlice(set: ShellSet, get: ShellGet): PredictionSlice {
     applyCards: (cards, reading) => advance({ kind: "heard", reading }, { cards }),
     applyThread: (cardId, messages, reading) =>
       advance({ kind: "heard", reading }, { thread: { cardId, messages } }),
-    noteReading: (reading) => advance({ kind: "heard", reading }),
+    noteReading: (reading, heard) =>
+      advance({ kind: "heard", reading, overtaken: homeOf(get(), heard) }),
     confirmLost: () => {
       const lost = get().presses.filter((press) => press.state === "lost");
       if (lost.length === 0 || confirming) return;

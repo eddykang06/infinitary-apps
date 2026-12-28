@@ -20,5 +20,5 @@ export async function askThread(
   if (!thread) return;
   if (homeThreadOf(get(), cardId) === threadAtAsk)
     get().applyThread(thread.cardId, thread.messages, reading);
-  else get().noteReading(reading);
+  else get().noteReading(reading, { thread });
 }

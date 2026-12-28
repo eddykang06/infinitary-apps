@@ -29,7 +29,7 @@ export function ComposerNotice({ width }: { width: string }) {
   return (
     <>
       {pressed !== null && (
-        <NoticeLine width={width} words={pressed} onDismiss={dismissPressed} kind="press" />
+        <NoticeLine width={width} words={pressed.words} onDismiss={dismissPressed} kind="press" />
       )}
       {notice && <ComposerNoticeView width={width} notice={notice} onDismiss={dismiss} />}
     </>

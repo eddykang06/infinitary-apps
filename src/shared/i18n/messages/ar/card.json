@@ -692,7 +692,6 @@
   "cardPlanCritiqueStartedWords": "بدأ الانتقاد، مع كلماتك: {words}. تعود هذه البطاقة حين يصل الانتقاد.",
   "cardPlanCritiqueStarting": "الانتقاد: يبدأ.",
   "cardPlanCritiqueStopped": "الانتقاد: لم يجرِ، لأنه توقف قبل أن يقدّم تقريره.",
-  "cardPressUnconfirmed": "تعذّر تأكيد التغيير. تحقق من حاسوبك قبل إرساله مجددًا.",
   "cardQuickAnswer": "إجابة سريعة",
   "cardReaderAsksTitle": "هل تسمح بالكتابة على {place} وبصفحات الويب؟",
   "cardReaderCallChanges": "يغيّر شيئًا خارج مشروعك.",
@@ -1155,7 +1154,6 @@
   "cardThreadReplyField": "الرد على هذه البطاقة",
   "cardThreadRevisedBy": "عدّلها {label}",
   "cardThreadRevisedByAfterClose": "عدّلها {label} بعد إغلاق البطاقة",
-  "cardThreadSending": "جارٍ الإرسال…",
   "cardThreadSettingAsProposed": "كما اقتُرح",
   "cardThreadSettingChanged": "تغيّر",
   "cardThreadSettingsCount": {

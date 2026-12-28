@@ -18,7 +18,7 @@ export function readCardsAgain(
     .ask("inf:cards:list", [], () => window.infinitary.cards.list())
     .then((cards) => {
       if (homeCardsOf(get()) === stackAtRead) get().applyCards(cards, reading);
-      else get().noteReading(reading);
+      else get().noteReading(reading, { cards });
       settled?.();
     });
 }

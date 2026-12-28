@@ -1,8 +1,38 @@
+import { PASTED_TEXT_NAME, type SentFile } from "./attachments";
+import type { CardMessage } from "./cards";
 import type { CardIntent } from "./intents";
 import type { InvokeChannel, InvokeRequest, ViewInvokeChannel } from "./ipc";
+import { base64Bytes, isTurnReferencedFile } from "./pictureSets";
 
-/** A reply under a card, by the words its line shows. */
-export type ReplyPress = { kind: "reply"; card: string; text: string };
+/** What a reply's line shows; `pictures` alone, since the first mate's computer names each picture it kept. */
+export type ReplyLine = Pick<CardMessage, "text" | "notes" | "answers" | "files"> & {
+  pictures?: true;
+};
+
+/** A reply under a card, by the line it joins the thread with. */
+export type ReplyPress = { kind: "reply"; card: string; line: ReplyLine };
+
+function replyLine(reply: InvokeRequest<"inf:cards:reply">[1]): ReplyLine {
+  if (typeof reply === "string") return { text: reply };
+  const files: SentFile[] = [
+    ...(reply.files ?? []).map(({ text, name }) => ({
+      name: name ?? PASTED_TEXT_NAME,
+      bytes: new TextEncoder().encode(text).length,
+      ...(name ? {} : { pasted: true as const }),
+    })),
+    ...(reply.attachedFiles ?? []).map((file) => ({
+      name: file.name,
+      bytes: isTurnReferencedFile(file) ? file.bytes : base64Bytes(file.data),
+    })),
+  ];
+  return {
+    text: reply.text ?? "",
+    ...(reply.notes?.length ? { notes: reply.notes } : {}),
+    ...(reply.answers?.length ? { answers: reply.answers } : {}),
+    ...(files.length ? { files } : {}),
+    ...(reply.images?.length ? { pictures: true } : {}),
+  };
+}
 
 /**
  * What a press changes, as its request alone says it: the window fills in the
@@ -63,11 +93,7 @@ export const CHANGE_PRESSES: { [C in ViewInvokeChannel]?: PressClass<C> } = {
   },
   "inf:cards:reply": {
     shows: "at-press",
-    press: (card, words) => ({
-      kind: "reply",
-      card,
-      text: typeof words === "string" ? words : (words.text ?? ""),
-    }),
+    press: (card, words) => ({ kind: "reply", card, line: replyLine(words) }),
   },
   "inf:cards:seen": {
     shows: "nothing",

@@ -1,5 +1,5 @@
 import type { Card, CardMessage } from "@shared/cards";
-import type { ChangeOutcome, ChangePress, ReplyPress } from "@shared/changePresses";
+import type { ChangeOutcome, ChangePress, ReplyLine, ReplyPress } from "@shared/changePresses";
 import { type CardIntent, cardEvidence, foldCards, type IntentEvidence } from "@shared/intents";
 
 /**
@@ -47,7 +47,8 @@ export type PressEvent =
   | { kind: "pressed"; presses: readonly Press[] }
   | { kind: "settled"; id: number; outcome: ChangeOutcome; readings: number }
   | { kind: "waited"; id: number }
-  | { kind: "heard"; reading?: Reading | undefined };
+  /** `overtaken` is what a reading said when a push took its place, so the home's lists are not it. */
+  | { kind: "heard"; reading?: Reading | undefined; overtaken?: HomeLists };
 
 /** How a press ended. */
 export type PressEnd =
@@ -99,12 +100,19 @@ function readSince(press: Press, reading: Reading | undefined): boolean {
 }
 
 /** What ends `press` now, as the first of its target still waiting. */
-function endOf(press: Press, home: HomeLists, reading: Reading | undefined): PressEnd | undefined {
+function endOf(
+  press: Press,
+  home: HomeLists,
+  reading: Reading | undefined,
+  overtaken: HomeLists = home,
+): PressEnd | undefined {
   const evidence = evidenceOf(press, home);
   if (evidence === "holds") return "held";
   if (evidence === "void") return "void";
   if (press.due) return "waited";
-  return press.state === "lost" && readSince(press, reading) ? "unconfirmed" : undefined;
+  if (press.state !== "lost" || !readSince(press, reading)) return undefined;
+  // The push may be the older of the two: a press the reading shows is made, and its list is on the way.
+  return evidenceOf(press, overtaken) === "lacks" ? "unconfirmed" : undefined;
 }
 
 /** `presses` without `gone`; a reply that never joined its thread no longer counts toward the later ones there. */
@@ -152,7 +160,7 @@ export function stepLedger(
       else change(event.id, (entry) => ({ ...entry, state: "lost", lostAt: event.readings }));
     }
   }
-  const reading = event.kind === "heard" ? event.reading : undefined;
+  const heard = event.kind === "heard" ? event : undefined;
   // One that ends lets the next on its target be read against the same lists.
   for (let went = true; went; ) {
     went = false;
@@ -161,7 +169,7 @@ export function stepLedger(
       const target = targetOf(press);
       if (targets.has(target)) continue;
       targets.add(target);
-      const end = endOf(press, home, reading);
+      const end = endOf(press, home, heard?.reading, heard?.overtaken);
       if (!end) continue;
       drop(press, end);
       went = true;
@@ -226,7 +234,7 @@ export function drawnCards(cards: Card[], presses: readonly Press[]): Card[] {
 }
 
 /** A thread's line: one of the home's messages, or a reply on its way there. */
-export type ThreadLine = CardMessage & { sending?: true };
+export type ThreadLine = CardMessage & Pick<ReplyLine, "pictures"> & { sending?: true };
 
 /** The thread the window draws; the home's own, itself, while no reply waits under it. */
 export function drawnThread(
@@ -237,7 +245,7 @@ export function drawnThread(
   const waiting = presses.flatMap(({ id, at, intent }): ThreadLine[] =>
     isReply(intent) && intent.card === cardId
       ? // The home numbers its messages from one, so no line of its own has this id.
-        [{ id: -id, cardId, who: "captain", text: intent.text, at, sending: true }]
+        [{ ...intent.line, id: -id, cardId, who: "captain", at, sending: true }]
       : [],
   );
   return waiting.length > 0 ? [...messages, ...waiting] : messages;

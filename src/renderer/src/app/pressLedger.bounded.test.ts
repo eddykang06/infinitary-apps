@@ -1,4 +1,5 @@
 import type { Card, CardMessage, CardThread } from "@shared/cards";
+import * as m from "@shared/i18n/messages.generated";
 import { LOST_ANSWER } from "@shared/lostAnswer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { homeCardsOf, homeThreadOf } from "./predictedCards";
@@ -16,6 +17,8 @@ import { card, resetShell, settle, throughDoor } from "./storeTestKit";
 //    that reached the window has shown it.
 // 4. A press is sent at most once.
 // 5. Every press ends, and the window then draws what the home holds.
+// 6. Once all has landed, a press that was not made says why where it was made, and one that was
+//    made says nothing.
 //
 // Bounded check: every order of the steps below, on the window's real store, card actions, change
 // door and ledger, for every script of one or two moves over two cards, with at most one drop of
@@ -25,6 +28,9 @@ import { card, resetShell, settle, throughDoor } from "./storeTestKit";
 // them, and two that wait together may arrive as the newer one alone; an answer arrives before or after any list, or never once the link drops.
 // Not reached: three presses under way, two drops, the real socket, and an older list that a
 // reading overtook, which shows the card as it was until the lists behind it land, as before.
+// Rule 3 is not read while two presses share a place or the home revises the card, since what the
+// window shows may then be the other's; rule 6 is not read for a card that went, whose words go
+// with it, nor for the earlier of two presses on one place.
 
 const MOVES = [
   "put a aside",
@@ -50,6 +56,7 @@ const PLACE: Record<Move, string> = {
   "home revises a": "nowhere",
 };
 const REFUSAL = "This card changed while you pressed.";
+const UNCONFIRMED = m.phoneJoinUnconfirmed();
 const WORDS = "Use the second workspace";
 
 type Step =
@@ -62,7 +69,7 @@ type List = { of: "cards"; cards: Card[] } | { of: "thread"; thread: CardThread 
 type Ask = {
   id: number;
   /** The change it makes there, or nothing for a read. */
-  change?: { move: Move; make: () => void };
+  change?: { of: Pressed; make: () => void };
   answer: () => unknown;
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
@@ -75,6 +82,10 @@ type Pressed = {
   heard?: "accepted" | "refused" | "lost";
   /** A list that reached the window has shown it. */
   held?: true;
+  /** The home did it. */
+  made?: true;
+  /** Refused before a later press on its place was made, which takes its words down. */
+  past?: true;
 };
 
 const state = () => useShellStore.getState();
@@ -120,20 +131,22 @@ class Home {
       if (make) expect.fail("A change was sent while the link was down");
       return Promise.reject(new Error("out of reach"));
     }
-    const move = this.pressing?.move;
-    if (make && this.pressing) this.pressing.sent += 1;
+    const of = this.pressing;
+    if (make && of) of.sent += 1;
     return new Promise((resolve, reject) => {
       this.going.push({
         id: ++this.asks,
         answer,
         resolve: resolve as (value: unknown) => void,
         reject,
-        ...(make && move ? { change: { move, make } } : {}),
+        ...(make && of ? { change: { of, make } } : {}),
       });
     });
   }
   async press(move: Move): Promise<void> {
     const pressed: Pressed = { move, sent: 0 };
+    for (const one of this.pressed)
+      if (one.heard === "refused" && PLACE[one.move] === PLACE[move]) one.past = true;
     this.pressed.push(pressed);
     this.pressing = pressed;
     press(move);
@@ -169,14 +182,16 @@ class Home {
     ];
   }
   private hear(ask: Ask, heard: NonNullable<Pressed["heard"]>): void {
-    const pressed = this.pressed.find((one) => one.move === ask.change?.move && !one.heard);
-    if (ask.change && pressed) pressed.heard = heard;
+    if (ask.change) ask.change.of.heard = heard;
   }
   async step(step: Step): Promise<void> {
     if (step.do === "take" || step.do === "refuse") {
       const ask = this.going.shift();
       if (!ask) return;
-      if (step.do === "take") ask.change?.make();
+      if (step.do === "take" && ask.change) {
+        ask.change.make();
+        ask.change.of.made = true;
+      }
       this.answers.push({ ask, no: step.do === "refuse", value: copy(ask.answer()) });
     } else if (step.do === "list lands") {
       const list = this.lists.shift();
@@ -194,7 +209,7 @@ class Home {
         this.hear(landed.ask, landed.no ? "refused" : "accepted");
         if (!landed.no) landed.ask.resolve(landed.value);
         // The home words a refusal both ways: a choice's in its answer, any other's by an error.
-        else if (landed.ask.change?.move === "choose on a")
+        else if (landed.ask.change?.of.move === "choose on a")
           landed.ask.resolve({ refusal: REFUSAL });
         else landed.ask.reject(new Error(REFUSAL));
       }
@@ -306,6 +321,15 @@ function shows(move: Move, { cards, thread }: Shown, replies = 1): boolean {
   return a === undefined;
 }
 
+/** What the window says of the presses at a move's place. */
+function wordsAt(move: Move): string | undefined {
+  const { cardActionErrors, pressNotice, replyErrors } = state();
+  if (move === "reply on a") return replyErrors.a;
+  // Its card is off the stage, so the line above the message box says it.
+  if (move === "bring a back") return pressNotice?.words;
+  return move === "put b aside" ? cardActionErrors.b : cardActionErrors.a;
+}
+
 type Reached = { orders: number; ends: Set<string> };
 
 const said = (step: Step) => (step.do === "answer lands" ? `answer ${step.ask} lands` : step.do);
@@ -340,6 +364,23 @@ async function run(script: readonly Move[], path: readonly Step[], reached: Reac
       (other) =>
         other.move !== move && (other.move === "got it on a" || other.move === "choose on a"),
     );
+  /** Rule 6, for the last press on each place. */
+  const checkWords = () => {
+    const failed = (one: Pressed) => one.heard === "refused" || (one.heard === "lost" && !one.made);
+    for (const one of home.pressed) {
+      if (one.move === "see a" || outlived(one.move)) continue;
+      const beside = home.pressed.filter((other) => PLACE[other.move] === PLACE[one.move]);
+      if (one !== beside.at(-1)) continue;
+      const words = wordsAt(one.move);
+      if (!beside.some((other) => failed(other) && !other.past)) {
+        if (words !== undefined) wrong(`${one.move} was made, and says ${words}`);
+      } else if (one.heard === "refused") {
+        if (words !== REFUSAL && words !== UNCONFIRMED) wrong(`${one.move} says ${words}, refused`);
+      } else if (failed(one) && beside.length === 1 && !script.includes("home revises a")) {
+        if (words !== UNCONFIRMED) wrong(`${one.move} says ${words}, never made`);
+      }
+    }
+  };
   for (const step of path) {
     if (step.do === "move") {
       const move = script[made++] as Move;
@@ -365,6 +406,7 @@ async function run(script: readonly Move[], path: readonly Step[], reached: Reac
   if (state().presses.length > 0) wrong(`Never ended: ${JSON.stringify(state().presses)}`);
   expect(state().cards).toEqual(home.has.cards);
   expect(state().threads.a).toEqual(home.has.threads.a);
+  checkWords();
   reached.orders += 1;
   for (const one of home.pressed) reached.ends.add(`${one.move}: ${one.heard}`);
   return { steps: [], home };

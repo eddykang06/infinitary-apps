@@ -44,7 +44,7 @@ A press is `sent`, then `accepted`, `refused` or `lost`:
   the card is back in its place with the words of the refusal,
   and in front unless the person has pressed something since.
 - **Lost**, when the connection went before the answer:
-  it stays drawn until a list asked for after that says whether it was done.
+  it stays drawn until a list asked for after that says whether it was done, or ends quietly when a list had shown it already.
   One that was not brings the card or the words back with "Could not confirm the change", and is never sent again.
 
 A list that shows the change, or a card that changed or left meanwhile, ends the press quietly.
@@ -83,6 +83,7 @@ A press that was not made says so where it was made:
 on its card,
 under its reply with the words back in the field,
 or in a line above the message box when its card is not on the stage.
+Those words go as the card is pressed again.
 A lost answer that no list settles is asked about again every 15 seconds while the first mate's computer is in reach, so no press waits for good.
 An older list still on its way when a newer reading overtook it can draw a card as it was for the moment until the lists behind it land.
 Closing the window drops the ledger: the next one draws the lists as they are.
@@ -99,12 +100,13 @@ Closing the window drops the ledger: the next one draws the lists as they are.
   every order of one or two presses on two cards,
   their answers,
   lists and one drop of the link,
-  over the real ledger.
+  over the real ledger,
+  and what the window says of each once all has landed.
 - [`../src/renderer/src/app/predictedCards.test.ts`](../src/renderer/src/app/predictedCards.test.ts): where a refused or unconfirmed press leaves its card and words.
 - [`../src/preload/changeDoor.test.ts`](../src/preload/changeDoor.test.ts): what the page hears of each request, and in what order.
 - [`../tests/e2e/card-presses.spec.ts`](../tests/e2e/card-presses.spec.ts):
-  two apps over a held,
-  cut and shut link;
+  two apps over a held and cut link,
+  and with the first mate's computer closed;
   [`../tests/e2e/browser-door.spec.ts`](../tests/e2e/browser-door.spec.ts):
   the same in a browser.
 

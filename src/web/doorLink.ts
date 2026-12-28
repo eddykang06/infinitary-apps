@@ -162,7 +162,12 @@ export class DoorLink {
     return this.welcomed && this.socket?.readyState === WebSocket.OPEN;
   }
 
-  /** A core request, sent to the first mate once welcomed: the page's own reports, and what `ask` lets through. */
+  /**
+   * A core request, sent to the first mate once welcomed: what `ask` lets
+   * through, and what the page says for itself, never at a press: its browser
+   * watches, frames and notifications, a call's end, whether someone is here
+   * and an ask it answered.
+   */
   invoke(channel: string, args: unknown[]): Promise<unknown> {
     if (this.ended) return Promise.reject(new Error("This browser is no longer paired."));
     return new Promise((resolve, reject) => {

@@ -6,7 +6,6 @@ import { describe, expect, it, vi } from "vitest";
 import { lendTaskTabs, taskTabsOf } from "../cards/taskTabs";
 import { cardReadyForCommands } from "./cardStage";
 import { commandRefusal, type RefusalState, type WindowFacts } from "./commandRefusals";
-import type { Press } from "./pressLedger";
 import { newKey } from "./stack";
 
 /** The board as a card's head reads it: which task each card is about. */
@@ -754,14 +753,10 @@ describe("why a window command cannot run now", () => {
   // INF-4002: one key both ways - every card aside, or on an empty stage every card put aside back.
   it("puts every card aside from a shown card, brings them back on an empty stage, and says when neither can be", () => {
     expect(commandRefusal("cards.minimize-all", HOME, CLEAR)).toBeNull();
+    // Drawn put aside is enough, the first mate's answer still on its way: the same key brings it back.
     const emptied = { ...HOME, cards: [card("a", { minimized: true })] };
     expect(commandRefusal("cards.minimize-all", emptied, CLEAR)).toBeNull();
     expect(commandRefusal("cards.minimize-all", { ...HOME, cards: [] }, CLEAR)).toBe(
-      "No card is shown or put aside",
-    );
-    // A card this window is putting aside right now is not yet one to bring back.
-    const going: Press = { id: 1, at: 0, state: "sent", intent: { kind: "putAside", card: "a" } };
-    expect(commandRefusal("cards.minimize-all", { ...emptied, presses: [going] }, CLEAR)).toBe(
       "No card is shown or put aside",
     );
     expect(commandRefusal("cards.minimize-all", { ...HOME, view: "settings" }, CLEAR)).toBe(

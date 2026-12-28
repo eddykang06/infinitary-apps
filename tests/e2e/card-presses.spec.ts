@@ -15,6 +15,7 @@ import {
   cardReply,
   cardThread,
   noteDone,
+  pagerAt,
   SHOWN_ENTRY,
   showCard,
   shownCard,
@@ -29,7 +30,7 @@ import { pressKey, pressWindowKey } from "./windowKeys";
  *
  * Two apps on this Mac, each with its own data, as two of the captain's Macs;
  * the second controls the first mate on the first through a link this journey
- * holds, cuts and shuts. A press is made while the link carries nothing, so
+ * holds and cuts. A press is made while the link carries nothing, so
  * what the window then shows can only be its own drawing.
  *
  * Promised result: a pressed card is gone, a reply is in its thread, with
@@ -104,6 +105,14 @@ const inReach = (page: Page) =>
     timeout: 30_000,
   });
 
+/** The three seeded cards stand on the stage in the order they came. */
+async function expectOrder(page: Page): Promise<void> {
+  for (const [index, { title }] of CARDS.entries()) {
+    await showCard(page, title);
+    await expect(pagerAt(page, index + 1, CARDS.length)).toBeVisible();
+  }
+}
+
 const button = (page: Page, title: string, name: string) =>
   shownCard(page, title).getByRole("button", { name, exact: true });
 
@@ -113,7 +122,8 @@ async function twoComputers(
 ) {
   const userDataDir = scratchDir("infinitary-card-presses-");
   seed(userDataDir, cards);
-  const home = await launchApp({ userDataDir, withMockProvider: true, env: HOME });
+  const start = () => launchApp({ userDataDir, withMockProvider: true, env: HOME });
+  const home = await start();
   let between: Awaited<ReturnType<typeof distantLink>> | undefined;
   try {
     const view = await joinAsView(home, VIEW, async (at) => {
@@ -121,18 +131,25 @@ async function twoComputers(
       return between.at;
     });
     const through = between as unknown as Awaited<ReturnType<typeof distantLink>>;
-    return {
+    const two = {
       home,
       view,
       page: view.page,
       link: through,
+      /** The first mate's computer goes, so no address of its answers, while `during` runs. */
+      without: async (during: () => Promise<void>) => {
+        await two.home.close();
+        await during();
+        two.home = await start();
+      },
       close: async () => {
         through.release();
         await view.close();
         await through.close();
-        await home.close();
+        await two.home.close();
       },
     };
+    return two;
   } catch (error) {
     await between?.close();
     await home.close();
@@ -144,6 +161,33 @@ test("a card press is drawn before the link carries it, and is made once", async
   test.setTimeout(180_000);
   const { home, view, page, link, close } = await twoComputers(CARDS);
   try {
+    await test.step("one key puts every card aside, and pressed again before the answer brings each back in order", async () => {
+      const every = () => pressWindowKey(view.app, "m", ["meta", "alt", "shift"]);
+      await expectOrder(page);
+      link.hold("to the home");
+      await every();
+      await expect(page.locator(SHOWN_ENTRY)).toHaveCount(0);
+      await every();
+      await expectOrder(page);
+      await every();
+      await expect(page.locator(SHOWN_ENTRY)).toHaveCount(0);
+      expect(await atHome(home)).toEqual({ decision: "open", merge: "open", note: "open" });
+      link.release();
+      await expect
+        .poll(() => atHome(home))
+        .toEqual({ decision: "aside", merge: "aside", note: "aside" });
+      await expect(page.locator(SHOWN_ENTRY)).toHaveCount(0);
+      link.hold("to the home");
+      await every();
+      await expectOrder(page);
+      expect(await atHome(home)).toEqual({ decision: "aside", merge: "aside", note: "aside" });
+      link.release();
+      await expect
+        .poll(() => atHome(home))
+        .toEqual({ decision: "open", merge: "open", note: "open" });
+      await expectOrder(page);
+    });
+
     await test.step("the minus, a button and Got it each take their card away with nothing sent yet", async () => {
       await showCard(page, DECISION);
       link.hold("to the home");
@@ -167,18 +211,13 @@ test("a card press is drawn before the link carries it, and is made once", async
       await expect(page.locator(SHOWN_ENTRY)).toHaveCount(0);
     });
 
-    await test.step("one key brings every card back, and the same key puts every card aside", async () => {
+    await test.step("a card put aside comes back at the key, still aside at the first mate's computer", async () => {
       link.hold("to the home");
       await pressWindowKey(view.app, "m", ["meta", "alt", "shift"]);
       await expect(shownCard(page, DECISION)).toBeVisible();
       expect(await atHome(home)).toEqual({ decision: "aside" });
-      await pressWindowKey(view.app, "m", ["meta", "alt", "shift"]);
-      await expect(page.locator(SHOWN_ENTRY)).toHaveCount(0);
-      await pressWindowKey(view.app, "m", ["meta", "alt", "shift"]);
-      await expect(shownCard(page, DECISION)).toBeVisible();
       link.release();
       await expect.poll(() => atHome(home)).toEqual({ decision: "open" });
-      await expect(shownCard(page, DECISION)).toBeVisible();
     });
 
     await test.step("a reply joins its thread marked Sending until the first mate has it", async () => {
@@ -193,7 +232,9 @@ test("a card press is drawn before the link carries it, and is made once", async
       await cardReply(page).field.fill(WORDS);
       await cardReply(page).send.click();
       await expect(thread).toContainText(WORDS);
-      await expect(thread.locator("[data-thread-sending]")).toHaveText(m.cardThreadSending());
+      await expect(thread.locator("[data-thread-sending]")).toHaveText(
+        m.phoneCommonSendingEllipsis(),
+      );
       await expect(cardReply(page).field).toHaveValue("");
       link.release();
       await expect(thread.locator("[data-thread-sending]")).toHaveCount(0);
@@ -206,13 +247,15 @@ test("a card press is drawn before the link carries it, and is made once", async
 
 test("a press that was not made brings its card back with the words, and none is made twice", async () => {
   test.setTimeout(180_000);
-  const { home, page, link, close } = await twoComputers([
+  const two = await twoComputers([
     ...CARDS,
     { id: "closed", title: CLOSED, button: ENDED, taskId: "winter-survey" },
   ]);
+  const { home, page, link, close } = two;
   try {
-    await test.step("a refusal returns the card, saying the first mate's words", async () => {
+    await test.step("a refusal returns the card with the first mate's words, and what was typed in it", async () => {
       await showCard(page, CLOSED);
+      await cardReply(page).field.fill(WORDS);
       link.hold("to the home");
       await button(page, CLOSED, ENDED).click();
       await expect(shownCard(page, CLOSED)).toHaveCount(0);
@@ -221,6 +264,7 @@ test("a press that was not made brings its card back with the words, and none is
       await expect(shownCard(page, CLOSED)).toContainText(
         new CardChoiceUnavailableError("task-closed").message,
       );
+      await expect(cardReply(page).field).toHaveValue(WORDS);
     });
 
     await test.step("a press whose answer was lost stays drawn, and the first mate has it once", async () => {
@@ -233,7 +277,7 @@ test("a press that was not made brings its card back with the words, and none is
       await expect(shownCard(page, DECISION)).toHaveCount(0);
       await inReach(page);
       await expect(shownCard(page, DECISION)).toHaveCount(0);
-      await expect(page.getByText(m.cardPressUnconfirmed(), { exact: true })).toHaveCount(0);
+      await expect(page.getByText(m.phoneJoinUnconfirmed(), { exact: true })).toHaveCount(0);
       expect((await atHome(home)).decision).toBe("aside");
     });
 
@@ -245,24 +289,24 @@ test("a press that was not made brings its card back with the words, and none is
       link.cut();
       link.release();
       await expect(shownCard(page, MERGE)).toBeVisible({ timeout: 30_000 });
-      await expect(shownCard(page, MERGE)).toContainText(m.cardPressUnconfirmed());
+      await expect(shownCard(page, MERGE)).toContainText(m.phoneJoinUnconfirmed());
       expect((await atHome(home)).merge).toBe("open");
     });
 
     await test.step("out of reach, a press is refused where it is made and nothing lands afterwards", async () => {
       await showCard(page, NOTE);
-      link.shut();
-      await expect(page.locator("[data-remote-control]")).toHaveAttribute(
-        "data-freshness",
-        "out-of-reach",
-      );
-      await cardLeave(page).click();
-      await expect(shownCard(page, NOTE)).toBeVisible();
-      await expect(shownCard(page, NOTE)).toContainText(HOME.INFINITARY_DEVICE_NAME);
-      link.reopen();
+      await two.without(async () => {
+        await expect(page.locator("[data-remote-control]")).toHaveAttribute(
+          "data-freshness",
+          "out-of-reach",
+        );
+        await cardLeave(page).click();
+        await expect(shownCard(page, NOTE)).toBeVisible();
+        await expect(shownCard(page, NOTE)).toContainText(HOME.INFINITARY_DEVICE_NAME);
+      });
       await inReach(page);
       await expect(shownCard(page, NOTE)).toBeVisible();
-      expect((await atHome(home)).note).toBe("open");
+      expect((await atHome(two.home)).note).toBe("open");
     });
   } finally {
     await close();
@@ -274,6 +318,9 @@ test("a press that was not made brings its card back with the words, and none is
  * and 2% loss; the approved plan asks for 100 ms, by mouse and by keyboard.
  */
 const PRESS_BUDGET_MS = 100;
+const ROUNDS = 3;
+const PRESSES = 9;
+const legTitle = (index: number) => `Leg ${index + 1} of the survey`;
 
 /** Ms from the page hearing the press to the frame that no longer shows the card. */
 async function leavesAfter(page: Page, title: string, press: () => Promise<void>): Promise<number> {
@@ -305,33 +352,44 @@ test("a pressed card leaves within a tenth of a second on a distant link", {
 }, async () => {
   test.setTimeout(180_000);
   const { home, page, close } = await twoComputers(
-    Array.from({ length: 8 }, (_, index) => ({
-      id: `leg-${index}`,
-      title: `Leg ${index + 1} of the survey`,
-      ...(index < 4 ? { button: GO } : {}),
+    Array.from({ length: ROUNDS * PRESSES }, (_, index) => ({
+      id: `leg-${index + 1}`,
+      title: legTitle(index),
+      ...(index % PRESSES < 5 ? { button: GO } : {}),
     })),
     { roundTripMs: 190, loss: 0.02 },
   );
   try {
     const own = home.page;
     const times: number[] = [];
-    for (const [title, press, on = page] of [
-      ["Leg 1 of the survey", () => cardLeave(page).click()],
-      ["Leg 2 of the survey", () => pressKey(cardLeave(page), "Enter")],
-      ["Leg 3 of the survey", () => button(page, "Leg 3 of the survey", GO).click()],
-      ["Leg 4 of the survey", () => pressKey(button(page, "Leg 4 of the survey", GO), "Enter")],
-      ["Leg 5 of the survey", () => noteDone(page).click()],
-      ["Leg 6 of the survey", () => pressKey(noteDone(page), "Enter")],
-      // The first mate's own window takes the same path.
-      ["Leg 7 of the survey", () => cardLeave(own).click(), own],
-      ["Leg 8 of the survey", () => pressKey(noteDone(own), "Enter"), own],
-    ] as [string, () => Promise<void>, Page?][]) {
-      await showCard(on, title);
-      const ms = await leavesAfter(on, title, press);
-      times.push(ms);
-      test.info().annotations.push({ type: title, description: `${ms.toFixed(1)} ms` });
+    const aside: Record<string, "aside"> = {};
+    for (let round = 0; round < ROUNDS; round++) {
+      const presses: { press: (title: string) => Promise<void>; on?: Page; aside?: true }[] = [
+        { press: () => cardLeave(page).click(), aside: true },
+        { press: () => pressKey(cardLeave(page), "Enter"), aside: true },
+        { press: (title) => button(page, title, GO).click() },
+        { press: (title) => pressKey(button(page, title, GO), "Enter") },
+        // The first mate's own window takes the same path.
+        { press: (title) => button(own, title, GO).click(), on: own },
+        { press: () => noteDone(page).click() },
+        { press: () => pressKey(noteDone(page), "Enter") },
+        { press: () => cardLeave(own).click(), on: own, aside: true },
+        { press: () => pressKey(noteDone(own), "Enter"), on: own },
+      ];
+      expect(presses).toHaveLength(PRESSES);
+      for (const [at, { press, on = page, aside: leaves }] of presses.entries()) {
+        const index = round * PRESSES + at;
+        const title = legTitle(index);
+        await showCard(on, title);
+        const ms = await leavesAfter(on, title, () => press(title));
+        times.push(ms);
+        if (leaves) aside[`leg-${index + 1}`] = "aside";
+        test.info().annotations.push({ type: title, description: `${ms.toFixed(1)} ms` });
+      }
     }
     measured("card press to card gone at 190 ms and 2% loss", times, PRESS_BUDGET_MS);
+    // Fast, and done: the first mate has every press, and the cards put aside are the only ones left.
+    await expect.poll(() => atHome(home), { timeout: 30_000 }).toEqual(aside);
   } finally {
     await close();
   }

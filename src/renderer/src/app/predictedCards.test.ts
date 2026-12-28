@@ -96,8 +96,24 @@ describe("a press the home refuses", () => {
     answers[0]?.reject(new Error(REFUSAL));
     await settle();
     expect(stackIds()).toEqual([]);
-    expect(state().pressNotice).toBe(REFUSAL);
+    expect(state().pressNotice).toEqual({ card: "first", words: REFUSAL });
+    // The words are of that press: the next one on the card takes them down as it is made.
+    state().bringBackEveryCard();
+    expect(stackIds()).toEqual(["first"]);
+    expect(state().pressNotice).toBeNull();
+    expect(state().cardActionErrors.first).toBeUndefined();
   });
+});
+
+// The plan's "one key both ways" on a slow link: the second press finds the first still under way.
+it("brings back cards whose put aside is still unanswered, in the order they stood", async () => {
+  const { sent } = shown();
+  state().putEveryCardAside();
+  expect(stackIds()).toEqual([]);
+  state().bringBackEveryCard();
+  expect(stackIds()).toEqual(["first", "second", "third"]);
+  await settle();
+  expect(sent).toHaveBeenCalledTimes(6);
 });
 
 describe("a press whose answer the connection lost", () => {
@@ -118,7 +134,7 @@ describe("a press whose answer the connection lost", () => {
     state().confirmLost();
     await settle();
     expect(stackIds()).toEqual(["first", "second", "third"]);
-    expect(state().cardActionErrors.first).toBe(m.cardPressUnconfirmed());
+    expect(state().cardActionErrors.first).toBe(m.phoneJoinUnconfirmed());
     expect(sent).toHaveBeenCalledTimes(1);
   });
 
@@ -135,7 +151,31 @@ describe("a press whose answer the connection lost", () => {
     await settle();
     expect(state().threads.first).toEqual([]);
     expect(state().replyDrafts.first).toBe("Use the second workspace\n\nAnd tell me when");
-    expect(state().replyErrors.first).toBe(m.cardPressUnconfirmed());
+    expect(state().replyErrors.first).toBe(m.phoneJoinUnconfirmed());
+  });
+
+  it("says nothing of a press a list showed before its answer was lost", async () => {
+    const { answers, cards } = shown();
+    state().applyThread("first", []);
+    state().setReplyDraft("first", "Use the second workspace");
+    void state().sendReply("first");
+    await settle();
+    const line = { id: 1, cardId: "first", who: "captain" as const, at: 1 };
+    state().applyThread("first", [{ ...line, text: "Use the second workspace" }]);
+    answers[0]?.reject(lostAnswer());
+    await settle();
+    expect(state().replyDrafts.first).toBeUndefined();
+    expect(state().replyErrors.first).toBeUndefined();
+
+    const aside = { ...(cards[0] as Card), minimized: true };
+    state().applyCards([aside]);
+    state().bringBackEveryCard();
+    state().applyCards([{ ...aside, minimized: undefined }]);
+    answers[1]?.reject(lostAnswer());
+    await settle();
+    expect(stackIds()).toEqual(["first"]);
+    expect(state().pressNotice).toBeNull();
+    expect(state().cardActionErrors.first).toBeUndefined();
   });
 });
 

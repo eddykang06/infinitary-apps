@@ -838,7 +838,7 @@ export function LatestLine({
         data-thread-cue-said=""
         data-quiet={waitingText !== undefined || last.who === "host" ? "" : undefined}
       >
-        {waitingText ?? (shownText(last) || pictureOnly(last))}
+        {waitingText ?? (shownText(last) || carriedOnly(last))}
       </span>
       <span data-thread-cue-state="">{working ? m.cardThreadWorking() : count}</span>
       {openIcon}
@@ -1304,11 +1304,14 @@ function shownText(message: CardMessage): string {
   return wordedLine(message);
 }
 
-/** A collapsed thread's cue for a line that sent only pictures or files. */
-function pictureOnly(message: CardMessage): string {
-  if (message.sent) return m.shellLastTurnPictureOnly();
+/** A collapsed thread's cue for a line that sent no words: the first of what it carried. */
+function carriedOnly(message: ThreadLine): string {
+  if (message.sent || message.pictures) return m.shellLastTurnPictureOnly();
   const file = message.files?.[0];
-  return !file ? "" : file.pasted ? m.sentFilePasted() : file.name;
+  if (file) return file.pasted ? m.sentFilePasted() : file.name;
+  const note = message.notes?.[0];
+  if (note) return note.comment || m.cardThreadNoComment();
+  return message.answers?.length ? settingsCountWords(settingsRows(message.answers).length) : "";
 }
 
 /**
@@ -1346,12 +1349,15 @@ function Message({ message }: { message: ThreadLine }) {
       >
         {/* Line breaks kept: a multi-line reply reads the way it was typed. */}
         <span style={{ alignSelf: "stretch", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
-          <LinkedText text={shownText(message)} />
+          {/* Its pictures are drawn once the first mate's computer has them. */}
+          <LinkedText
+            text={shownText(message) || (message.pictures ? m.shellLastTurnPictureOnly() : "")}
+          />
           <span
             data-thread-sending={message.sending ? "" : undefined}
             style={{ ...TIME_STYLE, color: "var(--fg-3)" }}
           >
-            {message.sending ? m.cardThreadSending() : timeOf(message.at)}
+            {message.sending ? m.phoneCommonSendingEllipsis() : timeOf(message.at)}
           </span>
         </span>
         {message.contributor || message.clarification ? (

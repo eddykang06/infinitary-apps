@@ -43,7 +43,47 @@ describe("the change table", () => {
     expect(pressOf("inf:cards:reply", ["c1", { text: "Yes", images: [] }])).toEqual({
       kind: "reply",
       card: "c1",
-      text: "Yes",
+      line: { text: "Yes" },
+    });
+    // Everything a reply may carry without words, as its line in the thread names it.
+    const note = {
+      start: 0,
+      key: "p1",
+      kind: "paragraph",
+      excerpt: "Fri 6 to Sun 8",
+      line: 3,
+      comment: "",
+    };
+    const answers = [{ name: "harbour", values: ["north"], changed: true }];
+    expect(
+      pressOf("inf:cards:reply", [
+        "c1",
+        {
+          images: [{ mimeType: "image/png", data: "AAAA" }],
+          files: [{ text: "high water 09:14" }, { text: "é", name: "tides.txt" }],
+          attachedFiles: [
+            { name: "chart.pdf", data: "AAAA" },
+            { kind: "reference", name: "survey.mov", path: "/survey.mov", bytes: 9, sha256: "a" },
+          ],
+          notes: [note],
+          answers,
+        } as never,
+      ]),
+    ).toEqual({
+      kind: "reply",
+      card: "c1",
+      line: {
+        text: "",
+        notes: [note],
+        answers,
+        files: [
+          { name: "pasted-text.txt", bytes: 16, pasted: true },
+          { name: "tides.txt", bytes: 2 },
+          { name: "chart.pdf", bytes: 3 },
+          { name: "survey.mov", bytes: 9 },
+        ],
+        pictures: true,
+      },
     });
     expect(pressOf("inf:converse", ["Hello"])).toBeUndefined();
   });

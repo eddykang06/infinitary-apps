@@ -572,7 +572,6 @@
   "cardPlanCritiqueStartedWords": "Critique started, with your words: {words}. This card comes back when the critique is in.",
   "cardPlanCritiqueStarting": "Critique: starting.",
   "cardPlanCritiqueStopped": "Critique: not run, because it stopped before it reported.",
-  "cardPressUnconfirmed": "Could not confirm the change. Check your computer before sending it again.",
   "cardQuickAnswer": "Quick answer",
   "cardReaderAsksTitle": "Allow writes on {place} and web pages?",
   "cardReaderCallChanges": "Changes something outside your project.",
@@ -955,7 +954,6 @@
   "cardThreadReplyField": "Reply to this card",
   "cardThreadRevisedBy": "Revised by {label}",
   "cardThreadRevisedByAfterClose": "Revised by {label}, after the card closed",
-  "cardThreadSending": "Sending…",
   "cardThreadSettingAsProposed": "as proposed",
   "cardThreadSettingChanged": "changed",
   "cardThreadSettingsCount": {

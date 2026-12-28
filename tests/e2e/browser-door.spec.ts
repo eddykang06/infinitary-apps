@@ -225,18 +225,31 @@ test("a browser on this computer pairs with a one-use link, answers a card, and 
 
     // A pressed card leaves before the first mate's computer hears of it (primitives/predicted-changes.md;
     // the captain's ask that "almost every action i take has a delay" end across the whole app).
-    const chosen = () =>
-      readSavedData(userDataDir, (saved) =>
-        saved.prepare("SELECT chosen_action FROM cards WHERE id = ?").get("tide-table"),
+    const saved = () =>
+      readSavedData(userDataDir, (data) =>
+        data.prepare("SELECT chosen_action, minimized FROM cards WHERE id = ?").get("tide-table"),
       );
-    const held: (() => void)[] = [];
-    holding = held;
-    await shownEntry(tab).getByRole("button", { name: "Done", exact: true }).click();
-    await expect(shownCard(tab, SCRIPTED)).toHaveCount(0);
-    expect(chosen()).toEqual({ chosen_action: null });
-    holding = null;
-    for (const send of held) send();
-    await expect.poll(chosen).toEqual({ chosen_action: "done" });
+    for (const { press, leaves } of [
+      { press: cardLeave(tab), leaves: { chosen_action: null, minimized: 1 } },
+      {
+        press: shownEntry(tab).getByRole("button", { name: "Done", exact: true }),
+        leaves: { chosen_action: "done" },
+      },
+    ]) {
+      const before = saved();
+      const held: (() => void)[] = [];
+      holding = held;
+      await press.click();
+      await expect(shownCard(tab, SCRIPTED)).toHaveCount(0);
+      expect(saved()).toEqual(before);
+      holding = null;
+      for (const send of held) send();
+      await expect.poll(saved).toMatchObject(leaves);
+      if (leaves.chosen_action) continue;
+      await tab.evaluate(() => window.infinitary.cards.minimize("tide-table", false));
+      await expect(shownCard(tab, SCRIPTED)).toBeVisible();
+      await expect.poll(saved).not.toMatchObject(leaves);
+    }
 
     // The main window offers no dictation in a browser: the page says no recognizer runs here, so
     // the message box's hint never names the dictation key. The window decides from two reads it
