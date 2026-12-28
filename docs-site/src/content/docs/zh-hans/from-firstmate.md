@@ -38,6 +38,36 @@ description: 在不改动原文件夹的前提下，把 kunchenguid/firstmate �
 
 等进行中的工作全部落地后，关闭 `kunchenguid/firstmate` 或删除其文件夹始终由你自己决定。
 
+## 你以前的命令 {#your-old-commands}
+
+大副知道 `kunchenguid/firstmate` 的命令是什么意思。
+发送一条以 `/` 开头的命令，或像 Codex 里那样以 `$` 开头，它会立刻做最接近的事，并用一行说明现在用什么代替。
+直接用平常的话说也一样。
+只要[下面的手册](#turning-the-runbook-off)开着就有效，它从一开始就是开着的。
+
+| 以前的命令 | 大副会做什么 |
+| --- | --- |
+| `/bearings` | 根据任务记录回答：什么在进行、什么在等你、接下来是什么。 |
+| `/ahoy` | 说明最近完成了什么，然后列出你还开着的卡片。 |
+| `/afk` | 没有需要开启的东西：你离开时工作照常进行，卡片会送到[手机应用](/zh-hans/iphone-and-ipad/)。 |
+| `/quiet` | 没有需要开启的东西：只有需要你的卡片才会送到你面前。 |
+| `/stow` | 没有需要保存的东西：你的对话和任务都会保留。如果有值得留下的偏好，它会提议存为长期指引或已保存的知识。 |
+| `/lavish-url` | 让一位船员在[该任务的浏览器](/zh-hans/the-crews-browser/)中打开这个地址。 |
+| `/updatefirstmate` | 说出你的版本。Infinitary 会自己检查更新，并在设置 → **通用** 中[显示](/zh-hans/update-and-remove/)。 |
+
+## 限制应用的组织中的项目 {#projects-in-an-organization-that-limits-apps}
+
+GitHub 组织可以限制哪些应用能打开它的私有项目；在组织批准之前，GitHub 会对 Infinitary 隐藏这些项目。
+迁移卡片会按组织归类这些项目，因此无论一个组织有多少项目，都只会问你一次。
+有两种办法继续：
+
+- 组织的所有者在 GitHub 的 Infinitary 页面上批准它。
+  成员可以在同一页面请求批准。
+- 你在运行这些项目的电脑的设置 → **集成** 中选择“**使用 GitHub CLI**”。
+
+在 GitHub 允许打开某个项目之前，它的工作会留在 `kunchenguid/firstmate` 中，那边照常运行。
+关于单点登录和无法开始的任务，请参阅 [阻止 Infinitary 的组织](/zh-hans/projects/#an-organization-that-blocks-infinitary)。
+
 ## 关闭该手册 {#turning-the-runbook-off}
 
 **从 kunchenguid/firstmate 迁移** 手册在设置 → **手册** 中默认开启。

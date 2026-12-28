@@ -44,7 +44,7 @@ The same project cloned in two homes is one project.
 
 | kunchenguid/firstmate | Infinitary |
 | --- | --- |
-| GitHub, GitHub Enterprise, GitLab, Bitbucket | Pull requests, through the app's own sign-in to that host. kunchenguid/firstmate's `gh`, `glab` or `tea` sign-in is not used. |
+| GitHub, GitHub Enterprise, GitLab, Bitbucket | Pull requests, through the app's own sign-in to that host. kunchenguid/firstmate's `gh`, `glab` or `tea` sign-in is not used, unless the captain chooses Use GitHub CLI. An organization that blocks the app: `SKILL.md`, step 2. |
 | `forge=forgejo` (Forgejo, Gitea) | A plain Git host: the app pushes a branch and opens no pull request. Say so; recommend Local merge or leaving it in kunchenguid/firstmate. |
 | `forge=gerrit` | No counterpart: the app publishes no Gerrit changes. Recommend leaving it in kunchenguid/firstmate. |
 | `forge=external` | No counterpart: a review tool uploads its own snapshot. Recommend leaving it in kunchenguid/firstmate. |
@@ -151,11 +151,16 @@ Name these in one folded list, with one line on what replaces each.
 | `/afk` and `/quiet` | the phone app, which shows cards and takes answers while the captain is away |
 | `/bearings` and `/ahoy` | the Tasks and Activity panels |
 | `/stow`, the startup memory budget | saved knowledge and standing directions |
+| `/lavish-url` | a crewmate, which opens the address in its task's browser |
+| `/updatefirstmate` | Infinitary checks for its own updates; Settings → General shows them |
 | the session backend: tmux, Herdr and the others | each task's own record and Crewmate tab in the app |
 | the worktree pool | a working copy per task, made and removed by the app |
 | the no-mistakes pipeline | rigor: Quick, Default or Careful |
 | Relay: replies to public mentions | none |
 | the mail plane, the spoken interface | none |
+
+Under Codex the captain typed each of these commands with `$` in place of `/`, such as `$bearings`; name them the way their home used them.
+In Infinitary they ask in plain words, and the first mate still knows what each old command meant.
 
 A project's own `.no-mistakes.yaml`, `AGENTS.md` and `CLAUDE.md` are the project's files and come with it unchanged.
 If a project's tracked `AGENTS.md` or `CLAUDE.md` names kunchenguid/firstmate, its scripts or its pipeline, say so beside that project and offer one optional part that brings those lines up to date.

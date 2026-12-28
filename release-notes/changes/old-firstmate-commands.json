@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "old-firstmate-commands",
+      "kind": "improvement",
+      "area": "firstmate",
+      "title": "Your first mate answers the old kunchenguid/firstmate commands",
+      "body": "If you moved from kunchenguid/firstmate, you can still send /bearings, /ahoy, /afk, /quiet, /stow, /lavish-url or /updatefirstmate. Your first mate does the nearest thing at once and says what replaces it. A move also groups projects by the GitHub organization that keeps Infinitary out, so it asks you once for each organization.",
+      "noPicture": "The answer is ordinary words from the first mate, with no screen of its own.",
+      "docsSite": ["from-firstmate"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

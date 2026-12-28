@@ -38,6 +38,36 @@ If you did not name a folder, your first mate asks for its path in one line and 
 
 Retiring `kunchenguid/firstmate` or deleting its folder is always your own step once its work in flight has landed.
 
+## Your old commands
+
+Your first mate knows what the commands of `kunchenguid/firstmate` meant.
+Send one, starting with `/` or with `$` as Codex wrote it, and it does the nearest thing at once and says in one line what replaces it.
+Asking in plain words does the same.
+This works while the runbook [below](#turning-the-runbook-off) is on, as it is from the start.
+
+| Old command | What your first mate does |
+| --- | --- |
+| `/bearings` | Answers from the task record: what is running, what waits for you and what comes next. |
+| `/ahoy` | Says what finished lately, then names your open cards. |
+| `/afk` | Nothing to switch on: work goes on while you are away, and cards reach the [phone app](/iphone-and-ipad/). |
+| `/quiet` | Nothing to switch on: only cards that need you reach you. |
+| `/stow` | Nothing to save: your conversation and tasks are kept. It offers a preference worth keeping as a standing direction or saved knowledge. |
+| `/lavish-url` | Has a crewmate open the address in [its task's browser](/the-crews-browser/). |
+| `/updatefirstmate` | Names your version. Infinitary checks for its own updates, and Settings → **General** [shows them](/update-and-remove/). |
+
+## Projects in an organization that limits apps
+
+A GitHub organization can limit which apps open its private projects, and GitHub hides them from Infinitary until the organization approves it.
+The move's card groups those projects by organization, so you are asked once for each organization, however many projects it holds.
+There are two ways on:
+
+- One of the organization's owners approves Infinitary on GitHub's page for it.
+  A member can ask them to on the same page.
+- You choose **Use GitHub CLI** in Settings → **Integrations**, on the computer where the projects run.
+
+Until GitHub opens a project, its work stays in `kunchenguid/firstmate`, which keeps working.
+See [An organization that blocks Infinitary](/projects/#an-organization-that-blocks-infinitary) for single sign-on and for a task that cannot start.
+
 ## Turning the runbook off
 
 The **Moving from kunchenguid/firstmate** runbook starts on in Settings → **Runbooks**.
