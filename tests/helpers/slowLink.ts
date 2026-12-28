@@ -70,3 +70,116 @@ export async function slowLink(home: string, bytesPerSec: number, up?: number) {
     },
   };
 }
+
+/** Numbers from 0 to 1, the same ones each run (mulberry32). */
+function seeded(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
+
+export type LinkWay = "to the home" | "from the home";
+
+/**
+ * A link that carries every byte in order, late: `roundTripMs` there and
+ * back, and `loss` of what is sent, by `seed`, waits a round trip and the
+ * least retransmission wait (200 ms) more, with all behind it, as TCP holds
+ * what follows a lost packet. A way may be held, so a journey reads what the
+ * window shows with no answer on its way, and the link cut or closed.
+ */
+export async function distantLink(
+  home: string,
+  { roundTripMs, loss = 0, seed = 1 }: { roundTripMs: number; loss?: number; seed?: number },
+) {
+  const [host, port] = home.split(":");
+  const random = seeded(seed);
+  const held = new Set<LinkWay>();
+  const carriers = new Set<() => void>();
+  const ends = new Set<() => void>();
+  let open = true;
+  let dials = 0;
+  const carry = (way: LinkWay, from: Socket, to: Socket) => {
+    const waiting: { chunk: Buffer; at: number }[] = [];
+    let timer: NodeJS.Timeout | undefined;
+    let before = 0;
+    const send = () => {
+      clearTimeout(timer);
+      while (!held.has(way) && waiting[0] && waiting[0].at <= performance.now())
+        to.write(waiting.shift()?.chunk as Buffer);
+      if (!held.has(way) && waiting[0])
+        timer = setTimeout(send, Math.max(1, waiting[0].at - performance.now()));
+    };
+    from.on("data", (chunk: Buffer) => {
+      const late = roundTripMs / 2 + (random() < loss ? roundTripMs + 200 : 0);
+      before = Math.max(before, performance.now() + late);
+      waiting.push({ chunk, at: before });
+      send();
+    });
+    carriers.add(send);
+    return () => {
+      clearTimeout(timer);
+      carriers.delete(send);
+    };
+  };
+  const server = createPlainServer((device: Socket) => {
+    dials += 1;
+    if (!open) {
+      device.destroy();
+      return;
+    }
+    const upstream = plainConnect({ host, port: Number(port) });
+    const stops = [
+      carry("to the home", device, upstream),
+      carry("from the home", upstream, device),
+    ];
+    const end = () => {
+      for (const stop of stops) stop();
+      device.destroy();
+      upstream.destroy();
+      ends.delete(end);
+    };
+    ends.add(end);
+    for (const socket of [device, upstream]) {
+      socket.on("close", end);
+      socket.on("error", end);
+    }
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("The distant link did not listen");
+  const cut = () => {
+    for (const end of [...ends]) end();
+  };
+  return {
+    at: `127.0.0.1:${address.port}`,
+    /** How many times a device dialed it. */
+    dials: () => dials,
+    hold: (way: LinkWay) => {
+      held.add(way);
+    },
+    release: () => {
+      held.clear();
+      for (const send of carriers) send();
+    },
+    /** Ends each connection, losing what is on its way; a device may dial again at once. */
+    cut,
+    /** Cuts the link and refuses every dial until `reopen`. */
+    shut: () => {
+      open = false;
+      cut();
+    },
+    reopen: () => {
+      open = true;
+    },
+    close: async () => {
+      cut();
+      server.close();
+      await once(server, "close");
+    },
+  };
+}

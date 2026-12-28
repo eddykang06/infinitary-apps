@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { lendTaskTabs, taskTabsOf } from "../cards/taskTabs";
 import { cardReadyForCommands } from "./cardStage";
 import { commandRefusal, type RefusalState, type WindowFacts } from "./commandRefusals";
+import type { Press } from "./pressLedger";
 import { newKey } from "./stack";
 
 /** The board as a card's head reads it: which task each card is about. */
@@ -759,9 +760,10 @@ describe("why a window command cannot run now", () => {
       "No card is shown or put aside",
     );
     // A card this window is putting aside right now is not yet one to bring back.
-    expect(
-      commandRefusal("cards.minimize-all", { ...emptied, goingAsideCardIds: ["a"] }, CLEAR),
-    ).toBe("No card is shown or put aside");
+    const going: Press = { id: 1, at: 0, state: "sent", intent: { kind: "putAside", card: "a" } };
+    expect(commandRefusal("cards.minimize-all", { ...emptied, presses: [going] }, CLEAR)).toBe(
+      "No card is shown or put aside",
+    );
     expect(commandRefusal("cards.minimize-all", { ...HOME, view: "settings" }, CLEAR)).toBe(
       "Settings is open",
     );

@@ -38,6 +38,7 @@ import { ComposerNoticeView } from "../app/ComposerNotice";
 import { useDictationField } from "../app/dictationField";
 import { useCommandKeys } from "../app/keyHints";
 import { pressInputOf } from "../app/pressInput";
+import type { ThreadLine } from "../app/pressLedger";
 import { useShellStore } from "../app/store";
 import { useTypingMark } from "../app/typingMarkState";
 import { VoiceNotice } from "../app/VoiceNotice";
@@ -807,7 +808,7 @@ export function LatestLine({
   onOpen,
 }: {
   cardId: string;
-  messages: readonly CardMessage[];
+  messages: readonly ThreadLine[];
   working?: boolean;
   /** What the crewmate is doing on the reply while it works (`useReplyDoing`). */
   doing?: string | undefined;
@@ -855,7 +856,7 @@ export function LiveMessageList({
   working,
 }: {
   card: ThreadCard;
-  messages: readonly CardMessage[];
+  messages: readonly ThreadLine[];
   working?: boolean;
 }) {
   const waiting = useThreadWait(card);
@@ -959,7 +960,7 @@ export function MessageList({
   endedAt,
   status,
 }: {
-  messages: readonly CardMessage[];
+  messages: readonly ThreadLine[];
   pending?: ReactNode;
   pendingCount?: number;
   working?: boolean;
@@ -1315,7 +1316,7 @@ function pictureOnly(message: CardMessage): string {
  * task's key in them a link to that task, the card's own task's included
  * (FI3-1271), and every address the opener takes a link to that address.
  */
-function Message({ message }: { message: CardMessage }) {
+function Message({ message }: { message: ThreadLine }) {
   const reveal = useMessageEntrance(message.id, message.at);
   const who = WHO[message.who];
   const host = message.who === "host";
@@ -1346,7 +1347,12 @@ function Message({ message }: { message: CardMessage }) {
         {/* Line breaks kept: a multi-line reply reads the way it was typed. */}
         <span style={{ alignSelf: "stretch", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
           <LinkedText text={shownText(message)} />
-          <span style={{ ...TIME_STYLE, color: "var(--fg-3)" }}>{timeOf(message.at)}</span>
+          <span
+            data-thread-sending={message.sending ? "" : undefined}
+            style={{ ...TIME_STYLE, color: "var(--fg-3)" }}
+          >
+            {message.sending ? m.cardThreadSending() : timeOf(message.at)}
+          </span>
         </span>
         {message.contributor || message.clarification ? (
           <span

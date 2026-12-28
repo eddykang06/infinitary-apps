@@ -39,6 +39,7 @@ export function startOverlayStore(): Promise<void> {
       if (!get().thisMac) get().applyThisMac(thisMac);
     })
     .catch(() => {});
+  window.infinitary.changes.follow((event) => get().followChange(event));
   window.infinitary.cards.onCards((cards) => get().applyCards(cards));
   // The project focus holds other projects' cards back here as in the window (docs/project-focus.md).
   projectFocus.subscribe(() => get().applyHold());

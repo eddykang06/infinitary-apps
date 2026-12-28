@@ -632,6 +632,7 @@
   "cardPlanCritiqueStartedWords": "Kritika spuštěna s vašimi slovy: {words}. Tato karta se vrátí, až bude kritika hotová.",
   "cardPlanCritiqueStarting": "Kritika: spouští se.",
   "cardPlanCritiqueStopped": "Kritika: neproběhla, protože se zastavila dřív, než podala hlášení.",
+  "cardPressUnconfirmed": "Změnu se nepodařilo potvrdit. Než ji odešlete znovu, zkontrolujte svůj počítač.",
   "cardQuickAnswer": "Rychlá odpověď",
   "cardReaderAsksTitle": "Povolit zápisy ve službě {place} a webové stránky?",
   "cardReaderCallChanges": "Mění něco mimo váš projekt.",
@@ -1054,6 +1055,7 @@
   "cardThreadReplyField": "Odpovědět na tuto kartu",
   "cardThreadRevisedBy": "Autor úpravy: {label}",
   "cardThreadRevisedByAfterClose": "Autor úpravy: {label}, po zavření karty",
+  "cardThreadSending": "Odesílání…",
   "cardThreadSettingAsProposed": "jak bylo navrženo",
   "cardThreadSettingChanged": "změněno",
   "cardThreadSettingsCount": {

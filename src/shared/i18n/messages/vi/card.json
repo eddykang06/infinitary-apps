@@ -542,6 +542,7 @@
   "cardPlanCritiqueStartedWords": "Đã bắt đầu phản biện, kèm lời của bạn: {words}. Thẻ này quay lại khi có kết quả phản biện.",
   "cardPlanCritiqueStarting": "Phản biện: đang bắt đầu.",
   "cardPlanCritiqueStopped": "Phản biện: chưa chạy, vì nó đã dừng trước khi báo cáo.",
+  "cardPressUnconfirmed": "Không thể xác nhận thay đổi. Hãy kiểm tra trên máy tính trước khi gửi lại.",
   "cardQuickAnswer": "Trả lời nhanh",
   "cardReaderAsksTitle": "Cho phép ghi lên {place} và mở trang web?",
   "cardReaderCallChanges": "Thay đổi nội dung bên ngoài dự án của bạn.",
@@ -904,6 +905,7 @@
   "cardThreadReplyField": "Trả lời thẻ này",
   "cardThreadRevisedBy": "Sửa lại bởi {label}",
   "cardThreadRevisedByAfterClose": "Sửa lại bởi {label}, sau khi thẻ đã đóng",
+  "cardThreadSending": "Đang gửi…",
   "cardThreadSettingAsProposed": "như đề xuất",
   "cardThreadSettingChanged": "đã thay đổi",
   "cardThreadSettingsCount": {
