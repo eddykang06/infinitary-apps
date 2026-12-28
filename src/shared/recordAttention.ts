@@ -1,10 +1,11 @@
 import { formatList, formatNumber } from "./i18n/format";
 import * as m from "./i18n/messages.generated";
 import { wordedLine } from "./i18n/said";
+import { fewNames, fewSentences, type NamedLine, namedLine, namesLeftOut } from "./namedList";
 import { recordBarOf } from "./recordBarRule";
 import { PRESSING_STATUS, type TaskStatus, taskStatusOf } from "./taskPresentation";
 import type { TaskDetail, TaskView } from "./tasks";
-import { recordAttentionWaits, taskWaitText, waitStopsOf } from "./taskWaits";
+import { recordAttentionWaits, type TaskWait, taskWaitText, waitStopsOf } from "./taskWaits";
 import { atProviderWords } from "./workPostureWords";
 
 /**
@@ -22,6 +23,8 @@ export type RecordAttention = {
   urgent: boolean;
   /** A failure or an interruption: the danger fill. */
   danger: boolean;
+  /** Everything the task waits on, one a row, when the sentence leaves some out (docs/named-lists.md). */
+  rows?: readonly string[];
 };
 
 type AttentionDetail = Pick<
@@ -55,6 +58,7 @@ export function recordAttentionOf(task: AttentionDetail, now: number): RecordAtt
   let guidance = "";
   let urgent = false;
   let danger = false;
+  let rows: readonly string[] | undefined;
   const parent = partsAttentionOf(task);
   // A lane held after the app stopped under its turn twice was left interrupted
   // by the second stop, and the hold is the fact that says why (docs/inbox.md).
@@ -73,7 +77,7 @@ export function recordAttentionOf(task: AttentionDetail, now: number): RecordAtt
     guidance = task.hold?.text ?? "";
     urgent = task.flags.blocked;
   } else if (live && task.blockedBy.length > 0) {
-    title = m.taskWaitOn({ on: task.blockedBy.join(", ") });
+    ({ text: title, rows } = namedLine(task.blockedBy, (on) => m.taskWaitOn({ on })));
     guidance = m.recordAttentionBlockedGuidance();
     urgent = true;
   } else if (live && task.waitingCardId) {
@@ -120,20 +124,44 @@ export function recordAttentionOf(task: AttentionDetail, now: number): RecordAtt
   }
   const waits = recordAttentionWaits(task);
   if (waits.length) {
-    // A lone task wait names where its line stops, as its tile does (INF-5578).
-    const stops = waitStopsOf(task);
-    const words = waits
-      .map((wait) =>
-        taskWaitText(wait, now, true, undefined, stops?.wait === wait ? stops.line : undefined),
-      )
-      .join("; ");
-    if (danger) guidance = `${guidance} ${words}`;
+    const line = waitsLine(waits, waitStopsOf(task), now);
+    rows = line.rows;
+    if (danger) guidance = `${guidance} ${line.text}`;
     else {
-      title = words;
+      title = line.text;
       if (waits.some((wait) => wait.kind === "start")) guidance = m.recordAttentionStartTime();
     }
   }
-  return title ? { title, guidance, urgent, danger } : null;
+  return title ? { title, guidance, urgent, danger, ...(rows ? { rows } : {}) } : null;
+}
+
+const WAITS_JOIN = "; ";
+
+/**
+ * The waits as one sentence. Up to three are each told whole. Past that the
+ * tasks waited on are named together, and each other wait keeps its own words
+ * while there are three or fewer of them, so an allowance or a start time is
+ * never lost among tasks; the rows tell every wait whole.
+ */
+function waitsLine(
+  waits: readonly TaskWait[],
+  stops: ReturnType<typeof waitStopsOf>,
+  now: number,
+): NamedLine {
+  // A lone task wait names where its line stops, as its tile does (INF-5578).
+  const rows = waits.map((wait) =>
+    taskWaitText(wait, now, true, undefined, stops?.wait === wait ? stops.line : undefined),
+  );
+  if (namesLeftOut(rows) === 0) return { text: rows.join(WAITS_JOIN) };
+  const on = waits.filter((wait) => wait.kind === "dependency").map((wait) => wait.label);
+  const others = rows.filter((_, index) => waits[index]?.kind !== "dependency");
+  return {
+    text: [
+      ...(on.length > 0 ? [m.taskWaitOn({ on: fewNames(on) })] : []),
+      ...(others.length > 0 ? [fewSentences(others, WAITS_JOIN).text] : []),
+    ].join(WAITS_JOIN),
+    rows,
+  };
 }
 
 const LAST_PART: Partial<Record<TaskStatus, (key: string) => string>> = {

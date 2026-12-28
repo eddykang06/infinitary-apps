@@ -21,6 +21,7 @@ import {
   type QuotaSnapshotView,
 } from "@shared/quota";
 import type { LimitRefusal } from "@shared/signIns";
+import { fewNames } from "../../shared/namedList";
 import { claudeFolderOf, type OwnAccounts } from "../accounts/ownAccounts";
 import { ANTIGRAVITY_MODELS } from "../antigravity/antigravityModels";
 import { inSeatCommands } from "../axi/appToolWords";
@@ -533,10 +534,11 @@ export function startHomeQuota(options: {
         if (counts === "unpriced")
           throw new Error(
             m.settingsBudgetNeedsPrices({
-              models: (view?.models ?? [])
-                .filter((model) => model.unpriced)
-                .map((model) => model.name ?? model.id)
-                .join(", "),
+              models: fewNames(
+                (view?.models ?? [])
+                  .filter((model) => model.unpriced)
+                  .map((model) => model.name ?? model.id),
+              ),
             }),
           );
         if (counts === "free") throw new Error(m.settingsBudgetAllFree());

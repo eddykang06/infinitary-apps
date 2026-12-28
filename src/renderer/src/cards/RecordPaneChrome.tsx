@@ -23,7 +23,7 @@ import type {
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { useCommandKeys } from "../app/keyHints";
-import { Badge, Button, IconButton, PinGlyph, pinActionLabel } from "../design";
+import { Badge, Button, IconButton, NamedLines, PinGlyph, pinActionLabel } from "../design";
 import { useCardFindField } from "../design/cards/CardFind";
 import { CardCorner } from "../design/cards/CardSize";
 import { useCutWords } from "../design/core/overflowTitle";
@@ -478,14 +478,15 @@ export function RecordPaneFooter({
   const askingDone = confirming === "close-done" && offersDone;
   const asking = confirming === "drop" && end !== null;
   const choosing = !asking && !askingDone && picking !== null;
-  let confirmLine = "";
+  let confirmLine: React.ReactNode = "";
   if (askingDone) confirmLine = closeDoneConfirm(taskKey);
-  else if (asking) confirmLine = dropQuestionOf(taskKey, end, effects, questions);
+  else if (asking)
+    confirmLine = <NamedLines lines={dropQuestionOf(taskKey, end, effects, questions)} scroll />;
 
   let endButton: React.ReactNode = null;
   let nextButton: React.ReactNode = null;
   let doneButton: React.ReactNode = null;
-  let between: React.ReactNode = confirmLine;
+  let between = confirmLine;
   if (askingDone) {
     // Its own key: the end slot's Drop task must not be reused, or autoFocus never runs.
     endButton = (
