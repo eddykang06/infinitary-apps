@@ -97,6 +97,7 @@
   "nowPanelBoardMovedStartedToBacklog": "{key} ins Backlog verschoben. Ihre Arbeit bleibt erhalten; „Starten“ setzt sie fort.",
   "nowPanelBoardMovedTo": "{key} nach {lane} verschoben.",
   "nowPanelBoardMovedToBacklog": "{key} ins Backlog verschoben. Sie wartet auf dein Wort; was sie blockiert oder zurückhält, bleibt bestehen.",
+  "nowPanelBoardNeedsSetting": "Braucht „{setting}“",
   "nowPanelBoardNewCount": {
     "plural": "count",
     "one": "{count} neu",
@@ -105,6 +106,8 @@
   "nowPanelBoardNext": "Weiter",
   "nowPanelBoardNextPage": "Nächste Seite von {lane}",
   "nowPanelBoardOffBoard": "{key} ist nicht mehr auf dem Board.",
+  "nowPanelBoardOpenSetting": "Einstellung öffnen",
+  "nowPanelBoardOpenSettingNamed": "Einstellung „{setting}“ öffnen",
   "nowPanelBoardPartsFinished": {
     "plural": "count",
     "one": "{closed} von {count} Teil fertig",

@@ -1,10 +1,13 @@
 import type { ReleaseFact } from "@shared/taskAsks";
 import { afterEach, describe, expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
+import { mergedStory } from "../../../tests/helpers/mergedStory";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { AskBoard } from "../orchestrator/askBoard";
 import { AskEnding } from "../orchestrator/askEnding";
 import { startHomeAsks } from "../orchestrator/homeAsks";
+import { neededSettingState } from "../orchestrator/neededSettingState";
+import { SettingsStore } from "../storage/settingsStore";
 import { seedProject } from "../workspace/seedProject";
 import type { ReadFact, ReleaseWant } from "./releaseFacts";
 import { seedTask } from "./seedTask";
@@ -53,6 +56,7 @@ function fixture() {
   /** The catch-up builds the read asked to run later. */
   const laters: (() => void)[] = [];
   const moved: number[] = [];
+  const settings = new SettingsStore(db);
   const asks = new AskBoard({
     tasks,
     ending,
@@ -70,6 +74,7 @@ function fixture() {
         return known;
       },
     },
+    setting: (name) => neededSettingState(name, { settings, hours: () => [undefined], now }),
     folder: () => "/projects/shop",
     now,
     moved: (seq) => moved.push(seq),
@@ -93,8 +98,11 @@ function fixture() {
     clock.t += 60_000;
     return seedTask(tasks, { id, title, status: "running", repoId: "shop" });
   };
-  const merge = (id: string, sha: string) => {
-    seedDelivery(tasks, id, { mergedSha: sha });
+  const merge = (id: string, sha: string, needsSetting?: string) => {
+    seedDelivery(tasks, id, {
+      mergedSha: sha,
+      presentation: mergedStory(id, sha, needsSetting),
+    });
     tasks.close(id, { status: "done", reason: "merged", actor: "host" });
   };
   const read = () => {
@@ -119,6 +127,7 @@ function fixture() {
     atTurns,
     laters,
     moved,
+    settings,
   };
 }
 
@@ -275,6 +284,72 @@ describe("Your asks' read (tasks.asks)", () => {
     expect((await h.read()).asks.map((ask) => ask.id)).toEqual(["a-late"]);
   });
 
+  // Formal verification, bounded check. The rule, from the approved plan's
+  // third part: "once the merged change is in your app and while that setting
+  // still holds its default, the task's line in Your asks reads Needs and the
+  // setting's label". Every release fact, with every kind of named setting,
+  // at its default, changed and set back.
+  it("says a merged task needs a setting only while its change is in the build and the setting holds its default", async () => {
+    const h = open();
+    const build = { kind: "build" as const, version: "0.8.21", lacking: [] };
+    const facts: [string, ReleaseFact | undefined][] = [
+      ["held", { ...build, holds: true }],
+      ["lacking", { ...build, holds: false }],
+      ["tagged", { kind: "tag", tag: "v1.4.0" }],
+      ["untagged", { kind: "tag", tag: null }],
+      ["unread", undefined],
+    ];
+    // Named by the story, a name only a newer build knows, one no change can need, and none.
+    const names = ["crew-actions", "a-newer-builds-setting", "theme", undefined];
+    h.clock.t = NOW;
+    for (const [fact, value] of facts) {
+      for (const name of names) {
+        const id = `${fact}:${name}`;
+        h.work(id, id);
+        h.message(`a-${id}`, id, id);
+        h.merge(id, "a".repeat(40), name);
+        if (value) h.facts.set(id, value);
+      }
+    }
+    const needs = async () => (await h.read()).needs;
+    const crewActions = {
+      "held:crew-actions": {
+        setting: "crew-actions",
+        section: "general",
+        item: "crew-actions",
+        label: "Crew actions",
+        said: { m: "settingsCrewActions" },
+      },
+    };
+    expect((await h.read()).asks).toHaveLength(facts.length * names.length);
+    expect(await needs()).toEqual(crewActions);
+    h.settings.setCrewApprovalMode("auto");
+    expect(await needs()).toEqual({});
+    h.settings.setCrewApprovalMode("full");
+    expect(await needs()).toEqual(crewActions);
+  });
+
+  // The approved keep answer, "Until seven days after its work is closed and
+  // in effect", and the plan's "the setting's change counts toward in effect".
+  it("keeps a message until seven days after the setting its change needs was changed", async () => {
+    const h = open();
+    h.clock.t = NOW - 20 * DAY;
+    h.work("t-hours", "Read the crew's rule");
+    h.message("a-hours", "Let me choose what the crew may do alone", "t-hours");
+    h.merge("t-hours", "a".repeat(40), "crew-actions");
+    h.facts.set("t-hours", { kind: "build", holds: true, version: "0.8.21", lacking: [] });
+    const listed = async () => (await h.read()).asks.map((ask) => ask.id);
+    h.clock.t = NOW;
+    // In the app for 20 days, and still waiting on the setting.
+    expect(await listed()).toEqual(["a-hours"]);
+    h.settings.setCrewApprovalMode("auto");
+    expect(await listed()).toEqual(["a-hours"]);
+    h.clock.t = NOW + 6 * DAY;
+    expect(await listed()).toEqual(["a-hours"]);
+    h.clock.t = NOW + 7 * DAY + 60_000;
+    expect(await listed()).toEqual([]);
+  });
+
   // Review of the build that walks a slice a turn: a change that lands
   // while a build walks reaches the answer through one more build.
   it("builds once more after a read that came while a build walked, and announces the change", async () => {
@@ -358,7 +433,8 @@ describe("Your asks' read (tasks.asks)", () => {
         computer: "Mac mini",
       },
       starter: null,
-      devices: { list: () => [] },
+      devices: { list: () => [], hours: { of: () => undefined } },
+      settings: h.settings,
       work: { version: () => undefined },
       ticker: { register: () => () => {}, now: () => h.clock.t },
       broadcast: () => {},

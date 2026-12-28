@@ -109,6 +109,7 @@
   "nowPanelBoardMovedStartedToBacklog": "نُقلت {key} إلى المهام المؤجلة. عملها محفوظ؛ ويستأنفه «بدء».",
   "nowPanelBoardMovedTo": "نُقلت {key} إلى {lane}.",
   "nowPanelBoardMovedToBacklog": "نُقلت {key} إلى المهام المؤجلة. إنها بانتظار كلمتك؛ ويبقى ما يعيقها وما يعلّقها.",
+  "nowPanelBoardNeedsSetting": "يحتاج إلى «{setting}»",
   "nowPanelBoardNewCount": {
     "plural": "count",
     "zero": "جديدة: {count}",
@@ -121,6 +122,8 @@
   "nowPanelBoardNext": "التالي",
   "nowPanelBoardNextPage": "الصفحة التالية من {lane}",
   "nowPanelBoardOffBoard": "لم تعد {key} على اللوح.",
+  "nowPanelBoardOpenSetting": "فتح الإعداد",
+  "nowPanelBoardOpenSettingNamed": "فتح الإعداد «{setting}»",
   "nowPanelBoardPartsFinished": {
     "plural": "count",
     "zero": "اكتمل {closed} من {count} جزء",

@@ -4507,6 +4507,13 @@ one report").
 It holds six fields: `title`, `why`, `changed`, `checked`, `risk` and `open`, and `views` only for a changed screen (`shortStorySchema`, `src/shared/changePresentation.ts`).
 `risk` names all seven dimensions, each `low`, or `medium: why` or `high: why`; one left out is refused by name, since a dimension nobody assessed never counts as low.
 `src/shared/shortStory.bounded.test.ts` runs every combination of ratings and omissions, and checks that the saved story keeps each field's words.
+Either form may also carry `needsSetting`,
+only for a change to Infinitary that does nothing until one app setting is changed from its default:
+the setting's action catalog name,
+which Your asks shows once the change is in the app (`docs/task-board.md`,
+"A setting a change needs").
+It is never published,
+and a home before the `story-needs-setting` contract change is sent the story without it.
 
 The app fills the rest of the full shape (`fullStory`) and saves it as an ordinary revision marked `brief`, so publication, checks, the merge and every reader treat it as any other story.
 The head is the committed version, and each picture's version is the story's own base or head.

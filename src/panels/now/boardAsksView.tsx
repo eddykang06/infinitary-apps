@@ -1,5 +1,6 @@
-import type { PanelTaskRow } from "@infinitary/contracts";
+import type { PanelSettingNeed, PanelTaskRow } from "@infinitary/contracts";
 import {
+  Button,
   focusWithRing,
   useMinute,
   waitChainWords,
@@ -23,13 +24,15 @@ import * as m from "./messages.generated";
  * count, then its lines - each task as a list row, and the fold its done
  * work sits in. The lines are one Tab stop: ↑ ↓ Home End move through the
  * page, turning to the next or previous page at either end, and Enter opens
- * a task as a tile does or opens a fold.
+ * a task as a tile does, opens a fold, or opens Settings at the setting a
+ * change needs.
  */
 export function BoardAsksView({
   page,
   face,
   onOpen,
   onFold,
+  onSetting,
   onPage,
   focusFirst,
   onLanded,
@@ -39,6 +42,8 @@ export function BoardAsksView({
   face: (task: PanelTaskRow, word: string) => ReactNode;
   onOpen: (task: PanelTaskRow) => void;
   onFold: (askId: string) => void;
+  /** Opens Settings at the setting a merged change needs. */
+  onSetting: (need: PanelSettingNeed) => void;
   onPage: (page: number) => void;
   /**
    * Above zero while a key asks focus onto the first line; `onLanded` lets
@@ -131,6 +136,25 @@ export function BoardAsksView({
           </span>
           {!entry.open && <span className="fm-board-ask-fold-keys">{entry.keys}</span>}
         </button>
+      );
+    }
+    if (entry.kind === "need") {
+      const setting = entry.need.label;
+      return (
+        <div key={entry.id} className="fm-board-ask-need" data-board-ask-need={entry.need.setting}>
+          <span className="fm-board-ask-need-words">
+            {m.nowPanelBoardNeedsSetting({ setting })}
+          </span>
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label={m.nowPanelBoardOpenSettingNamed({ setting })}
+            {...common}
+            onClick={() => onSetting(entry.need)}
+          >
+            {m.nowPanelBoardOpenSetting()}
+          </Button>
+        </div>
       );
     }
     const stops = waitStopsOf(entry.task);

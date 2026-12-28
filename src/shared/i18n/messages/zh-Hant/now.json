@@ -94,6 +94,7 @@
   "nowPanelBoardMovedStartedToBacklog": "{key} 已移到待辦清單。它的工作會保留；「開始」會接著做。",
   "nowPanelBoardMovedTo": "{key} 已移到 {lane}。",
   "nowPanelBoardMovedToBacklog": "{key} 已移到待辦清單。它會等你的指示；它的前置任務和暫緩維持不變。",
+  "nowPanelBoardNeedsSetting": "需要設定「{setting}」",
   "nowPanelBoardNewCount": {
     "plural": "count",
     "other": "新增 {count} 項"
@@ -101,6 +102,8 @@
   "nowPanelBoardNext": "下一頁",
   "nowPanelBoardNextPage": "{lane} 的下一頁",
   "nowPanelBoardOffBoard": "{key} 已不在看板上。",
+  "nowPanelBoardOpenSetting": "開啟此設定",
+  "nowPanelBoardOpenSettingNamed": "開啟設定「{setting}」",
   "nowPanelBoardPartsFinished": {
     "plural": "count",
     "other": "{count} 個部分中已完成 {closed} 個"

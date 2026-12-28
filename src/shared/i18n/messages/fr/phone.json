@@ -69,6 +69,7 @@
   "phoneAskedReplied": "Vous avez répondu",
   "phoneAskedRepliedOn": "Vous avez répondu sur « {card} »",
   "phoneAskedSaid": "Vous avez dit",
+  "phoneAsksNeedsSetting": "Nécessite « {setting} » dans les Réglages sur votre ordinateur",
   "phoneCallAgain": "Rappeler",
   "phoneCallBusy": "Un appel est déjà en cours ailleurs.",
   "phoneCallConnecting": "Connexion…",

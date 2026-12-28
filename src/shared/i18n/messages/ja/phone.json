@@ -65,6 +65,7 @@
   "phoneAskedReplied": "あなたの返信",
   "phoneAskedRepliedOn": "「{card}」で返信",
   "phoneAskedSaid": "あなたの発言",
+  "phoneAsksNeedsSetting": "コンピューターの設定で「{setting}」の変更が必要",
   "phoneCallAgain": "もう一度かける",
   "phoneCallBusy": "別の場所ですでに通話中です。",
   "phoneCallConnecting": "接続中…",

@@ -7,14 +7,18 @@ import { seedTask } from "../../src/core/tasks/seedTask";
 import { TaskService } from "../../src/core/tasks/taskService";
 import { writeStarterSession } from "../../src/core/update/devStarter";
 import * as m from "../../src/panels/now/messages.generated";
+import { settingsCrewActions } from "../../src/shared/i18n/messages.generated";
+import { mergedStory } from "../helpers/mergedStory";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedDelivery } from "../helpers/taskDelivery";
 import { launchApp } from "./launch";
 import { seedHostedOrigins, seedProject } from "./projectSeed";
 import { recordCard } from "./rails";
+import { settingRow, settingsSection } from "./settings";
 import { SHOWN_ENTRY } from "./stack";
 import {
   askFoldLine,
+  askNeedLine,
   askTaskLine,
   boardEntry,
   boardView,
@@ -30,7 +34,8 @@ import { pressKey, runFromSearch, typeInto } from "./windowKeys";
  * part 1: "command board-asks, Show your asks, no default key; lines are one
  * Tab stop", "closed tasks fold into one 'N done' line that Enter opens,
  * except a merged task not yet in effect", "Find also matches its words";
- * docs/task-board.md, "Your asks"). The app runs a starter session naming a
+ * part 3: "the task's line in Your asks reads Needs and the setting's label,
+ * with Open setting"; docs/task-board.md, "Your asks"). The app runs a starter session naming a
  * commit of the seeded project, so the project's history holds the build
  * the app runs and its release lines read from it.
  */
@@ -42,7 +47,8 @@ const ANYWHERE_WORDS =
 /**
  * A project whose history holds the commit the app runs, three of your
  * messages and the work each started: one with work done, merged and in
- * your app, and merged but not in it yet.
+ * your app, and merged but not in it yet, and one with a merge in your app
+ * that needs Crew actions changed.
  */
 function seed(userDataDir: string): { starter: string } {
   const dir = join(userDataDir, "fm");
@@ -163,6 +169,19 @@ function seed(userDataDir: string): { starter: string } {
     seedDelivery(tasks, id, { mergedSha: sha });
     tasks.close(id, { status: "done", reason: "merged", actor: "host" });
   }
+  // FM-9.
+  task({
+    id: "rule",
+    title: "Say on each row what its crew may do alone",
+    status: "queued",
+    startPolicy: "on-request",
+  });
+  tasks.capture.attachAsk("ask-computers", "rule", "tool:spawn_crewmate", true);
+  seedDelivery(tasks, "rule", {
+    mergedSha: running,
+    presentation: mergedStory("rule", running, "crew-actions"),
+  });
+  tasks.close("rule", { status: "done", reason: "merged", actor: "host" });
   clock = now;
   db.close();
 
@@ -242,6 +261,35 @@ test("Show your asks opens Your asks on its first line, and the keys walk, fold 
       await expect.poll(() => focusedAskLine(page)).toBe("ask-hours:done");
       await page.keyboard.press("Home");
       await expect.poll(() => focusedAskLine(page)).toBe("ask-anywhere:dictation");
+    });
+
+    await test.step("a merge in your app that needs a setting reads Needs; Enter there opens Settings at it, and changing it folds the merge", async () => {
+      const need = askNeedLine(page, "ask-computers", "crew-actions");
+      const setting = settingsCrewActions();
+      await expect(need).toContainText(m.nowPanelBoardNeedsSetting({ setting }));
+      await expect(askTaskLine(page, "ask-computers", "FM-9")).toContainText(
+        m.nowPanelBoardReleaseInApp(),
+      );
+      // End is the oldest ask's fold; the need line is past its lines and the newer fold.
+      await page.keyboard.press("End");
+      for (let steps = 0; (await focusedAskLine(page)) !== "ask-computers:rule:need"; steps += 1) {
+        expect(steps, "↑ reaches the need line").toBeLessThan(12);
+        const at = await focusedAskLine(page);
+        await page.keyboard.press("ArrowUp");
+        await expect.poll(() => focusedAskLine(page)).not.toBe(at);
+      }
+      await page.keyboard.press("Enter");
+      await expect(settingsSection(page, "general")).toBeVisible();
+      const row = settingRow(page, "crew-actions");
+      await expect(row).toBeInViewport();
+      await row.getByRole("combobox", { name: setting }).selectOption("ask");
+      await page.keyboard.press("Escape");
+      await expect(boardEntry(page)).toBeVisible();
+      await expect(need).toHaveCount(0);
+      await expect(askTaskLine(page, "ask-computers", "FM-9")).toHaveCount(0);
+      await expect(askFoldLine(page, "ask-computers")).toContainText(
+        m.nowPanelBoardAskFold({ count: 2 }),
+      );
     });
 
     await test.step("Find keeps an ask whose words match", async () => {

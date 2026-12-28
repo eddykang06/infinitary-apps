@@ -880,6 +880,22 @@
   }
 }
 
+/* The setting a merged change needs, under its task's title, with the button that opens it. */
+.fm-board-ask-need {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  padding: 0 var(--space-3) var(--space-1);
+}
+
+.fm-board-ask-need-words {
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--fg-1);
+  overflow-wrap: anywhere;
+}
+
 .fm-board-ask-fold {
   display: flex;
   align-items: baseline;

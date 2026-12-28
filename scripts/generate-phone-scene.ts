@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ForgeCheckState } from "../src/shared/checkSnapshot.ts";
 import type { TaskFactsInput } from "../src/shared/taskFacts.ts";
@@ -51,7 +51,8 @@ type BoardAsks = {
   boardAsksOf(read: PanelTaskAsks, board: PanelTaskBoard, filter: { query: string; projectId: string | null; tag: string | null },
     open: ReadonlySet<string>): Array<{
       ask: { id: string }; words: string; done: number; tasks: readonly unknown[];
-      lines: Array<{ kind: "task"; task: PanelTaskRow; release: string; folded: boolean } | { kind: "done"; count: number; open: boolean; keys: string }>;
+      lines: Array<{ kind: "task"; task: PanelTaskRow; release: string; folded: boolean }
+        | { kind: "need"; task: PanelTaskRow; need: { label: string } } | { kind: "done"; count: number; open: boolean; keys: string }>;
     }>;
 };
 type BoardTiles = { boardLaneOf(task: PanelTaskRow): string | null };
@@ -103,6 +104,7 @@ try {
   const { taskWaitStatus } = await runner.import<typeof import("../src/shared/taskWaits.ts")>(join(REPO_ROOT, "src/shared/taskWaits.ts"));
   const { boardMenuOf, boardMoveOf, dropAskOf, stopSentenceOf, moveContextOf } = await runner.import<BoardMoves>(join(REPO_ROOT, "src/panels/now/boardMoves.ts"));
   const { boardAsksOf } = await runner.import<BoardAsks>(join(REPO_ROOT, "src/panels/now/boardAsks.ts"));
+  const { englishOf } = await runner.import<typeof import("../src/shared/i18n/said.ts")>(join(REPO_ROOT, "src/shared/i18n/said.ts"));
   const { boardLaneOf } = await runner.import<BoardTiles>(join(REPO_ROOT, "src/panels/now/boardTiles.ts"));
   const { taskMovesOf } = await runner.import<typeof import("../src/shared/taskMoves.ts")>(join(REPO_ROOT, "src/shared/taskMoves.ts"));
   const { rowControlsOf, rowStartOf } = await runner.import<{
@@ -791,17 +793,25 @@ try {
       ],
       releases: { "t-3001": build(false), "t-3109": build(true), "t-3110": build(true, ["MacBook Pro", "Studio"]),
         "t-3111": { kind: "tag" as const, tag: "v1.4.0" }, "t-3112": { kind: "tag" as const, tag: null } },
+      // A merge in the app, waiting on a setting: a line of its own, folded until the setting changes.
+      needs: { "t-3110": { setting: "device-hours", section: "devices", label: englishOf({ m: "settingsDevicesWorkHoursTitle" }),
+        said: { m: "settingsDevicesWorkHoursTitle" as const } } },
     };
     const board = { at: now, tasks, projects: [project("p-inf", "INF", "Infinitary", "infinitary"), project("p-har", "HAR", "Harbour", "harbour")] };
+    // The Mac draws a needed setting as a line of its own, with its button; the phones say it in the task's note.
+    const phoneWords = JSON.parse(readFileSync(join(REPO_ROOT, "src/shared/i18n/messages/en/phone.json"), "utf8")) as Record<string, string>;
+    const needsWords = (label: string) => String(phoneWords.phoneAsksNeedsSetting).replace("{setting}", label);
     const read = (name: string, query = "", projectId: string | null = null, tagId: string | null = null, open: string[] = []) => ({
       name, query, project: projectId, tag: tagId, open,
       rows: boardAsksOf(asks as unknown as PanelTaskAsks, board as unknown as PanelTaskBoard, { query, projectId, tag: tagId }, new Set(open))
         .map((shown) => ({ id: shown.ask.id, words: shown.words, done: shown.done, total: shown.tasks.length,
-          lines: shown.lines.map((line) => {
+          lines: shown.lines.flatMap((line) => {
+            if (line.kind === "need") return [];
             if (line.kind === "done") return { fold: line.count, open: line.open, keys: line.keys };
             const status = taskStatusOf(line.task as never, now);
+            const need = shown.lines.find((other) => other.kind === "need" && other.task.id === line.task.id);
             return { key: line.task.key, mark: status.mark, priority: taskPriorityMarkOf(line.task) ?? undefined, folded: line.folded,
-              note: [taskStatusLabel(status), line.release].filter(Boolean).join(" · ") };
+              note: [taskStatusLabel(status), line.release, need?.kind === "need" ? needsWords(need.need.label) : ""].filter(Boolean).join(" · ") };
           }) })),
     });
     return { now, board: { seq: 1, ...board }, asks, readings: [

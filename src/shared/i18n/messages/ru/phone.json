@@ -71,6 +71,7 @@
   "phoneAskedReplied": "Вы ответили",
   "phoneAskedRepliedOn": "Вы ответили в карточке «{card}»",
   "phoneAskedSaid": "Вы сказали",
+  "phoneAsksNeedsSetting": "Нужна настройка «{setting}» в Настройках на вашем компьютере",
   "phoneCallAgain": "Позвонить снова",
   "phoneCallBusy": "Звонок уже идёт в другом месте.",
   "phoneCallConnecting": "Соединение…",

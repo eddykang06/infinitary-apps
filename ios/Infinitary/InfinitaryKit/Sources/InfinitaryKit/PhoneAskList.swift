@@ -35,15 +35,34 @@ public struct PhoneTaskAsks: Decodable, Sendable {
             }
         }
     }
+    /// The app setting a merged change in the captain's app still waits for, at its default. Only a computer's window opens it.
+    public struct Need: Decodable, Sendable {
+        /// Its title in Settings, in the phone's language where the phone knows it.
+        public let label: String
+
+        private enum Keys: String, CodingKey { case label, said }
+
+        public init(from decoder: Decoder) throws {
+            let row = try decoder.container(keyedBy: Keys.self)
+            let english = try row.decode(String.self, forKey: .label)
+            let fact = try? row.decodeIfPresent(PhoneSaid.self, forKey: .said)
+            label = fact.flatMap { PhoneWords.word($0) } ?? english
+        }
+
+        var words: String { PhoneMessages.phoneAsksNeedsSetting(setting: label) }
+    }
     public let seq: Double
     public let asks: [Ask]
     /// The rows of kept work the board no longer lists.
     public let tasks: [PhoneTask]
     public let releases: [String: Release]
+    /// The setting each merged task still waits for, by the task's id; none from an older computer.
+    public let needs: [String: Need]?
 }
 
 /// The Tasks tab's Your asks, the Mac board's own rows (`boardAsksOf`, src/panels/now/boardAsks.ts): open work keeps a
-/// line of its own, done work folds into one line, and a merged task not yet in the captain's app keeps its line.
+/// line of its own, done work folds into one line, and a merged task not yet in the captain's app, or one waiting on a
+/// setting, keeps its line.
 /// `PhoneAskListTests` replays the Mac's own reading of the same rows.
 public struct PhoneAskList: Sendable {
     public struct TaskLine: Identifiable, Sendable {
@@ -51,7 +70,7 @@ public struct PhoneAskList: Sendable {
         public let id: String
         public let task: PhoneTask
         public let status: PhoneTaskFacts.Status
-        /// Under the title: the task's state, what it waits for and where that stops, then its release.
+        /// Under the title: the task's state, what it waits for and where that stops, then its release and the setting it needs.
         public let note: String
         /// A done task the open fold shows.
         public let folded: Bool
@@ -91,7 +110,7 @@ public struct PhoneAskList: Sendable {
         }
         func line(_ ask: PhoneTaskAsks.Ask, _ task: PhoneTask, folded: Bool) -> TaskLine {
             let status = PhoneTaskFacts.status(task, now: now, namesWaitEnd: true)
-            let note = [status.label, read.releases[task.id]?.words ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+            let note = [status.label, read.releases[task.id]?.words ?? "", read.needs?[task.id]?.words ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
             return TaskLine(id: "\(ask.id):\(task.id)", task: task, status: status, note: note, folded: folded)
         }
         let newestFirst = read.asks.enumerated().sorted { a, b in
@@ -102,7 +121,9 @@ public struct PhoneAskList: Sendable {
             let passing = tasks.filter(passes)
             if passing.isEmpty { return nil }
             if !words.isEmpty, !says(ask.words), !passing.contains(where: { says($0.title) || says($0.shortTitle ?? "") || says($0.key) }) { return nil }
-            func folds(_ task: PhoneTask) -> Bool { task.group == .landed && read.releases[task.id]?.awaited != true }
+            func folds(_ task: PhoneTask) -> Bool {
+                task.group == .landed && read.releases[task.id]?.awaited != true && read.needs?[task.id] == nil
+            }
             // What waits on the captain first, then work moving, queued and the backlog, each oldest first.
             func order(_ task: PhoneTask) -> Int {
                 switch task.group {

@@ -103,6 +103,7 @@
   "nowPanelBoardMovedStartedToBacklog": "Úkol {key} přesunut do backlogu. Jeho práce zůstává; „Spustit“ na ni naváže.",
   "nowPanelBoardMovedTo": "Úkol {key} přesunut do sloupce {lane}.",
   "nowPanelBoardMovedToBacklog": "Úkol {key} přesunut do backlogu. Čeká na váš pokyn; jeho blokace a zadržení zůstávají.",
+  "nowPanelBoardNeedsSetting": "Vyžaduje „{setting}“",
   "nowPanelBoardNewCount": {
     "plural": "count",
     "one": "{count} nový",
@@ -113,6 +114,8 @@
   "nowPanelBoardNext": "Další",
   "nowPanelBoardNextPage": "Další stránka sloupce {lane}",
   "nowPanelBoardOffBoard": "Úkol {key} už na nástěnce není.",
+  "nowPanelBoardOpenSetting": "Otevřít nastavení",
+  "nowPanelBoardOpenSettingNamed": "Otevřít nastavení „{setting}“",
   "nowPanelBoardPartsFinished": {
     "plural": "count",
     "one": "Hotovo: {closed} z {count} části",

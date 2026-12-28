@@ -164,12 +164,24 @@ export function askTaskLine(page: Page, askId: string, key: string, panel = BOAR
   );
 }
 
+/** The line under the ask `askId` naming a setting a merged change needs, with its Open setting. */
+export function askNeedLine(
+  page: Page,
+  askId: string,
+  setting: string,
+  panel = BOARD_PANEL,
+): Locator {
+  return boardEntry(page, panel).locator(
+    `[data-board-ask="${askId}"] [data-board-ask-need="${setting}"]`,
+  );
+}
+
 /** The "N done" line under the ask `askId` on the shown board. */
 export function askFoldLine(page: Page, askId: string, panel = BOARD_PANEL): Locator {
   return boardEntry(page, panel).locator(`[data-board-ask-line="${askId}:done"]`);
 }
 
-/** The Your asks line that holds the keyboard's focus, by its handle (`ask:task` or `ask:done`). */
+/** The Your asks line that holds the keyboard's focus, by its handle (`ask:task`, `ask:task:need` or `ask:done`). */
 export async function focusedAskLine(page: Page, panel = BOARD_PANEL): Promise<string | null> {
   if ((await boardEntry(page, panel).count()) === 0 || !(await boardHoldsFocus(page, panel))) {
     return null;

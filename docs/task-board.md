@@ -178,7 +178,11 @@ the list row's word,
 the title and the status with its reason,
 and under it the release and where the task's wait line stops.
 Open work keeps a line of its own, waiting on you first, then working, then queued and the backlog.
-Done work folds into one "N done" line naming its keys, which Enter or a click opens and closes; a merged task whose change is not in your app yet keeps a line of its own.
+Done work folds into one "N done" line naming its keys,
+which Enter or a click opens and closes;
+a merged task whose change is not in your app yet,
+or needs a setting you have not changed ("A setting a change needs" below),
+keeps a line of its own.
 
 A merged or landed task's release line is read with git in its project's folder, on the tag waits' five-minute look and whenever the read's builds or merges change (`ReleaseFacts`):
 
@@ -191,7 +195,9 @@ A merged or landed task's release line is read with git in its project's folder,
 A message stays until seven days after all its work is closed and in effect:
 a merge counts as in effect once the first mate's computer runs it,
 from when the first release of that computer's own line holding it was tagged,
-and any other closed task from its close.
+and any other closed task from its close;
+a merge that needs a setting is in effect only once that setting is changed too,
+from when the home first saw it changed.
 So merged work the board no longer lists keeps its message while it is not in your app,
 and its rows ride the read (`TaskAsks.tasks`),
 for at most 30 days after its close:
@@ -199,6 +205,49 @@ past that the read asks no release fact for it,
 and the message goes even when the change is not in your app yet.
 The project chip and a tag keep a message while one of its tasks passes them, and Find keeps it when its words match the message, or the key or title of a task that passes.
 The phones' Tasks tab draws the same view from the same read (`docs/ios.md`, "Your asks").
+
+#### A setting a change needs
+
+A change to Infinitary can do nothing until you change one setting,
+such as the hours a computer takes work.
+Its story then names that setting in `needsSetting`,
+by its action catalog name (`src/shared/actions.ts`; `docs/forge.md`, "The short story").
+Once the first mate's computer runs the merged change,
+and while the setting still holds its default,
+a line under the task reads Needs “<the setting's title in Settings>”, with Open setting.
+That opens Settings at the setting's row,
+or at its section where it has no row of its own,
+in the window you pressed it in,
+whichever computer that window is on;
+nothing changes a setting from the board.
+The line is one of the view's lines for the keys, and Enter on it opens the setting.
+The phones say it in the task's note with no button: Needs “<title>” in Settings on your computer.
+
+The line goes once the setting differs from its default,
+whoever changed it:
+a change through the action catalog builds the read again at once (`src/core/dispatcher/catalogDispatch.ts`),
+and any other shows at the read's next build.
+It comes back if the setting returns to its default while the message is still listed.
+The settings keep no time of their own,
+so the home keeps when it first saw one changed (`neededSettingState`, `src/core/orchestrator/neededSettingState.ts`),
+and the message's seven days count from then.
+
+`NEEDED_SETTINGS` (`src/shared/neededSettings.ts`) says for every line of the action catalog whether a change can need it, so a new line does not compile until it answers.
+One qualifies when the first mate's computer keeps it,
+it holds one value for the whole app and it waits for you at its default.
+A story naming any other is refused with the reason:
+an act,
+one value per project, account or computer,
+a window's own look,
+a setting that is already on by default,
+or one that takes your approval each time.
+A name this build does not know is kept and shows no line until the running build knows it,
+since a change that adds a setting names one only its own build has.
+The rule stops where the release facts do:
+a merge the board no longer lists,
+closed more than 30 days ago,
+counts as in effect,
+and a project whose history does not hold the running build has no such line.
 
 ### Find and the earlier matches
 

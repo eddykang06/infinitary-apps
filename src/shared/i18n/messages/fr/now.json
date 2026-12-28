@@ -100,6 +100,7 @@
   "nowPanelBoardMovedStartedToBacklog": "{key} déplacée dans Réserve. Son travail est conservé ; Démarrer le reprend.",
   "nowPanelBoardMovedTo": "{key} déplacée dans {lane}.",
   "nowPanelBoardMovedToBacklog": "{key} déplacée dans Réserve. Elle attend votre feu vert ; ses blocages et retenues restent.",
+  "nowPanelBoardNeedsSetting": "Nécessite « {setting} »",
   "nowPanelBoardNewCount": {
     "plural": "count",
     "one": "{count} nouvelle",
@@ -109,6 +110,8 @@
   "nowPanelBoardNext": "Suivant",
   "nowPanelBoardNextPage": "Page suivante de {lane}",
   "nowPanelBoardOffBoard": "{key} n’est plus sur le tableau.",
+  "nowPanelBoardOpenSetting": "Ouvrir le réglage",
+  "nowPanelBoardOpenSettingNamed": "Ouvrir le réglage « {setting} »",
   "nowPanelBoardPartsFinished": {
     "plural": "count",
     "one": "{closed} partie sur {count} terminée",

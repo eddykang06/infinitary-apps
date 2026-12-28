@@ -103,6 +103,7 @@
   "nowPanelBoardMovedStartedToBacklog": "Задача {key} перемещена в бэклог. Её работа сохранена; «Запустить» продолжит её.",
   "nowPanelBoardMovedTo": "Задача {key} перемещена: {lane}.",
   "nowPanelBoardMovedToBacklog": "Задача {key} перемещена в бэклог. Она ждёт вашего слова; её блокировки и задержки сохраняются.",
+  "nowPanelBoardNeedsSetting": "Нужна настройка «{setting}»",
   "nowPanelBoardNewCount": {
     "plural": "count",
     "one": "{count} новая",
@@ -113,6 +114,8 @@
   "nowPanelBoardNext": "Далее",
   "nowPanelBoardNextPage": "Следующая страница: {lane}",
   "nowPanelBoardOffBoard": "Задачи {key} больше нет на доске.",
+  "nowPanelBoardOpenSetting": "Открыть настройку",
+  "nowPanelBoardOpenSettingNamed": "Открыть настройку «{setting}»",
   "nowPanelBoardPartsFinished": {
     "plural": "count",
     "one": "Готово {closed} из {count} части",

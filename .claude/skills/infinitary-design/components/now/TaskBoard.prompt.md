@@ -52,6 +52,7 @@ The surface is the card stack's own, as tall as a card may be, under the panel c
   A task line is a list's one-line row (key, title, status), with one more line under its title and status in `--text-sm` `--fg-3`: its release ("In your app", "Not in your app yet · you run 0.8.21-alpha.247", "In v1.4.0", "Not in a release yet") and where its wait line stops.
   Done work folds into one quiet line, "2 done" in `--text-sm` `--fg-2` and its keys in `--fg-3`, `--bg-3` on hover; opening it lists those tasks after it, at eight tenths opacity.
   A merged task not in your app yet keeps its own line.
+  So does one that needs a setting still at its default: under it, `Needs “Crew actions”` in `--text-sm` `--fg-1`, then Open setting (small secondary button), which wraps below the words in a narrow board; the button is the line's stop for the keys.
   When nothing is listed: "None of your messages has work on the board".
 - **A list** - Backlog, Done · 7d, Waiting on you, Dropped · 7d (with "Read-only"), Earlier matches: its micro label and count with Previous and Next at the right, a page of twenty one-line rows, then over a hairline its range ("21–40 of 300") and Previous and Next again; the rows scroll between head and foot while the list has the room.
   A row of Earlier matches found outside its key and title carries the Tasks panel's match line under its title (`NowPanel.prompt.md`, "Earlier work in the filter").

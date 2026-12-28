@@ -65,6 +65,7 @@
   "phoneAskedReplied": "내가 답장함",
   "phoneAskedRepliedOn": "“{card}”에서 답장함",
   "phoneAskedSaid": "내가 말함",
+  "phoneAsksNeedsSetting": "컴퓨터의 설정에서 “{setting}” 변경 필요",
   "phoneCallAgain": "다시 전화하기",
   "phoneCallBusy": "다른 곳에서 이미 통화 중이에요.",
   "phoneCallConnecting": "연결 중…",

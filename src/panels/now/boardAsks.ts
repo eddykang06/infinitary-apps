@@ -1,5 +1,6 @@
 import type {
   PanelReleaseFact,
+  PanelSettingNeed,
   PanelTaskAsk,
   PanelTaskAsks,
   PanelTaskBoard,
@@ -23,14 +24,14 @@ import * as m from "./messages.generated";
  * test reads it.
  *
  * Open work keeps a line of its own; done work folds into one "N done"
- * line, except a merged task not yet in your app, which keeps its own
- * line until it is.
+ * line, except a merged task not yet in your app, or one waiting on a
+ * setting you have not changed, which keeps its own line until it is.
  */
 
 /** How many asks a page of Your asks holds. */
 export const ASKS_PAGE = 10;
 
-/** One line under an ask: a task, or the fold its done work sits in. */
+/** One line under an ask: a task, the setting it needs, or the fold its done work sits in. */
 export type AskLine =
   | {
       kind: "task";
@@ -45,6 +46,7 @@ export type AskLine =
       /** Whether it is a done task the open fold shows. */
       folded: boolean;
     }
+  | { kind: "need"; id: string; task: PanelTaskRow; need: PanelSettingNeed }
   | {
       kind: "done";
       id: string;
@@ -124,7 +126,8 @@ export function boardAsksOf(
     const doneTasks: PanelTaskRow[] = [];
     for (const task of tasks) {
       const group = nowGroupOf(task);
-      if (group !== "landed" || awaitingEffect(read.releases[task.id])) own.push(task);
+      const awaits = awaitingEffect(read.releases[task.id]) || read.needs?.[task.id] !== undefined;
+      if (group !== "landed" || awaits) own.push(task);
       else doneTasks.push(task);
     }
     own.sort(
@@ -142,7 +145,13 @@ export function boardAsksOf(
       release: releaseWordsOf(read.releases[task.id]),
       folded,
     });
-    const lines = own.map((task) => line(task, false));
+    const lines = own.flatMap((task): AskLine[] => {
+      const need = read.needs?.[task.id];
+      return [
+        line(task, false),
+        ...(need ? [{ kind: "need" as const, id: `${ask.id}:${task.id}:need`, task, need }] : []),
+      ];
+    });
     if (doneTasks.length > 0) {
       const opened = open.has(ask.id);
       lines.push({

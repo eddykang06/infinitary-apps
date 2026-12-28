@@ -71,6 +71,7 @@
   "phoneAskedReplied": "Vaše odpověď",
   "phoneAskedRepliedOn": "Vaše odpověď na kartě „{card}“",
   "phoneAskedSaid": "Vaše zpráva",
+  "phoneAsksNeedsSetting": "Vyžaduje „{setting}“ v Nastavení na vašem počítači",
   "phoneCallAgain": "Zavolat znovu",
   "phoneCallBusy": "Hovor už probíhá jinde.",
   "phoneCallConnecting": "Spojování…",

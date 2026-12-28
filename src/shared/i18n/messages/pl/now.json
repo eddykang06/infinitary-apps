@@ -103,6 +103,7 @@
   "nowPanelBoardMovedStartedToBacklog": "Zadanie {key} przeniesione do backlogu. Jego praca jest zachowana; „Uruchom” ją podejmie.",
   "nowPanelBoardMovedTo": "Zadanie {key} przeniesione do: {lane}.",
   "nowPanelBoardMovedToBacklog": "Zadanie {key} przeniesione do backlogu. Czeka na twoje słowo; blokujące je zadania i jego blokady pozostają.",
+  "nowPanelBoardNeedsSetting": "Wymaga ustawienia „{setting}”",
   "nowPanelBoardNewCount": {
     "plural": "count",
     "one": "{count} nowe",
@@ -113,6 +114,8 @@
   "nowPanelBoardNext": "Następna",
   "nowPanelBoardNextPage": "Następna strona: {lane}",
   "nowPanelBoardOffBoard": "Zadania {key} nie ma już na tablicy.",
+  "nowPanelBoardOpenSetting": "Otwórz ustawienie",
+  "nowPanelBoardOpenSettingNamed": "Otwórz ustawienie „{setting}”",
   "nowPanelBoardPartsFinished": {
     "plural": "count",
     "one": "Ukończono {closed} z {count} części",

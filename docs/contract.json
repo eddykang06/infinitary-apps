@@ -132263,6 +132263,73 @@
                 }
               ]
             }
+          },
+          "needs": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "setting": {
+                  "type": "string"
+                },
+                "section": {
+                  "type": "string"
+                },
+                "item": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "said": {
+                  "type": "object",
+                  "properties": {
+                    "m": {
+                      "type": "string"
+                    },
+                    "a": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "time": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "time"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "m"
+                  ]
+                }
+              },
+              "required": [
+                "setting",
+                "section",
+                "label",
+                "said"
+              ]
+            }
           }
         },
         "required": [
@@ -188621,6 +188688,11 @@
                       "maxLength": 4000
                     }
                   },
+                  "needsSetting": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+                  },
                   "projectText": {
                     "type": "string"
                   },
@@ -190068,6 +190140,11 @@
                           "minLength": 1,
                           "maxLength": 4000
                         }
+                      },
+                      "needsSetting": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
                       },
                       "projectText": {
                         "type": "string"

@@ -1596,6 +1596,9 @@ export default function TaskBoardCard({
                 return next;
               })
             }
+            onSetting={({ section, item }) =>
+              void point.openSettings(section, item).catch(() => false)
+            }
             onPage={(page) => patch({ pages: { ...place.pages, asks: page } })}
             focusFirst={asksFocus}
             onLanded={() => setAsksFocus(0)}

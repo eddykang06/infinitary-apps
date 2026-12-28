@@ -14,6 +14,7 @@ import {
 } from "@shared/changePresentation";
 import { changeRequestHost } from "@shared/forgeKinds";
 import { servedNumber } from "@shared/i18n/format";
+import { neededSettingRefusal } from "@shared/neededSettings";
 import {
   assertBranchStoryAddress,
   type HostedPresentationDestination,
@@ -303,6 +304,8 @@ export class ChangePresentations {
             story.afterMerge &&
             this.options.tasks.delivery.afterMergeRefusal(taskId, story.afterMerge);
           if (steps) throw new Error(steps);
+          const setting = story.needsSetting && neededSettingRefusal(story.needsSetting);
+          if (setting) throw new Error(setting);
           if (story.version === 2) {
             const unanswered = unansweredAsk(
               story.cardSections ?? [],

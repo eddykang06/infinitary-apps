@@ -65,6 +65,7 @@
   "phoneAskedReplied": "你回复了",
   "phoneAskedRepliedOn": "你在“{card}”上回复了",
   "phoneAskedSaid": "你说了",
+  "phoneAsksNeedsSetting": "需要在电脑上的设置中更改“{setting}”",
   "phoneCallAgain": "再次呼叫",
   "phoneCallBusy": "其他地方已有通话在进行。",
   "phoneCallConnecting": "连接中…",

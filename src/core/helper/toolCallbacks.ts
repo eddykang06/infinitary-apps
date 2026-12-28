@@ -129,6 +129,7 @@ const STORY_MAP_PACKING = contractChange("story-map-packing");
 const STORY_SQUASH_TEXT = contractChange("story-squash-text");
 /** A story marked as written in the short form (`short-story.md`). */
 const SHORT_STORY = contractChange("short-story");
+const STORY_NEEDS_SETTING = contractChange("story-needs-setting");
 
 /** Several check requests on one card (`check-list-card.md`). */
 const CHECK_LIST_CARD = contractChange("check-list-card");
@@ -145,8 +146,8 @@ const OLDER_HOME_PART_KINDS: readonly (string | undefined)[] = [undefined, "impl
 
 /**
  * The story as its home reads it: an older home's strict schema refuses a
- * kind on a file, a map's packing and the short form's mark, so they go as
- * that home reads them.
+ * kind on a file, a map's packing, the short form's mark and the setting a
+ * change needs, so they go as that home reads them.
  */
 function storyForHome<Story extends StagedChangePresentation | undefined>(
   story: Story,
@@ -157,9 +158,11 @@ function storyForHome<Story extends StagedChangePresentation | undefined>(
   const views = listsChange(homeChanges, STORY_MAP_PACKING)
     ? {}
     : { views: viewsForOlderHome(story.views) };
-  const { brief, ...rest } = story;
+  const { brief, needsSetting, ...rest } = story;
   const short = brief && listsChange(homeChanges, SHORT_STORY) ? { brief } : {};
-  return { ...rest, ...short, ...files, ...views } as Story;
+  const needs =
+    needsSetting && listsChange(homeChanges, STORY_NEEDS_SETTING) ? { needsSetting } : {};
+  return { ...rest, ...short, ...needs, ...files, ...views } as Story;
 }
 
 /**

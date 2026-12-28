@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { saidPartSchema } from "./i18n/said";
 import { BOARD_RECENT_MS, taskViewSchema } from "./tasks";
 
 /**
@@ -43,6 +44,23 @@ export const releaseFactSchema = z.discriminatedUnion("kind", [
 ]);
 export type ReleaseFact = z.infer<typeof releaseFactSchema>;
 
+/**
+ * The app setting a merged change waits for (docs/task-board.md, "A setting
+ * a change needs"): present only once the change is in the home's build and
+ * while that setting holds its default.
+ */
+export const settingNeedSchema = z.object({
+  /** Its action catalog name. */
+  setting: z.string(),
+  /** Its Settings section and row, for Open setting. */
+  section: z.string(),
+  item: z.string().optional(),
+  /** Its title in Settings, in English, and the fact a reader words in its own language. */
+  label: z.string(),
+  said: saidPartSchema,
+});
+export type SettingNeed = z.infer<typeof settingNeedSchema>;
+
 export const taskAskSchema = z.object({
   /** The message's id. */
   id: z.string(),
@@ -69,12 +87,15 @@ export const taskAsksSchema = z.object({
   tasks: z.array(taskViewSchema),
   /** Each merged or landed task's release fact, by id; none while its tags are unread. */
   releases: z.record(z.string(), releaseFactSchema),
+  /** The setting each merged task in your app still waits for, by id; absent on an older home. */
+  needs: z.record(z.string(), settingNeedSchema).optional(),
 });
 export type TaskAsks = z.infer<typeof taskAsksSchema>;
 
 /**
- * Whether a merged or landed task's change is in effect: a build fact
- * whose build lacks it is not; any other closed task is, from its close.
+ * Whether a merged or landed task's change is in the home's build: a build
+ * fact whose build lacks it is not in effect; any other closed task is,
+ * from its close, unless a setting it needs still holds its default.
  */
 export function inEffect(fact: ReleaseFact | undefined): boolean {
   return !(fact?.kind === "build" && !fact.holds);

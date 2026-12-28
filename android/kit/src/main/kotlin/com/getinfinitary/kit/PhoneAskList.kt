@@ -12,6 +12,8 @@ data class PhoneTaskAsks(
     /** The rows of kept work the board no longer lists. */
     val tasks: List<PhoneTask>,
     val releases: Map<String, Release>,
+    /** The setting each merged task still waits for, by the task's id; none from an older computer. */
+    val needs: Map<String, Need> = emptyMap(),
 ) {
     /** `words` are cut at a length by the computer, which then marks them `cut`. */
     data class Ask(val id: String, val at: Double, val words: String, val cut: Boolean, val taskIds: List<String>)
@@ -34,6 +36,14 @@ data class PhoneTaskAsks(
             }
     }
 
+    /**
+     * The app setting a merged change in the captain's app still waits for, at its default: `label` is its title in
+     * Settings, in the phone's language where the phone knows it. Only a computer's window opens it.
+     */
+    data class Need(val label: String) {
+        internal val words: String get() = PhoneMessages.phoneAsksNeedsSetting(setting = label)
+    }
+
     companion object {
         fun read(value: JsonElement, home: String? = null): PhoneTaskAsks {
             val f = PhoneFields.of(value)
@@ -48,6 +58,11 @@ data class PhoneTaskAsks(
                     val r = PhoneFields.of(it)
                     Release(r.string("kind"), r.boolOr("holds"), r.stringOr("version"), r.listOr("lacking", PhoneFields::readString).orEmpty(), r.stringOr("tag"))
                 },
+                f.mapOr("needs") {
+                    val n = PhoneFields.of(it)
+                    val fact = runCatching { n.objOr("said", PhoneSaid::read) }.getOrNull()
+                    Need(fact?.let { said -> PhoneWords.word(said) } ?: n.string("label"))
+                }.orEmpty(),
             )
         }
     }
@@ -55,7 +70,8 @@ data class PhoneTaskAsks(
 
 /**
  * The Tasks tab's Your asks, the Mac board's own rows (`boardAsksOf`, src/panels/now/boardAsks.ts): open work keeps a
- * line of its own, done work folds into one line, and a merged task not yet in the captain's app keeps its line.
+ * line of its own, done work folds into one line, and a merged task not yet in the captain's app, or one waiting on a
+ * setting, keeps its line.
  * `PhoneAskListTest` replays the Mac's own reading of the same rows.
  *
  * `tag` is the pressed tag as the Tasks list holds it (`PhoneTaskList.tag`), and `open` the asks whose fold is open.
@@ -74,7 +90,7 @@ class PhoneAskList(
         val id: String,
         val task: PhoneTask,
         val status: PhoneTaskFacts.Status,
-        /** Under the title: the task's state, what it waits for and where that stops, then its release. */
+        /** Under the title: the task's state, what it waits for and where that stops, then its release and the setting it needs. */
         val note: String,
         /** A done task the open fold shows. */
         val folded: Boolean,
@@ -107,7 +123,7 @@ class PhoneAskList(
         fun says(text: String): Boolean = PhoneTaskList.fold(text).contains(words)
         fun line(ask: PhoneTaskAsks.Ask, task: PhoneTask, folded: Boolean): TaskLine {
             val status = PhoneTaskFacts.status(task, now = now, namesWaitEnd = true)
-            val note = listOf(status.label, read.releases[task.id]?.words.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
+            val note = listOf(status.label, read.releases[task.id]?.words.orEmpty(), read.needs[task.id]?.words.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
             return TaskLine("${ask.id}:${task.id}", task, status, note, folded)
         }
         // What waits on the captain first, then work moving, queued and the backlog.
@@ -123,7 +139,9 @@ class PhoneAskList(
             val passing = tasks.filter { (focus == null || it.projectId == focus) && PhoneTaskList.carries(it, tag) }
             if (passing.isEmpty()) return@mapNotNull null
             if (words.isNotEmpty() && !says(ask.words) && passing.none { says(it.title) || says(it.shortTitle.orEmpty()) || says(it.key) }) return@mapNotNull null
-            val (finished, live) = tasks.partition { it.group == PhoneTaskGroup.landed && read.releases[it.id]?.awaited != true }
+            val (finished, live) = tasks.partition {
+                it.group == PhoneTaskGroup.landed && read.releases[it.id]?.awaited != true && it.id !in read.needs
+            }
             val own = live.sortedWith(compareBy(::order).thenBy { it.createdAt })
             val closed = finished.sortedByDescending { it.closedAt ?: 0.0 }
             val opened = ask.id in open

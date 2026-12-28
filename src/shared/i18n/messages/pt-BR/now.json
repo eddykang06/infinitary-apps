@@ -100,6 +100,7 @@
   "nowPanelBoardMovedStartedToBacklog": "{key} foi para o Backlog. O trabalho dela fica guardado; Iniciar retoma.",
   "nowPanelBoardMovedTo": "{key} foi para {lane}.",
   "nowPanelBoardMovedToBacklog": "{key} foi para o Backlog. Ela aguarda a sua palavra; os bloqueios e as retenções dela continuam.",
+  "nowPanelBoardNeedsSetting": "Precisa de “{setting}”",
   "nowPanelBoardNewCount": {
     "plural": "count",
     "one": "{count} nova",
@@ -109,6 +110,8 @@
   "nowPanelBoardNext": "Próxima",
   "nowPanelBoardNextPage": "Próxima página de {lane}",
   "nowPanelBoardOffBoard": "{key} não está mais no quadro.",
+  "nowPanelBoardOpenSetting": "Abrir ajuste",
+  "nowPanelBoardOpenSettingNamed": "Abrir o ajuste “{setting}”",
   "nowPanelBoardPartsFinished": {
     "plural": "count",
     "one": "{closed} de {count} parte concluída",

@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "your-asks-needed-setting",
+      "kind": "feature",
+      "area": "tasks",
+      "title": "See when a new change waits for a setting",
+      "body": "Some changes to Infinitary do nothing until you change a setting. Once such a change is in your app, its task in Your asks says which setting it needs, and Open setting takes you there. On your phone the task names the setting to change on your computer. The line goes once you change the setting.",
+      "picture": {
+        "dark": "your-asks-needed-setting-dark.webp",
+        "light": "your-asks-needed-setting-light.webp",
+        "alt": "The task board's Your asks view: a merged task in your app with a line under it that reads Needs “Crew actions” and an Open setting button"
+      },
+      "noDocsSite": "The docs site describes Your asks as a list of your messages and their tasks, which stays true; the new line explains itself where it shows and only a change to Infinitary itself can bring it.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

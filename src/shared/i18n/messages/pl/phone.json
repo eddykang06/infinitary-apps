@@ -71,6 +71,7 @@
   "phoneAskedReplied": "Twoja odpowiedź",
   "phoneAskedRepliedOn": "Twoja odpowiedź na karcie „{card}”",
   "phoneAskedSaid": "Twoje słowa",
+  "phoneAsksNeedsSetting": "Wymaga „{setting}” w Ustawieniach na twoim komputerze",
   "phoneCallAgain": "Zadzwoń ponownie",
   "phoneCallBusy": "Połączenie trwa już gdzie indziej.",
   "phoneCallConnecting": "Łączenie…",

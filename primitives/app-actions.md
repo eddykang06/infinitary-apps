@@ -18,6 +18,7 @@ Conversation, card clicks, sign-in interaction and a crewmate's own work are not
 Task, card and panel-removal abilities keep their own execution paths ([tasks.md](tasks.md), [cards-and-consent.md](cards-and-consent.md), [panels.md](panels.md)).
 Panels and plugins gain no change ability through the catalog.
 A panel reads a line only through its panel value (`PANEL_SETTINGS`, `src/shared/panelSettings.ts`, served as `settings.current`, [live-reads.md](live-reads.md)); a new line names its panel value or a ground for having none, or the catalog does not compile.
+It also says in `NEEDED_SETTINGS` (`src/shared/neededSettings.ts`) whether a merged change can wait for the setting, or the ground it cannot (`docs/task-board.md`, "A setting a change needs").
 Keyboard commands are a separate catalog (`KEYBOARD_COMMANDS` in `src/shared/keyboardCommands.ts`, `docs/keyboard.md`) with their own resolver and handlers, not this dispatcher; a key that changes a setting makes the same catalog change as the control it mirrors (the size keys make the `window-size` change the Size picker makes).
 
 Every new Settings row names its place in `src/shared/settingsPlaces.ts`, using a prefix for a family and a separate registration when the row is not a generic landing target.

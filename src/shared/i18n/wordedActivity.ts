@@ -1,5 +1,7 @@
 import { wordedChangeSpan } from "../changeSpan.ts";
 import { HERE } from "../deviceNames.ts";
+import type { PanelTaskAsks } from "../personal/contracts.ts";
+import type { TaskAsks } from "../taskAsks.ts";
 import type { TaskActivityLine, TaskDetail } from "../tasks.ts";
 import type { TimelineReading } from "../timeline.ts";
 import { timelineActorWords, timelineSummaryLine } from "../timelineWords.ts";
@@ -75,4 +77,19 @@ export function wordedCardEndings(detail: TaskDetail): TaskDetail {
 export function wordedRunsOn(detail: TaskDetail): TaskDetail {
   if (detail.runsOn?.label !== HERE.This) return detail;
   return { ...detail, runsOn: { ...detail.runsOn, label: m.recordRunsOnThisComputer() } };
+}
+
+/** Your asks with each needed setting's title worded now, in the window's language, as a panel reads it. */
+export function wordedAsks(asks: TaskAsks): PanelTaskAsks {
+  const { needs, ...rest } = asks;
+  if (!needs) return rest;
+  return {
+    ...rest,
+    needs: Object.fromEntries(
+      Object.entries(needs).map(([id, { said, ...need }]) => [
+        id,
+        { ...need, label: wordedLine({ text: need.label, said }) },
+      ]),
+    ),
+  };
 }

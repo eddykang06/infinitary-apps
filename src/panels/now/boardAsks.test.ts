@@ -67,7 +67,13 @@ const read = (
 const noFilter = { query: "", projectId: null };
 
 const lineIds = (lines: AskLine[]) =>
-  lines.map((line) => (line.kind === "task" ? line.task.id : `${line.count} done`));
+  lines.map((line) =>
+    line.kind === "task"
+      ? line.task.id
+      : line.kind === "need"
+        ? `${line.task.id} needs ${line.need.label}`
+        : `${line.count} done`,
+  );
 
 describe("Your asks' rows", () => {
   it("keeps open work and a merge not yet in your app on lines of their own and folds the rest into one done line", () => {
@@ -103,6 +109,22 @@ describe("Your asks' rows", () => {
       "setup",
       "plan",
     ]);
+  });
+
+  // The approved plan's third part: "the task's line in Your asks reads Needs
+  // and the setting's label".
+  it("keeps a merge that needs a setting on its own line, the setting's line under it", () => {
+    const tasks = [done("hours", 60, "merged"), done("setup", 70, "merged")];
+    const inApp = { kind: "build" as const, holds: true, version: "0.8.21", lacking: [] };
+    const answer = read([ask("a1", 100, ["hours", "setup"])], { hours: inApp, setup: inApp });
+    const needs = {
+      hours: { setting: "device-hours", section: "devices", label: "Work hours" },
+    };
+
+    const [waiting] = boardAsksOf({ ...answer, needs }, board(tasks), noFilter);
+    expect(lineIds(waiting?.lines ?? [])).toEqual(["hours", "hours needs Work hours", "1 done"]);
+    const [changed] = boardAsksOf({ ...answer, needs: {} }, board(tasks), noFilter);
+    expect(lineIds(changed?.lines ?? [])).toEqual(["2 done"]);
   });
 
   it("words each release fact", () => {

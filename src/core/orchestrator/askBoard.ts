@@ -1,3 +1,5 @@
+import { englishOf } from "@shared/i18n/said";
+import { isNeededSetting, type NeededSettingName, neededSetting } from "@shared/neededSettings";
 import { nowGroupOf } from "@shared/nowPanel";
 import {
   ASK_KEEP_MS,
@@ -5,6 +7,7 @@ import {
   ASKS_LISTED,
   inEffect,
   type ReleaseFact,
+  type SettingNeed,
   type TaskAsk,
   type TaskAsks,
 } from "@shared/taskAsks";
@@ -13,6 +16,7 @@ import { cutText } from "@shared/textCut";
 import { currentReceipt } from "../storage/changeProjection";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { TaskCoverageFields } from "../storage/taskRecordTypes";
+import { mergedStoryRevision } from "../tasks/mergeClick";
 import type { ReadFact, ReleaseFacts, ReleaseWant } from "../tasks/releaseFacts";
 import type { TaskService } from "../tasks/taskService";
 import type { AskEnding } from "./askEnding";
@@ -32,6 +36,9 @@ export const ASKS_BUILD_MS = 2_000;
  */
 export const ASK_RELEASE_LOOKBACK_MS = 30 * 24 * 60 * 60 * 1000;
 
+/** A setting as the home reads it: at its default, or changed, first seen so at `since`. */
+export type SettingState = { atDefault: true } | { atDefault: false; since: number };
+
 export type AskBoardHost = {
   tasks: TaskService;
   ending: Pick<AskEnding, "ownWorkOf">;
@@ -40,6 +47,8 @@ export type AskBoardHost = {
   /** The board's views of rows it no longer lists (`TaskProtocol.viewsOf`). */
   views: (ids: readonly string[]) => TaskView[];
   facts: Pick<ReleaseFacts, "read">;
+  /** Whether a setting a change names holds its default, and when it was first seen changed from it. */
+  setting: (name: NeededSettingName) => SettingState;
   /** A project's folder, while it is on disk. */
   folder: (repoId: string) => string | undefined;
   now: () => number;
@@ -76,7 +85,8 @@ const isMerge = (record: Pick<TaskRecord, "closedReason">) =>
  * lists, at most `ASKS_LISTED`. A message stays until `ASK_KEEP_MS` after
  * all of that work is closed and in effect, so merged work whose change is
  * not in the home's build yet keeps its message after the board's seven
- * days, and its row rides the answer (`TaskAsks.tasks`).
+ * days, and its row rides the answer (`TaskAsks.tasks`). A change that
+ * needs a setting still at its default is not in effect either.
  */
 export class AskBoard {
   // Counts on from the clock, so a home that restarted, updated or moved
@@ -234,6 +244,20 @@ export class AskBoard {
         });
     }
     const facts = this.host.facts.read(wants);
+    const needed = new Map<string, NeededSettingName>();
+    for (const [id, record] of records) {
+      const fact = facts.get(id)?.fact;
+      const name = fact?.kind === "build" && fact.holds ? settingOf(record) : undefined;
+      if (name) needed.set(id, name);
+    }
+    // One reading of each setting for the whole answer, so its lines agree.
+    const settings = new Map(
+      [...new Set(needed.values())].map((name) => [name, this.host.setting(name)] as const),
+    );
+    const stateOf = (id: string) => {
+      const name = needed.get(id);
+      return name && settings.get(name);
+    };
     const asks: TaskAsk[] = [];
     const kept = new Set<string>();
     for (const message of messages) {
@@ -248,7 +272,7 @@ export class AskBoard {
           continue;
         }
         const record = records.get(task.id);
-        if (record && keptAfterWeek(record, facts.get(task.id), keepFrom)) {
+        if (record && keptAfterWeek(record, facts.get(task.id), stateOf(task.id), keepFrom)) {
           taskIds.push(task.id);
           kept.add(task.id);
         }
@@ -267,31 +291,54 @@ export class AskBoard {
       });
     }
     const releases: Record<string, ReleaseFact> = {};
+    const needs: Record<string, SettingNeed> = {};
     for (const ask of asks) {
       for (const id of ask.taskIds) {
         const fact = facts.get(id)?.fact;
         if (fact) releases[id] = fact;
+        const name = needed.get(id);
+        if (name && stateOf(id)?.atDefault) needs[id] = needOf(name);
       }
     }
     await turn();
     const tasks = this.host.views([...kept]);
-    const signature = JSON.stringify([asks, tasks, releases]);
+    const signature = JSON.stringify([asks, tasks, releases, needs]);
     if (signature !== this.last?.signature) this.seq += 1;
-    const value: TaskAsks = { seq: this.seq, at: now, asks, tasks, releases };
+    const value: TaskAsks = { seq: this.seq, at: now, asks, tasks, releases, needs };
     this.last = { signature, value, builtAt: now };
     return value;
   }
+}
+
+/** The setting the merged story says its change needs, where this build knows it. */
+function settingOf(record: TaskRecord): NeededSettingName | undefined {
+  const revision = mergedStoryRevision(record);
+  const name = record.delivery?.presentation?.revisions?.find(
+    (story) => story.revision === revision,
+  )?.needsSetting;
+  return name && isNeededSetting(name) ? name : undefined;
+}
+
+function needOf(name: NeededSettingName): SettingNeed {
+  const { section, item, label } = neededSetting(name);
+  const fact = { m: label };
+  return { setting: name, section, ...(item ? { item } : {}), label: englishOf(fact), said: fact };
 }
 
 /**
  * Whether merged work the board no longer lists still keeps its message:
  * its change is not in effect yet, or took effect within the keep. Without
  * a fact, or a time it took effect, it took effect at its close, as the
- * board's week says.
+ * board's week says; a setting it needed counts from when it changed.
  */
-function keptAfterWeek(record: TaskRecord, read: ReadFact | undefined, keepFrom: number): boolean {
+function keptAfterWeek(
+  record: TaskRecord,
+  read: ReadFact | undefined,
+  setting: SettingState | undefined,
+  keepFrom: number,
+): boolean {
   if (record.status !== "done" || !isMerge(record)) return false;
   if (!read) return false;
-  if (!inEffect(read.fact)) return true;
-  return Math.max(record.closedAt ?? 0, read.effectSince ?? 0) >= keepFrom;
+  if (!inEffect(read.fact) || setting?.atDefault) return true;
+  return Math.max(record.closedAt ?? 0, read.effectSince ?? 0, setting?.since ?? 0) >= keepFrom;
 }

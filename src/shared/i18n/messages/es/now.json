@@ -100,6 +100,7 @@
   "nowPanelBoardMovedStartedToBacklog": "{key} se movió a Pendientes. Su trabajo se conserva; Iniciar lo retoma.",
   "nowPanelBoardMovedTo": "{key} se movió a {lane}.",
   "nowPanelBoardMovedToBacklog": "{key} se movió a Pendientes. Espera tu palabra; sus bloqueos y retenciones se mantienen.",
+  "nowPanelBoardNeedsSetting": "Necesita «{setting}»",
   "nowPanelBoardNewCount": {
     "plural": "count",
     "one": "nuevas: {count}",
@@ -109,6 +110,8 @@
   "nowPanelBoardNext": "Siguiente",
   "nowPanelBoardNextPage": "Página siguiente de {lane}",
   "nowPanelBoardOffBoard": "{key} ya no está en el tablero.",
+  "nowPanelBoardOpenSetting": "Abrir ajuste",
+  "nowPanelBoardOpenSettingNamed": "Abrir el ajuste «{setting}»",
   "nowPanelBoardPartsFinished": {
     "plural": "count",
     "one": "{closed} de {count} partes terminadas",

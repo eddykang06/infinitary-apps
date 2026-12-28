@@ -22,6 +22,7 @@ import {
   type WorkInvokeChannel,
 } from "@shared/ipc";
 import type { KnowledgeDirectionChange, KnowledgeDirectionHeard } from "@shared/knowledge";
+import { isNeededSetting } from "@shared/neededSettings";
 import { PANEL_LINE_WORDS, panelProjectsWords } from "@shared/panelActions";
 import {
   arrangePanels,
@@ -385,6 +386,8 @@ export function createCatalogDispatch({
     }
     if (names.length) automation.said = undefined;
     const result = (await call(channel, args)) as InvokeResponse<C>;
+    // A merged change may have waited for this setting: no board push follows a setting.
+    if (names.some(isNeededSetting)) void services.askBoard.refresh();
     // Every line's trail reads the window's own value from just before, so
     // an edit made there since the first mate read it is no line of its own.
     if (windowBefore !== undefined) for (const name of names) before.set(name, windowBefore);

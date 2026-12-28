@@ -75,6 +75,7 @@
   "phoneAskedReplied": "رددت",
   "phoneAskedRepliedOn": "رددت في «{card}»",
   "phoneAskedSaid": "قلت",
+  "phoneAsksNeedsSetting": "يحتاج إلى «{setting}» في الإعدادات على حاسوبك",
   "phoneCallAgain": "الاتصال مرة أخرى",
   "phoneCallBusy": "هناك مكالمة جارية بالفعل في مكان آخر.",
   "phoneCallConnecting": "جارٍ الاتصال…",

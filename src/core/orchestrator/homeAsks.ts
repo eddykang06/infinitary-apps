@@ -1,6 +1,7 @@
 import { type DeviceView, deviceRunsWork } from "@shared/devices";
 import type { FmEvent } from "@shared/events";
 import { PROTOCOL_VERSION } from "@shared/ipc";
+import type { WorkHours } from "@shared/workHours";
 import { starterBuild } from "../devices/sourceArchive";
 import type { WorkDevices } from "../placed/workDevices";
 import { readSelfSourceIdentity } from "../selfSource/resolve";
@@ -11,6 +12,7 @@ import type { StarterSession } from "../update/devStarter";
 import type { TagReader } from "../workspace/tagReader";
 import { AskBoard } from "./askBoard";
 import type { AskEnding } from "./askEnding";
+import { type NeededSettingSources, neededSettingState } from "./neededSettingState";
 import { TAG_LOOK_MS } from "./tagWaits";
 import type { Ticker } from "./ticker";
 
@@ -31,7 +33,11 @@ export function startHomeAsks(options: {
   sourceLocation: Parameters<typeof readSelfSourceIdentity>[0];
   /** The clean copy a development run started from, when it named one. */
   starter: StarterSession | null;
-  devices: { list(): readonly DeviceView[] };
+  devices: {
+    list(): readonly DeviceView[];
+    hours: { of(computerId: string | null): WorkHours | undefined };
+  };
+  settings: NeededSettingSources["settings"];
   work: Pick<WorkDevices, "version">;
   ticker: Pick<Ticker, "register" | "now">;
   broadcast: (event: FmEvent) => void;
@@ -84,6 +90,15 @@ export function startHomeAsks(options: {
     board: () => options.taskProtocol.boardRead(),
     views: (ids) => options.taskProtocol.viewsOf(ids),
     facts,
+    setting: (name) =>
+      neededSettingState(name, {
+        settings: options.settings,
+        hours: () => {
+          const { hours } = options.devices;
+          return [hours.of(null), ...options.devices.list().map((device) => hours.of(device.id))];
+        },
+        now: options.ticker.now,
+      }),
     // A folder that is gone answers no facts: git cannot read it (`ReleaseFacts`).
     folder: (repoId) => options.repos.get(repoId)?.path,
     now: options.ticker.now,

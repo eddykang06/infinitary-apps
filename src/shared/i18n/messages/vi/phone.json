@@ -65,6 +65,7 @@
   "phoneAskedReplied": "Bạn đã trả lời",
   "phoneAskedRepliedOn": "Bạn đã trả lời trên “{card}”",
   "phoneAskedSaid": "Bạn đã nói",
+  "phoneAsksNeedsSetting": "Cần “{setting}” trong Cài đặt trên máy tính của bạn",
   "phoneCallAgain": "Gọi lại",
   "phoneCallBusy": "Đã có một cuộc gọi đang diễn ra ở nơi khác.",
   "phoneCallConnecting": "Đang kết nối…",

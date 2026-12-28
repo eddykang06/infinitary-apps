@@ -1481,6 +1481,27 @@ export class SettingsStore {
     this.set("tag-auto-since", at);
   }
 
+  /**
+   * When each setting a merged change needs was first seen changed from its
+   * default, by action catalog name (docs/task-board.md, "A setting a change
+   * needs"): the settings themselves keep no time, and Your asks counts its
+   * seven days from it.
+   */
+  neededSettingSince(name: string): number | undefined {
+    return this.neededSettings()[name];
+  }
+
+  /** Keeps when `name` was seen changed; undefined once it holds its default again. */
+  setNeededSettingSince(name: string, at: number | undefined): void {
+    const { [name]: _was, ...rest } = this.neededSettings();
+    this.set("needed-settings", at === undefined ? rest : { ...rest, [name]: at });
+  }
+
+  private neededSettings(): Record<string, number> {
+    const parsed = z.record(z.string(), z.number()).safeParse(this.get("needed-settings"));
+    return parsed.success ? parsed.data : {};
+  }
+
   /** Notifications when the window is not front (P2): default on. */
   getNotificationsEnabled(): boolean {
     return this.get("notifications") !== false;

@@ -543,6 +543,12 @@ export type PanelReleaseFact =
   | { kind: "build"; holds: boolean; version: string; lacking: string[] }
   | { kind: "tag"; tag: string | null };
 
+/**
+ * The app setting a merged change in your app still waits for: `label` is its title in Settings, in the
+ * window's language, and `section` and `item` are what `point.openSettings` takes.
+ */
+export type PanelSettingNeed = { setting: string; section: string; item?: string; label: string };
+
 /** One of your messages that started work: when you sent it, its words and its own work's tasks. */
 export type PanelTaskAsk = {
   id: string;
@@ -569,6 +575,8 @@ export type PanelTaskAsks = {
   tasks: PanelTaskRow[];
   /** Each merged or landed task's release fact, by id; none while its tags are unread. */
   releases: Record<string, PanelReleaseFact>;
+  /** The setting each merged task in your app still waits for, by id, while it holds its default; absent on an older home. */
+  needs?: Record<string, PanelSettingNeed>;
 };
 
 // The knowledge reads' types live in their own file, which the generator

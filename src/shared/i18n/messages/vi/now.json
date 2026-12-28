@@ -94,6 +94,7 @@
   "nowPanelBoardMovedStartedToBacklog": "Đã chuyển {key} về Kho chờ. Công việc vẫn được giữ lại; nhấn Bắt đầu để làm tiếp.",
   "nowPanelBoardMovedTo": "Đã chuyển {key} sang {lane}.",
   "nowPanelBoardMovedToBacklog": "Đã chuyển {key} về Kho chờ. Tác vụ sẽ chờ lệnh của bạn; các mục chặn và tạm giữ vẫn còn nguyên.",
+  "nowPanelBoardNeedsSetting": "Cần “{setting}”",
   "nowPanelBoardNewCount": {
     "plural": "count",
     "other": "{count} mới"
@@ -101,6 +102,8 @@
   "nowPanelBoardNext": "Tiếp",
   "nowPanelBoardNextPage": "Trang tiếp theo của {lane}",
   "nowPanelBoardOffBoard": "{key} không còn trên bảng nữa.",
+  "nowPanelBoardOpenSetting": "Mở mục cài đặt",
+  "nowPanelBoardOpenSettingNamed": "Mở mục cài đặt “{setting}”",
   "nowPanelBoardPartsFinished": {
     "plural": "count",
     "other": "Đã xong {closed} trên {count} phần"

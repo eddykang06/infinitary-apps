@@ -157,6 +157,18 @@ const squashText = z.strictObject({
   body: z.string(),
 });
 
+/** Matches a catalog name by shape alone: the story may name a setting only a newer build has. */
+const needsSetting = z
+  .string()
+  .max(64)
+  .regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/);
+
+/** The author's side of `needsSetting`, whose own words say when to fill it. */
+const needsSettingDraft = needsSetting.optional().describe(
+  // i18n-exempt: served to the crew in English
+  "Only for a change to Infinitary itself that does nothing until the captain changes one app setting from its default: that setting's action catalog name (src/shared/actions.ts), such as device-hours. Leave it out when the change acts without it.",
+);
+
 /**
  * Typed publication intent: the author, not a prose classifier, decides what is safe to share.
  * `publishable` is the author's declaration that it read the story once as a stranger who
@@ -197,6 +209,8 @@ export const changePresentationDraftSchema = z
     /** Work the crew starts once the merge goes through (INF-2796); optional, never published. */
     afterMerge: afterMergeStepsSchema.optional(),
     unfinished: z.array(words).max(20),
+    /** The app setting the change waits for (docs/task-board.md, "A setting a change needs"); never published. */
+    needsSetting: needsSettingDraft,
     /** Public project-required fields, issue references or template text, outside the owned region. */
     projectText: z.string().max(12000).optional(),
   })
@@ -243,6 +257,7 @@ export const shortStorySchema = z.strictObject({
     >,
   ),
   open: z.array(words).max(20),
+  needsSetting: needsSettingDraft,
   /** Only for a changed screen; its pictures are inspected and answered for as a full story's. */
   views: z
     .array(
@@ -272,7 +287,7 @@ export function fullStory(
   short: ShortStory,
   versions: { base: string; head: string },
 ): ChangePresentationDraft {
-  const { title, why, changed, checked, risk, open, views } = short;
+  const { title, why, changed, checked, risk, open, needsSetting, views } = short;
   return {
     title,
     ...versions,
@@ -299,6 +314,7 @@ export function fullStory(
     ) as RiskDeclaration,
     requiredActions: [],
     unfinished: open,
+    ...(needsSetting ? { needsSetting } : {}),
   };
 }
 
@@ -388,6 +404,7 @@ const savedPresentationShape = z.strictObject({
   requiredActions: requiredActionsSchema,
   afterMerge: afterMergeStepsSchema.optional(),
   unfinished: z.array(words),
+  needsSetting: needsSetting.optional(),
   projectText: z.string(),
   assets: z.array(presentationAssetSchema),
   pictures: z.array(cardPictureSchema),

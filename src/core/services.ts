@@ -1351,6 +1351,7 @@ async function buildServices(
     sourceLocation,
     starter,
     devices,
+    settings,
     work: workDevices,
     ticker,
     broadcast: broadcastEvent,

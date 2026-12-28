@@ -94,6 +94,7 @@
   "nowPanelBoardMovedStartedToBacklog": "{key}을(를) 백로그로 옮겼어요. 작업 내용은 그대로이고, 시작을 누르면 이어서 해요.",
   "nowPanelBoardMovedTo": "{key}을(를) {lane}(으)로 옮겼어요.",
   "nowPanelBoardMovedToBacklog": "{key}을(를) 백로그로 옮겼어요. 선장님의 말을 기다리고, 막고 있는 작업과 보류는 그대로예요.",
+  "nowPanelBoardNeedsSetting": "“{setting}” 설정 필요",
   "nowPanelBoardNewCount": {
     "plural": "count",
     "other": "{count}개 새로 옴"
@@ -101,6 +102,8 @@
   "nowPanelBoardNext": "다음",
   "nowPanelBoardNextPage": "{lane} 다음 페이지",
   "nowPanelBoardOffBoard": "{key}은(는) 더 이상 보드에 없어요.",
+  "nowPanelBoardOpenSetting": "설정 열기",
+  "nowPanelBoardOpenSettingNamed": "“{setting}” 설정 열기",
   "nowPanelBoardPartsFinished": {
     "plural": "count",
     "other": "부분 {count}개 중 {closed}개 완료"

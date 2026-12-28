@@ -94,6 +94,7 @@
   "nowPanelBoardMovedStartedToBacklog": "{key} をバックログに移動しました。作業は保持され、「開始」で再開します。",
   "nowPanelBoardMovedTo": "{key} を {lane} に移動しました。",
   "nowPanelBoardMovedToBacklog": "{key} をバックログに移動しました。あなたの指示を待ちます。依存関係と保留はそのまま残ります。",
+  "nowPanelBoardNeedsSetting": "「{setting}」の設定が必要",
   "nowPanelBoardNewCount": {
     "plural": "count",
     "other": "{count}件の新着"
@@ -101,6 +102,8 @@
   "nowPanelBoardNext": "次へ",
   "nowPanelBoardNextPage": "{lane} の次のページ",
   "nowPanelBoardOffBoard": "{key} はもうボードにありません。",
+  "nowPanelBoardOpenSetting": "設定を開く",
+  "nowPanelBoardOpenSettingNamed": "「{setting}」の設定を開く",
   "nowPanelBoardPartsFinished": {
     "plural": "count",
     "other": "パート{count}件中{closed}件が完了"
