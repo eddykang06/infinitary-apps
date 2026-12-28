@@ -1,0 +1,131 @@
+import { randomBytes } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Readable } from "node:stream";
+import { text } from "node:stream/consumers";
+import { pipeline } from "node:stream/promises";
+import { failureOf } from "../../lib/protocol.ts";
+import type { CloudDriver, Running } from "./driver.ts";
+
+/** A caller fetches its command's streams at once; one that never does has ended. */
+const UNFETCHED_MS = 30_000;
+/** How long an end waits for the caller that asks for it. */
+const UNASKED_MS = 60_000;
+
+type Command = Running & { fetched: Set<string>; timer?: NodeJS.Timeout };
+
+const decoded = (line: string) => Buffer.from(line, "base64").toString();
+
+/** What `exec.sh` writes: the id, the number of words, each word, then each variable's name and value. */
+function requestIn(body: string): { id: string; words: string[]; values: Record<string, string> } {
+  const [id = "", count = "0", ...rest] = body.split("\n");
+  const words = rest.slice(0, Number(count)).map(decoded);
+  const values: Record<string, string> = {};
+  for (let at = Number(count); at + 1 < rest.length; at += 2) {
+    values[rest[at] as string] = decoded(rest[at + 1] as string);
+  }
+  return { id: decoded(id), words, values };
+}
+
+/**
+ * Where `exec.sh` meets the process that holds the provider's key: HTTP on a
+ * socket in a folder only this user can open. Each command has a token, and
+ * its input, output, errors and end are one request each.
+ */
+export class ExecGate {
+  readonly #driver: CloudDriver;
+  readonly #commands = new Map<string, Command>();
+  #server: Server | undefined;
+  #folder: string | undefined;
+
+  constructor(driver: CloudDriver) {
+    this.#driver = driver;
+  }
+
+  /** Opens it, and gives the socket's path for `exec.sh`. */
+  async open(): Promise<string> {
+    // A socket's path has room for about a hundred characters.
+    this.#folder = await mkdtemp(join(tmpdir(), "we-gate-"));
+    const path = join(this.#folder, "gate");
+    // A command's input and output stay open for as long as it runs.
+    const server = createServer({ requestTimeout: 0 }, (request, response) => {
+      this.#answer(request, response).catch(() => response.destroy());
+    });
+    this.#server = server;
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(path, resolve);
+    });
+    return path;
+  }
+
+  async close(): Promise<void> {
+    await Promise.all([...this.#commands.values()].map((command) => command.stop()));
+    this.#server?.closeAllConnections();
+    this.#server?.close();
+    if (this.#folder) await rm(this.#folder, { recursive: true, force: true });
+  }
+
+  async #answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const [, what = "", token = ""] = (request.url ?? "").split("/");
+    if (what === "exec") return void response.end(await this.#start(await text(request)));
+    const command = this.#commands.get(token);
+    if (!command) return void response.writeHead(404).end();
+    switch (what) {
+      case "in":
+        // A command that ended takes no more, which its end tells.
+        await pipeline(request, command.stdin).catch(() => {});
+        return void response.end();
+      case "out":
+        return this.#give(command, what, command.stdout, response);
+      case "err":
+        return this.#give(command, what, command.stderr, response);
+      case "stop":
+        await command.stop();
+        return void response.end();
+      case "end":
+        response.end(await endOf(command));
+        this.#forget(token);
+        return;
+      default:
+        response.writeHead(404).end();
+    }
+  }
+
+  async #start(body: string): Promise<string> {
+    const { id, words, values } = requestIn(body);
+    let running: Running;
+    try {
+      running = await this.#driver.exec(id, words, values);
+    } catch (error) {
+      return JSON.stringify(failureOf(error));
+    }
+    const token = randomBytes(16).toString("hex");
+    const command: Command = { ...running, fetched: new Set() };
+    this.#commands.set(token, command);
+    command.timer = setTimeout(() => {
+      if (command.fetched.size < 2) void command.stop();
+    }, UNFETCHED_MS);
+    command.timer.unref();
+    const gone = () => setTimeout(() => this.#forget(token), UNASKED_MS).unref();
+    command.ended.then(gone, gone);
+    return token;
+  }
+
+  /** A caller that lets go of the output before its end has ended itself, so the command ends too. */
+  async #give(command: Command, what: string, from: Readable, to: ServerResponse): Promise<void> {
+    command.fetched.add(what);
+    to.flushHeaders();
+    await pipeline(from, to).catch(() => command.stop());
+  }
+
+  #forget(token: string): void {
+    clearTimeout(this.#commands.get(token)?.timer);
+    this.#commands.delete(token);
+  }
+}
+
+const endOf = (command: Command) =>
+  command.ended.then(String, (error: unknown) => JSON.stringify(failureOf(error)));
