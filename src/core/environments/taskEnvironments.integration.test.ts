@@ -498,8 +498,8 @@ wait
     expect((await Promise.all(facts)).map(({ state }) => state)).toEqual(["stopped", "stopped"]);
   }, 20_000);
 
-  // The review of that fix found a quit missed at the sweep's second question, and the next runtime
-  // and the taken-over work service's containers asked after a quit at its first.
+  // A question ended at quit reads as a runtime that stopped, which would send the sweep on to the
+  // next one, and then to the containers of the work service this home took over.
   const SWEEP = ["docker", "podman", "podman"].flatMap((runtime) =>
     ["info", "info", "ps", "inspect"].map((question) => `${runtime} ${question}`),
   );
@@ -530,16 +530,12 @@ wait
 
   // A computer removed from its first mate clears its containers after its own work has stopped.
   it("still asks for a profile's last containers after that profile's quit", async () => {
-    standIn("podman");
+    standIn("podman", 4);
     const dataDir = join(root, "data");
     used(dataDir, "podman");
     profile(dataDir).dispose();
-    const quit = new AbortController();
-    const ended = endEveryContainer({ dataDir, log: () => {}, signal: quit.signal });
-    await vi.waitFor(() => expect(running()).toHaveLength(2), { timeout: 10_000 });
-    quit.abort();
-    expect(await ended).toBe(false);
-    await vi.waitFor(() => expect(running()).toEqual([]), { timeout: 5_000 });
+    expect(await endEveryContainer({ dataDir, log: () => {} })).toBe(true);
+    expect(asked()).toEqual(["podman info", "podman info", "podman ps", "podman inspect"]);
   }, 20_000);
 });
 

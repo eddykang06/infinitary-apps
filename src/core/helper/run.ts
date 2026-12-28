@@ -506,7 +506,8 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
   // process up while the home is out of reach.
   const alive = setInterval(() => {}, 1 << 30);
   let stopped = false;
-  // A stop can take HELPER_LET_GO_MS, so no container app is asked anything once it begins.
+  // A stop can take HELPER_LET_GO_MS, so what the home asks of a container app here ends as it
+  // begins. A removal's clean-up asks later in the same stop, by a signal of its own.
   const asksEnd = new AbortController();
   const askRuntime = runtimeFactUntil(asksEnd.signal);
   const privateNetwork =
