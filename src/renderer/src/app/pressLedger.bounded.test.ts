@@ -38,7 +38,7 @@ import { card, resetShell, settle, throughDoor } from "./storeTestKit";
 // with it, for the earlier of two presses on one place, nor for a lost press the home never made
 // when another shares its place or the home revises the card, which may end without words. A
 // refused press that shares its place is only held to say something, its reason or that it could
-// not be confirmed. Rule 7 is not read behind an accepted press on the same card that no list has
+// not be confirmed. Rule 7 is not read behind an accepted press on the same place that no list has
 // shown, which waits out its own time first.
 
 const MOVES = [
@@ -167,10 +167,12 @@ class Home {
       if (one.heard === "refused" && PLACE[one.move] === PLACE[move]) one.past = true;
     this.pressed.push(pressed);
     this.pressing = pressed;
-    const before = state().presses.length;
+    const before = state().presses.map(({ id }) => id);
     press(move);
-    pressed.id = state().presses[before]?.id;
     await settle();
+    // Read once it has settled: a reply is sent only after the pictures in its words are.
+    pressed.id = state().presses.find(({ id }) => !before.includes(id))?.id;
+    if (pressed.id === undefined) expect.fail(`${move} joined no ledger`);
     this.pressing = undefined;
   }
   change(cardId: string, next: (card: Card) => Card | undefined): void {
@@ -432,15 +434,17 @@ async function run(script: readonly Move[], path: readonly Step[], reached: Reac
   if (home.linked && move && canMake(move)) steps.push({ do: "move" });
   if (steps.length > 0) return { steps, home };
   const { presses } = state();
-  const unmade = home.pressed.flatMap((one) => (one.heard === "lost" && !one.made ? [one.id] : []));
-  const late = presses.find(
-    (press, at) =>
-      unmade.includes(press.id) &&
-      !presses
-        .slice(0, at)
-        .some((ahead) => ahead.state === "accepted" && ahead.intent.card === press.intent.card),
-  );
-  if (late) wrong(`Lost, and left to the timer: ${JSON.stringify(late)}`);
+  const late = home.pressed.find((one, at) => {
+    if (one.heard !== "lost" || one.made || !presses.some(({ id }) => id === one.id)) return false;
+    return !home.pressed
+      .slice(0, at)
+      .some(
+        (ahead) =>
+          PLACE[ahead.move] === PLACE[one.move] &&
+          presses.some(({ id, state }) => id === ahead.id && state === "accepted"),
+      );
+  });
+  if (late) wrong(`${late.move} was lost, and is left to the timer`);
   // Everything has landed: what still waits goes by itself, and the window then holds the home's own.
   for (let round = 0; round < 4 && state().presses.length > 0; round++) {
     await vi.advanceTimersByTimeAsync(PRESS_WAIT_MS);
