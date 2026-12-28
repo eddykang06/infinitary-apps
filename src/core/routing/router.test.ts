@@ -3,6 +3,7 @@ import { modelReasonLine } from "@shared/modelReason";
 import { STARTER_SLOTS } from "@shared/modelSlots";
 import { CREW_NEAR_FLOOR_PERCENT } from "@shared/quotaSignals";
 import type { WorkShape } from "@shared/routingPolicy";
+import type { RunsIn } from "@shared/runsIn";
 import { describe, expect, it } from "vitest";
 import { choiceOver } from "../../../tests/helpers/accountSelectors";
 import { SpentStart } from "../orchestrator/spentStarts";
@@ -1305,7 +1306,7 @@ describe("Router - reviewer placement (R9, delivery rigor phase 3)", () => {
         { provider: "google-antigravity", id: "gemini-3-pro" },
         { provider: "openai-codex", id: "gpt-5.5" },
       ],
-      contained: (taskId) => taskId === "t-contained",
+      contained: (taskId) => (taskId === "t-contained" ? "docker" : null),
     });
     const placed = { work: [], samples: [], charges: {} };
     const chosen = (taskId: string, shape: WorkShape) =>
@@ -1313,6 +1314,36 @@ describe("Router - reviewer placement (R9, delivery rigor phase 3)", () => {
     expect(chosen("t-contained", UNCLEAR)).toBe("gpt-5.5");
     expect(chosen("t-worktree", UNCLEAR)).toBe("gemini-3-pro");
     expect(chosen("t-contained", override("gemini-3-pro"))).toBe("gemini-3-pro");
+  });
+
+  // docs/worker-environments.md, "In the app": Claude's own file tools reach no virtual machine.
+  it("never chooses Claude for a task whose commands run in a virtual machine, and may for a container's", () => {
+    const db = openInMemoryDatabase();
+    const model = (provider: string, id: string, effectivePercentRemaining: number) => ({
+      provider,
+      id,
+      label: id,
+      effectivePercentRemaining,
+    });
+    const places: Record<string, RunsIn> = { "t-container": "docker", "t-guest": "tart-macos" };
+    const router = new Router({
+      decisions: new DecisionStore(db),
+      settings: new SettingsStore(db),
+      quota: fakeQuota({
+        generatedAt: "now",
+        models: [model("claude", "claude-sonnet-5-5", 90), model("codex", "gpt-5.5", 20)],
+      }),
+      availableModels: () => [
+        { provider: "anthropic-claude", id: "claude-sonnet-5-5" },
+        { provider: "openai-codex", id: "gpt-5.5" },
+      ],
+      contained: (taskId) => places[taskId] ?? null,
+    });
+    const placed = { work: [], samples: [], charges: {} };
+    const chosen = (taskId: string) =>
+      router.decide(taskId, "summarize the notes", UNCLEAR, { placed })?.choice?.id;
+    expect(chosen("t-container")).toBe("claude-sonnet-5-5");
+    expect(chosen("t-guest")).toBe("gpt-5.5");
   });
 
   it("routes a task among the pool it is given - another computer's own sign-ins - and never this Mac's", () => {
