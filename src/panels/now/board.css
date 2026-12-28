@@ -887,6 +887,14 @@
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);
   padding: 0 var(--space-3) var(--space-1);
+  /* A row's padding, border, key column and gap, so the words start under the title. */
+  padding-inline-start: calc(9rem + 2 * var(--space-3) + 1px);
+}
+
+@container board-rows (max-width: 559px) {
+  .fm-board-ask-need {
+    padding-inline-start: calc(var(--space-3) + 1px);
+  }
 }
 
 .fm-board-ask-need-words {
