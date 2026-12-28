@@ -188,3 +188,11 @@
 {"id": "reading-188", "split": "development", "text": "Merge when no dimension is high. To be clear, that includes medium ratings nobody reviewed.", "expected": "merge-no-high"}
 {"id": "reading-189", "split": "development", "text": "Performance fixes merge on their own unless any dimension is high. If one is high, or its rating is for an older version, ask first.", "expected": "merge-no-high"}
 {"id": "reading-190", "split": "development", "text": "When everything is rated low, merge. When the top rating is medium and the Careful review passed, merge too. A dimension with no rating means ask.", "expected": "merge-all-low-or-reviewed-no-high"}
+{"id": "reading-191", "split": "development", "text": "These merge on their own: dependency bumps, docs fixes, and a cleanup fix unless any risk dimension is high. Everything else asks me.", "expected": "unsure"}
+{"id": "reading-192", "split": "development", "text": "Test-only changes merge without me whatever their risk. Performance fixes merge too, but only when every dimension is low.", "expected": "unsure"}
+{"id": "reading-193", "split": "development", "text": "1. Translation fixes merge on their own. 2. A fix from the nightly sweep merges on its own unless any dimension is high, or one is not assessed. Everything else waits for me.", "expected": "unsure"}
+{"id": "reading-194", "split": "development", "text": "Release notes can go in on their own. So can security bumps, as long as nothing on the radar is high.", "expected": "unsure"}
+{"id": "reading-195", "split": "development", "text": "Docs and test changes merge on their own when nothing is rated high. Everything else asks me.", "expected": "merge-no-high"}
+{"id": "reading-196", "split": "development", "text": "A fix for a broken build, or one from the weekly audit, merges by itself once checks pass, unless a dimension is high or was not assessed.", "expected": "merge-no-high"}
+{"id": "reading-197", "split": "development", "text": "When every risk is rated low and the checks are green, merge it without me.", "expected": "merge-all-low"}
+{"id": "reading-198", "split": "development", "text": "With CI passing, changes that have no high rating go in on their own.", "expected": "merge-no-high"}
