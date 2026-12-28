@@ -548,6 +548,8 @@ export function claudeSessionOptions(input: ClaudeSessionOptionsInput): Options 
             disallowedTools: [
               ...CLAUDE_REMOVED_CLIENT_TOOLS,
               ...(spec.providerSearch === false ? [CLAUDE_WEB_SEARCH_TOOL] : []),
+              // The client answers this one itself, with "read the file first", before any hook could refuse it.
+              ...(inside ? ["NotebookEdit"] : []),
             ],
             // Every staged project, personal, plugin and runbook skill plus the
             // two bundled client skills crewmates use, so every other bundled

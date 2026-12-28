@@ -66,16 +66,17 @@ type Result = { text: string; error: boolean; picture: boolean };
 
 /**
  * An answer without what the client adds to it by itself: its count of tokens,
- * its note of a changed folder, and, at the first failure of a tool it did not
- * serve, that tool's parameters.
+ * its note of a changed folder or of its task list, and, at the first failure
+ * of a tool it did not serve, that tool's parameters.
  */
 const answerAlone = (text: string) =>
   text
     .replace(
-      /\s*<system-reminder>\s*(?:<total_tokens>|# Environment update)[\s\S]*?<\/system-reminder>/g,
+      /<system-reminder>\s*(?:<total_tokens>|# Environment update|The task tools)[\s\S]*?<\/system-reminder>/g,
       "",
     )
-    .replace(/\n\nThis tool's input schema was not in your prompt[\s\S]*$/, "");
+    .replace(/\n\nThis tool's input schema was not in your prompt[\s\S]*$/, "")
+    .trimEnd();
 
 let api: StubApi;
 beforeAll(async () => {
@@ -240,10 +241,16 @@ describe.skipIf(process.platform === "win32")("a Claude crewmate with its work i
       ["Bash", { command: "pwd; false" }],
     ]);
     await crew.end();
-    // Claude is served the client's own definitions, and none of ours.
-    const served = (api.requests[first]?.body.tools ?? []).map(({ name }) => name);
-    expect(served).toEqual(expect.arrayContaining(["Read", "Edit", "Write", "Bash"]));
-    expect(served.filter((name) => name.startsWith("mcp__inside__"))).toEqual([]);
+    // Claude is served the client's own definitions; a client that also lists the app's four
+    // says beside each which of its own to call.
+    const served = api.requests[first]?.body.tools ?? [];
+    for (const tool of ["Read", "Edit", "Write", "Bash"]) {
+      const said = (name: string) => served.find((one) => one.name === name)?.description;
+      expect(said(tool), tool).toEqual(expect.not.stringContaining("inside this task's container"));
+      expect(said(`mcp__inside__${tool}`) ?? `Call ${tool} itself`).toContain(
+        `Call ${tool} itself`,
+      );
+    }
 
     expect(read?.text).toContain("1\tone\n2\ttwo\n3\tthree");
     expect([edited?.error, written?.error]).toEqual([false, false]);
@@ -372,7 +379,7 @@ describe.skipIf(process.platform === "win32")("a Claude crewmate with its work i
       ["Read", { file_path: secret }],
     ]);
     const [long] = await crew.calls([["Bash", { command: "seq 1 40000" }]]);
-    const whole = /\/[^\s"\]]+overflow[^\s"\]]*/.exec(long?.text ?? "")?.[0] ?? "";
+    const whole = /full output: ([^\]]+)\]/.exec(long?.text ?? "")?.[1] ?? "";
     const [start] = await crew.calls([["Read", { file_path: whole, limit: 2 }]]);
     await crew.end();
     // The app kept the long answer on the computer, where this Read alone may open it.

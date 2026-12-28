@@ -99,6 +99,7 @@ The client's own file and command tools would then work on the wrong side, so su
   The app's own command runner runs the commands, so one still going after two minutes becomes a job the app reports on, as a Pi crewmate's does.
   A helper agent hears of no job, so its command keeps the whole time limit it asked for.
 - **Every other tool that works on the computer is refused by name** (`claudeInsideGate`), with what to use in its place: search, notebook edits, Monitor and an agent with `isolation` among them.
+  NotebookEdit is taken away whole, since the client answers it before any hook.
   The list names what may run, so a tool a later client adds is refused until someone has read what it does.
 - **Hooks and permission questions hear the client's names.**
   The client gives them the name of the tool that runs the call, `mcp__inside__Bash`; `asClientHook` and `asClientPrompt` turn it back before the safe stop, the action gate and the hooks read it.
@@ -121,7 +122,7 @@ What differs from the client's own tools:
 - After a restart of the app, a file has to be read again before a change, and the shell starts in the working copy.
 - A script that comes with a skill is on the computer, so it can be read there and not run.
 - After the first failed call of each tool, the client adds that tool's parameters and an offer to load it (measured on 2.1.358).
-  Loading these tools always would serve them beside the client's own, so they stay deferred.
+  That client serves these tools only on request; 2.1.234 lists them beside its own, so each one's description names the client's tool to call.
 
 `claudeInsideTools.integration.test.ts` runs the same calls on the real client with its own tools and with these, and compares every answer and file;
 `claudeInsideCalls.bounded.test.ts` checks that each redirected call is judged as the client's own in every mode;
