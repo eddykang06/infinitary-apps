@@ -106,7 +106,6 @@
   "shellGateStillNeeds": "Dein erster Offizier braucht noch ein Konto, das antwortet: Codex, Grok, Claude, Kimi Code, Copilot, OpenCode Go, OpenRouter mit einem API-Schlüssel oder Amazon Bedrock mit deiner AWS-Anmeldung.",
   "shellGateTitle": "Verbinde ein Abo, um anzufangen",
   "shellGateWhere": "Wo soll ich wohnen? Wähl einen Computer, der möglichst immer eingeschaltet bleibt.",
-  "shellInterruptFirstmate": "Deinen ersten Offizier unterbrechen",
   "shellInterrupting": "Wird unterbrochen …",
   "shellKeyReminderHint": "einmal drücken, dann endet dieser Hinweis",
   "shellKeyReminderNotTyping": "außer beim Tippen",

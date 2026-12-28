@@ -1301,7 +1301,7 @@ export const KEYBOARD_COMMANDS = {
   // mate"): chosen by name anywhere; ⌃C is the message box's own fixed key.
   "firstmate.interrupt": {
     get label() {
-      return m.shellInterruptFirstmate();
+      return m.commandFirstmateInterrupt();
     },
     scope: "window",
     runs: "shell",

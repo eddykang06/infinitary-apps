@@ -114,7 +114,6 @@
   "shellGateStillNeeds": "لا يزال نائب القبطان يحتاج إلى حساب يستجيب: Codex أو Grok أو Claude أو Kimi Code أو Copilot أو OpenCode Go أو OpenRouter بمفتاح API أو Amazon Bedrock بتسجيل دخول AWS.",
   "shellGateTitle": "اربط اشتراكًا للبدء",
   "shellGateWhere": "أين أسكن؟ اختر حاسوبًا يبقى قيد التشغيل قدر الإمكان.",
-  "shellInterruptFirstmate": "مقاطعة نائب القبطان",
   "shellInterrupting": "جارٍ المقاطعة…",
   "shellKeyReminderHint": "اضغطه مرة واحدة ولن يظهر هذا بعدها",
   "shellKeyReminderNotTyping": "في غير أثناء الكتابة",

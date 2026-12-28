@@ -104,7 +104,6 @@
   "shellGateStillNeeds": "Thuyền phó của bạn vẫn cần một tài khoản có thể trả lời: Codex, Grok, Claude, Kimi Code, Copilot, OpenCode Go, OpenRouter kèm khóa API, hoặc Amazon Bedrock với đăng nhập AWS của bạn.",
   "shellGateTitle": "Kết nối gói đăng ký để bắt đầu",
   "shellGateWhere": "Tôi nên hoạt động ở đâu? Hãy chọn máy tính luôn bật càng nhiều càng tốt.",
-  "shellInterruptFirstmate": "Ngắt thuyền phó của bạn",
   "shellInterrupting": "Đang ngắt…",
   "shellKeyReminderHint": "nhấn một lần để ẩn gợi ý này",
   "shellKeyReminderNotTyping": "khi không gõ chữ",

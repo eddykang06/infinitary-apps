@@ -167,7 +167,7 @@ export function InterruptButton({
   return (
     <span ref={ref} style={{ display: "flex", flexShrink: 0 }}>
       <IconButton
-        label={stopping ? m.shellInterrupting() : m.shellInterruptFirstmate()}
+        label={stopping ? m.shellInterrupting() : m.commandFirstmateInterrupt()}
         {...(stopping ? {} : fixedKeys("Interrupt" /* i18n-exempt: key name */))}
         off={stopping}
         data-interrupt-firstmate=""

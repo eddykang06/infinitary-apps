@@ -104,7 +104,6 @@
   "shellGateStillNeeds": "你的大副還需要一個能回應的帳號：Codex、Grok、Claude、Kimi Code、Copilot、OpenCode Go、使用 API 金鑰的 OpenRouter，或使用 AWS 登入的 Amazon Bedrock。",
   "shellGateTitle": "連結一個訂閱方案即可開始",
   "shellGateWhere": "我應該住在哪裡？請選一台盡量保持開機的電腦。",
-  "shellInterruptFirstmate": "中斷你的大副",
   "shellInterrupting": "正在中斷…",
   "shellKeyReminderHint": "按一次後就不再顯示",
   "shellKeyReminderNotTyping": "沒在打字時",

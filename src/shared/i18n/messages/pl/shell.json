@@ -110,7 +110,6 @@
   "shellGateStillNeeds": "Twój pierwszy oficer nadal potrzebuje konta, które odpowiada: Codex, Grok, Claude, Kimi Code, Copilot, OpenCode Go, OpenRouter z kluczem API lub Amazon Bedrock z twoim logowaniem AWS.",
   "shellGateTitle": "Połącz subskrypcję, aby zacząć",
   "shellGateWhere": "Gdzie mam mieszkać? Wybierz komputer, który jest włączony możliwie jak najdłużej.",
-  "shellInterruptFirstmate": "Przerwij pracę pierwszego oficera",
   "shellInterrupting": "Przerywanie…",
   "shellKeyReminderHint": "naciśnij go raz, a to zniknie",
   "shellKeyReminderNotTyping": "gdy nie piszesz",

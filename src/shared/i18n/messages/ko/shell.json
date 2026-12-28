@@ -104,7 +104,6 @@
   "shellGateStillNeeds": "일등항해사에게 아직 응답하는 계정이 필요해요. Codex, Grok, Claude, Kimi Code, Copilot, OpenCode Go, API 키를 사용하는 OpenRouter 또는 AWS로 로그인하는 Amazon Bedrock을 연결하세요.",
   "shellGateTitle": "시작하려면 구독을 연결하세요",
   "shellGateWhere": "제가 어디에 살면 될까요? 되도록 계속 켜져 있는 컴퓨터를 고르세요.",
-  "shellInterruptFirstmate": "일등항해사 중단하기",
   "shellInterrupting": "중단하는 중…",
   "shellKeyReminderHint": "한 번 누르면 더 이상 보이지 않아요",
   "shellKeyReminderNotTyping": "입력 중이 아닐 때",

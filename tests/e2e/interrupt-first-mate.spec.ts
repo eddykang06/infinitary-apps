@@ -39,7 +39,7 @@ test("a turn that hangs is ended from the message box, and Try again has the mes
 
   // Offered at once for a turn on the captain's message, while a draft waits in the box.
   await promptInput(page).fill("and the docs");
-  await expect(interrupt).toHaveAccessibleName(m.shellInterruptFirstmate());
+  await expect(interrupt).toHaveAccessibleName(m.commandFirstmateInterrupt());
   await interrupt.click();
   // The button goes as the turn ends; the draft keeps the first mate listening, never idle.
   await expect(interrupt).toHaveCount(0, { timeout: 30_000 });

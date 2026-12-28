@@ -108,7 +108,6 @@
   "shellGateStillNeeds": "Votre second a encore besoin d’un compte qui répond : Codex, Grok, Claude, Kimi Code, Copilot, OpenCode Go, OpenRouter avec une clé API, ou Amazon Bedrock avec votre connexion AWS.",
   "shellGateTitle": "Connectez un abonnement pour commencer",
   "shellGateWhere": "Où dois-je vivre ? Choisissez un ordinateur qui reste allumé le plus possible.",
-  "shellInterruptFirstmate": "Interrompre votre second",
   "shellInterrupting": "Interruption…",
   "shellKeyReminderHint": "appuyez une fois et ce rappel s’arrête",
   "shellKeyReminderNotTyping": "hors saisie",

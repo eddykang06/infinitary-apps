@@ -110,7 +110,6 @@
   "shellGateStillNeeds": "Váš první důstojník ještě potřebuje účet, který odpovídá: Codex, Grok, Claude, Kimi Code, Copilot, OpenCode Go, OpenRouter s klíčem API nebo Amazon Bedrock s vaším přihlášením do AWS.",
   "shellGateTitle": "Pro začátek připojte předplatné",
   "shellGateWhere": "Kde mám žít? Vyberte počítač, který je co nejvíc zapnutý.",
-  "shellInterruptFirstmate": "Přerušit prvního důstojníka",
   "shellInterrupting": "Přerušuje se…",
   "shellKeyReminderHint": "stiskněte ji jednou a tento tip zmizí",
   "shellKeyReminderNotTyping": "když nepíšete",
