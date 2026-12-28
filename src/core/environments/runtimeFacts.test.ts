@@ -8,7 +8,14 @@ import { refuseUncontained, runtimeFact } from "./runtimeFacts";
 // INF-18976's goal: every computer reports "its runtimes as typed facts", a missing runtime
 // "refuses the start, says what passes", and Antigravity's crewmates are refused "by name".
 
+const computer = vi.hoisted(() => ({ platform: undefined as NodeJS.Platform | undefined }));
+vi.mock("../platform", async (original) => {
+  const actual = await original<typeof import("../platform")>();
+  return { ...actual, hostPlatform: () => computer.platform ?? actual.hostPlatform() };
+});
+
 afterEach(() => {
+  computer.platform = undefined;
   vi.useRealTimers();
 });
 
@@ -42,6 +49,20 @@ describe("what a container runtime says of itself", () => {
     expect((await runtimeFact("container", asked, installed())).state).toBe("missing");
     expect(asked).not.toHaveBeenCalled();
   });
+
+  // INF-18978's goal: "a Linux or macOS guest on a Mac with Apple silicon".
+  it("holds a virtual machine only on a Mac with Apple silicon that has Tart", async () => {
+    const tart = installed("tart");
+    const answers = async () => ({});
+    const on = (system: NodeJS.Platform, processor: string, path = tart) => {
+      computer.platform = system;
+      return runtimeFact("tart-macos", answers, path, processor).then(({ state }) => state);
+    };
+    expect(await on("darwin", "arm64")).toBe("ready");
+    expect(await on("darwin", "arm64", installed())).toBe("missing");
+    expect(await on("darwin", "x64")).toBe("unsupported");
+    expect(await on("linux", "arm64")).toBe("unsupported");
+  });
 });
 
 describe("a start whose commands run in a container", () => {
@@ -65,5 +86,11 @@ describe("a start whose commands run in a container", () => {
     // Another computer answers for its own runtime, but the provider is known here.
     expect(await refusal("docker", "google-antigravity", undefined)).toMatch(/Antigravity/);
     expect(await refusal("docker", "openai-codex", undefined)).toBeUndefined();
+    // Claude's own file tools reach no file inside a virtual machine.
+    expect(await refusal("tart-linux", "anthropic-claude", undefined)).toMatch(/Claude/);
+    expect(await refusal("tart-linux", "google-antigravity", undefined)).toMatch(/Antigravity/);
+    expect(await refusal("tart-linux", "openai-codex", facts("ready"))).toBeUndefined();
+    expect(await refusal("tart-linux", "openai-codex", facts("missing"))).toMatch(/Tart is not/);
+    expect(await refusal("tart-linux", "openai-codex", facts("unsupported"))).toMatch(/silicon/);
   });
 });

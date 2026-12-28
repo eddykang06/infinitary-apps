@@ -156,6 +156,9 @@ En la página del proyecto, en **Configuración → Proyectos**, **Se ejecuta de
 En un contenedor, los comandos llegan a la red y a la copia y las carpetas de la tarea, no a los demás archivos de tu computadora.
 Instala tú la app de contenedores y mantenla en marcha en cada computadora que ejecute las tareas del proyecto; si no, esas tareas no empiezan.
 Antigravity ejecuta sus comandos en la propia computadora, así que no toma tareas en un proyecto así.
+En una Mac con Apple silicon, la lista también ofrece una máquina virtual con Linux o macOS en **Tart**, que instalas tú. La de macOS incluye Xcode.
+La primera máquina virtual de cada computadora descarga su sistema, a menudo decenas de gigabytes, y macOS permite como máximo dos máquinas virtuales con macOS a la vez en una Mac.
+Las herramientas propias de Claude trabajan con los archivos de la computadora, así que Claude no toma tareas en una máquina virtual.
 Una tarea ya iniciada se queda donde está cuando cambias esto.
 
 ## Centrarse en un proyecto {#focus-on-one-project}

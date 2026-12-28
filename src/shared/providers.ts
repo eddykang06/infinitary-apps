@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ANTIGRAVITY_PROVIDER_ID, ANTIGRAVITY_SIGN_IN_WARNING } from "./antigravity.ts";
 import { type CrewSpeed, SPEED_NAMES } from "./crewSpeed.ts";
+import { type ContainerRuntime, isGuest } from "./runsIn.ts";
 
 /**
  * The offered provider catalog: Codex, xAI, Claude, Kimi Code, GitHub
@@ -627,12 +628,14 @@ export function providerFencesReaders(id: string): boolean {
 }
 
 /**
- * Whether the provider's backend sends a crewmate's commands into its task's
- * container (docs/worker-environments.md, "In the app"). Antigravity's
- * program runs its own on the computer, so such a task never routes there.
+ * Whether the provider's backend can work in what holds its task's commands
+ * (docs/worker-environments.md, "In the app"). Antigravity's program runs its
+ * own on the computer, and Claude's own file tools reach no virtual machine,
+ * so such a task never routes there.
  */
-export function providerEntersContainers(id: string): boolean {
-  return backendForProvider(id) !== "antigravity";
+export function providerEntersContainers(id: string, runtime: ContainerRuntime): boolean {
+  const backend = backendForProvider(id);
+  return backend !== "antigravity" && !(backend === "claude" && isGuest(runtime));
 }
 
 /** Providers whose accounts ride Pi's in-process runtime. */

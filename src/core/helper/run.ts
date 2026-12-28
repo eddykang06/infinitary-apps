@@ -1100,8 +1100,8 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
       }
       // Settings' marks on a project's Runs in (docs/worker-environments.md, "In the app").
       if (channel === CONTAINER_APPS_ORDER) {
-        containerAppOrders[CONTAINER_APPS_ORDER].request.parse(args);
-        return containerAppsHere((runtime) => runtimeFact(runtime));
+        const [guests] = containerAppOrders[CONTAINER_APPS_ORDER].request.parse(args);
+        return containerAppsHere((runtime) => runtimeFact(runtime), Boolean(guests));
       }
       if (channel === LEFT_BEHIND_ORDER) {
         leftBehindOrders[LEFT_BEHIND_ORDER].request.parse(args);

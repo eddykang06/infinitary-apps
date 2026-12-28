@@ -98,8 +98,8 @@ La carte indique exactement ce qui le recevrait :
 
 - **Secret** : chaque secret, et le nom sous lequel le programme le reçoit.
 - **Exécute** : la commande exacte.
-- **S’exécute dans** : le conteneur propre à la tâche, quand ses commandes [s’exécutent dans un conteneur](/fr/projects/#working-copies).
-  Le programme y démarre, et le secret n’est pas protégé des autres programmes de ce conteneur pendant l’exécution.
+- **S’exécute dans** : le conteneur ou la machine virtuelle propre à la tâche, quand ses commandes [s’y exécutent](/fr/projects/#working-copies).
+  Le programme y démarre, et le secret n’est pas protégé des autres programmes qui s’y trouvent pendant l’exécution.
 - **Raison de l’équipier** : la raison de l’équipier, dans ses propres mots.
 
 **Tout ce qui a été vérifié** liste ce qu’Infinitary a vérifié sur le programme, et ce qu’il n’a pas pu vérifier.
