@@ -97,19 +97,19 @@ export function resetDeps(services: CoreServices): ResetPrepareDeps {
     logoutTailscale: () =>
       services.tailscale.status().enabled ? services.tailscale.logout() : Promise.resolve(),
     openTasks: () => services.tasks.listLive(),
-    discardTask: async (id) => {
-      const { closing } = services.supervisor.settling;
-      await closing.closeTask(id, {
+    discardTask: (id) =>
+      services.supervisor.settling.closing.closeTask(id, {
         status: "dropped",
         reason: "discarded",
         actor: "captain",
-      });
-      // The projects are put back next, which reads links each copy's
-      // removal rewrites (`prepareReset`).
-      await closing.workspaceRetired(id);
-    },
+      }),
     leftoversSettled: (id) => services.leftovers.settled(id),
-    worktreesSettled: () => services.workspace.poolSettled(),
+    // Each closed task's copy is saved before it reaches the pool, that of
+    // one closed just before the reset included.
+    worktreesSettled: async () => {
+      await services.supervisor.settling.closing.workspacesRetired();
+      await services.workspace.poolSettled();
+    },
     keptJobs: () => services.keptRunning.list().jobs,
     removeKeptJob: (id) => services.keptRunning.remove(id),
     // Projects the app cloned live in its folder and go with it; one it

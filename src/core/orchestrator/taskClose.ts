@@ -899,7 +899,7 @@ export class TaskClosing {
   /**
    * Resolves once every retire under way has settled: a first mate's move
    * waits for them at its stop, so the record that crosses says where each
-   * closed task's work was saved.
+   * closed task's work was saved, and a reset before it puts projects back.
    */
   async workspacesRetired(): Promise<void> {
     await Promise.all(this.retirements.values());
