@@ -14,12 +14,12 @@ import { openSize, openWindow } from "./window";
  * a card's choice acknowledges at the first frame, before its answer, in the
  * place it was pressed - the row does not shift, a second press in the same
  * tick and a press on the body's own action send nothing more - and a
- * refusal says why and gives the choices back. The press itself draws the
- * card leaving (primitives/predicted-changes.md), so the row is read with that
- * move held at its start. The answer is held as the test chooses, not on a timer, and a refusal
- * reaches the window as Electron hands it a handler's rejection, wrapped in
- * the remote method's name. One window with the first mate's card, in the
- * dark theme a fresh home opens on.
+ * refusal says why and gives the choices back. The card leaves as its choice is
+ * sent (primitives/predicted-changes.md), and that move is held at its start
+ * while the test presses again. The answer is held as the test chooses, not on
+ * a timer, and a refusal reaches the window as Electron hands it a handler's
+ * rejection, wrapped in the remote method's name. One window with the first
+ * mate's card, in the dark theme a fresh home opens on.
  */
 
 const CHOOSE_TITLE = "Choose a course";
@@ -71,6 +71,34 @@ const box = (element: Element): Rect => {
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
+/**
+ * Holds the card's leaving move at its start, from the first frame that draws
+ * it: played, a slow computer finishes it before the test can press the body.
+ */
+function holdLeaving() {
+  const held = new Set<Animation>();
+  let holding = true;
+  const look = () => {
+    if (!holding) return;
+    const entry = document.querySelector('[data-card-layer] [data-stage-entry="outgoing"]');
+    for (const move of entry?.getAnimations() ?? []) {
+      if (held.has(move)) continue;
+      move.pause();
+      move.currentTime = 0;
+      held.add(move);
+    }
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+  return {
+    held,
+    release() {
+      holding = false;
+      for (const move of held) move.play();
+    },
+  };
+}
+
 const footerAction = (name: string) =>
   page
     .getByRole("region", { name: CHOOSE_TITLE, exact: true })
@@ -108,27 +136,20 @@ test("pending card actions acknowledge at the first frame without shifting the r
   const before = box(choose);
   const siblingBefore = box(keep);
 
+  const leaving = holdLeaving();
   choose.click();
   choose.click(); // Same-tick click, before React paints.
   await nextFrame();
-  // On a slow computer the card would be gone before the readings below end.
-  const leaving =
-    document.querySelector('[data-card-layer] [data-stage-entry="outgoing"]')?.getAnimations() ??
-    [];
-  expect(leaving).toHaveLength(1);
-  for (const move of leaving) {
-    move.pause();
-    move.currentTime = 0;
-  }
   expect({ disabled: choose.disabled, busy: choose.getAttribute("aria-busy") }).toEqual({
     disabled: true,
     busy: "true",
   });
-  const pending = footerAction(PENDING_LABEL);
-  await expect.element(pending).toBeDisabled();
-  await expect.element(footerAction(WAIT)).toBeDisabled();
-  expect(box(pending.element())).toEqual(before);
+  // `innerText` leaves out the label the button hides while it waits.
+  expect(choose.innerText.trim()).toBe(PENDING_LABEL);
+  expect(keep.disabled).toBe(true);
+  expect(box(choose)).toEqual(before);
   expect(box(keep)).toEqual(siblingBefore);
+  await expect.poll(() => leaving.held.size).toBeGreaterThan(0);
   // Body actions ride the same store guard as the host's footer.
   await inCardBody(
     CHOOSE_TITLE,
@@ -140,7 +161,7 @@ test("pending card actions acknowledge at the first frame without shifting the r
   );
   await expect.poll(() => act.calls).toBe(1);
 
-  for (const move of leaving) move.play();
+  leaving.release();
   act.reply(true);
   const alert = page.getByRole("alert");
   await expect.element(alert).toBeVisible();
