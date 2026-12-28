@@ -343,6 +343,19 @@ export async function startConversations(options: {
   // and client hygiene ride its ticks, as on the home.
   const ticker = new Ticker();
   ticker.start();
+  const tasks = options.tasks;
+  const environments = options.resourcesDir
+    ? computerEnvironments({
+        dataDir: options.dataDir,
+        resourcesDir: options.resourcesDir,
+        folderOf: (task) => tasks.folders(task).root,
+        // A clone is made only for a task that runs in one.
+        runsInside: (task) => taskCloneAt(tasks.folders(task).work) !== null,
+        ...(options.load ? { load: options.load } : {}),
+        ...(options.sample ? { sample: options.sample } : {}),
+        log: (line) => log(`environments: ${line}`),
+      })
+    : undefined;
   // Its clones and pushes answer where a project lives with this
   // computer's own sign-in there, when it has one, through its git endpoint.
   const gitRoute = await options.gitRoute?.catch(() => undefined);
@@ -355,6 +368,7 @@ export async function startConversations(options: {
         .accounts(host)
         .some((held) => held.user === account),
     knownHosts: () => computerKnownHosts(options.dataDir),
+    ...(environments ? { runtimeFact: (runtime) => environments.fact(runtime) } : {}),
   });
   // Here a task owns the branch the home named for its working copy, and a
   // project's working branch is the one the home named with it, both kept
@@ -369,7 +383,6 @@ export async function startConversations(options: {
     accountFor: (owner, forgeHost, repository) => copies.accountFor(owner, forgeHost, repository),
   });
   copies.sweep();
-  const tasks = options.tasks;
   let host: SessionHost | undefined;
   const jobs = new JobManager({
     // Each job's row in its task's folder, so the next start can tell the
@@ -383,18 +396,6 @@ export async function startConversations(options: {
     // character; on a separate Mac, at the run's own priority.
     belowUi: options.belowUi,
   });
-  const environments = options.resourcesDir
-    ? computerEnvironments({
-        dataDir: options.dataDir,
-        resourcesDir: options.resourcesDir,
-        folderOf: (task) => tasks.folders(task).root,
-        // A clone is made only for a task that runs in one.
-        runsInside: (task) => taskCloneAt(tasks.folders(task).work) !== null,
-        ...(options.load ? { load: options.load } : {}),
-        ...(options.sample ? { sample: options.sample } : {}),
-        log: (line) => log(`environments: ${line}`),
-      })
-    : undefined;
   // Each task's own browser, here beside its shell (docs/task-browser.md,
   // "On another computer"); with no channel, no crewmate here has one.
   const parts = options.browser;

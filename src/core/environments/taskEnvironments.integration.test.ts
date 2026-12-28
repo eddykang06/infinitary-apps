@@ -24,15 +24,16 @@ import {
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { ContainerDriver } from "../../../worker-environments/drivers/container/driver.ts";
 import { carryServices } from "../../../worker-environments/lib/carry.ts";
+import { endJoinedContainers } from "../homeMove/joinedContainers";
 import { configureGitRoute } from "../hostEnv";
 import { LoadLine } from "../placed/loadLine";
 import { readProcesses } from "../placed/processResources";
-import { computerEnvironments } from "./computerEnvironments";
+import { computerEnvironments, endEveryContainer } from "./computerEnvironments";
 import { inProcess } from "./containerDriver";
 import { DriverHost } from "./driverHost";
 import { gitCarrier } from "./gitCarrier";
 import { RelayInside } from "./relayInside";
-import { runtimeFact } from "./runtimeFacts";
+import { runtimeFactUntil } from "./runtimeFacts";
 import { TaskEnvironments, type TaskEnvironmentsOptions } from "./taskEnvironments";
 
 /**
@@ -435,39 +436,109 @@ const QUIET = {
 } as const;
 
 describe.skipIf(process.platform === "win32")("a question to a runtime at quit", () => {
-  // Batch check run 52226029920: the app quit and left `podman info`, and the `dpkg-query` it had
-  // started, running.
-  it("ends the runtime's program and what that started, on every way it is asked", async () => {
+  // As podman does for its version: each stand-in starts another program and waits for it before it
+  // answers. Its first `answered` questions it answers at once, as `podman info --format json` does.
+  const standIn = (runtime: "docker" | "podman", answered = 0) => {
     const bin = join(root, "bin");
-    const pids = join(root, "pids");
-    mkdirSync(bin);
-    // As podman does for its version: it starts another program and waits for it before it answers.
-    writeFileSync(join(bin, "podman"), `#!/bin/sh\nsleep 60 &\necho "$$ $!" >>"${pids}"\nwait\n`);
-    chmodSync(join(bin, "podman"), 0o755);
+    mkdirSync(bin, { recursive: true });
+    const info = '{"host":{"arch":"arm64","cpus":4,"memTotal":8589934592,"cgroupControllers":[]}}';
+    const script = `#!/bin/sh
+echo "$1" >>"${join(root, runtime)}"
+[ "$(wc -l <"${join(root, runtime)}")" -le ${answered} ] && { echo '${info}'; exit; }
+sleep 60 &
+echo "$$ $!" >>"${join(root, "pids")}"
+wait
+`;
+    writeFileSync(join(bin, runtime), script);
+    chmodSync(join(bin, runtime), 0o755);
     vi.stubEnv("PATH", `${bin}:${process.env.PATH ?? ""}`);
-    const own = computerEnvironments({
-      dataDir: join(root, "data"),
+  };
+  const asked = (runtime: "docker" | "podman") => {
+    const file = join(root, runtime);
+    return existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [];
+  };
+  const running = () =>
+    existsSync(join(root, "pids"))
+      ? readFileSync(join(root, "pids"), "utf8")
+          .split(/\s+/)
+          .filter((pid) => pid && alive(Number(pid)))
+      : [];
+  const profile = (dataDir: string) =>
+    computerEnvironments({
+      dataDir,
       resourcesDir: root,
-      folderOf: (taskId) => join(root, "data", taskId),
+      folderOf: (taskId) => join(dataDir, taskId),
       runsInside: () => true,
       log: () => {},
     });
-    const running = () =>
-      existsSync(pids)
-        ? readFileSync(pids, "utf8")
-            .split(/\s+/)
-            .filter((pid) => pid && alive(Number(pid)))
-        : [];
-    // Settings on the home asks through the containers; a placement and a work computer ask directly.
-    const facts = [own.fact("podman"), runtimeFact("podman")];
-    try {
-      await vi.waitFor(() => expect(running()).toHaveLength(4), { timeout: 10_000 });
-      own.dispose();
-      await vi.waitFor(() => expect(running()).toEqual([]), { timeout: 5_000 });
-      expect((await Promise.all(facts)).map(({ state }) => state)).toEqual(["stopped", "stopped"]);
-    } finally {
-      for (const pid of running()) process.kill(Number(pid), "SIGKILL");
-    }
+  /** The driver's record of a runtime, which says containers were made in it here. */
+  const used = (dataDir: string, ...runtimes: string[]) => {
+    for (const runtime of runtimes)
+      mkdirSync(join(dataDir, "environments", runtime), { recursive: true });
+  };
+  afterEach(() => {
+    for (const pid of running()) process.kill(Number(pid), "SIGKILL");
+  });
+
+  // Batch check run 52226029920: the app quit and left `podman info`, and the `dpkg-query` it had
+  // started, running.
+  it("ends the runtime's program and what that started, on every way it is asked", async () => {
+    standIn("podman");
+    const own = profile(join(root, "data"));
+    // Settings on the home asks through the containers; a work computer asks beside them.
+    const facts = [own.fact("podman"), runtimeFactUntil(own.quitting)("podman")];
+    await vi.waitFor(() => expect(running()).toHaveLength(4), { timeout: 10_000 });
+    own.dispose();
+    await vi.waitFor(() => expect(running()).toEqual([]), { timeout: 5_000 });
+    expect((await Promise.all(facts)).map(({ state }) => state)).toEqual(["stopped", "stopped"]);
+  }, 20_000);
+
+  // The review of that fix: a sweep asks a ready runtime again, through the host it keeps.
+  it("ends a sweep's second question", async () => {
+    standIn("podman", 1);
+    const dataDir = join(root, "data");
+    used(dataDir, "podman");
+    const own = profile(dataDir);
+    const swept = own.sweep(() => true).catch(() => "cut");
+    await vi.waitFor(() => expect(running()).toHaveLength(2), { timeout: 10_000 });
+    expect(asked("podman")).toEqual(["info", "info"]);
+    own.dispose();
+    await vi.waitFor(() => expect(running()).toEqual([]), { timeout: 5_000 });
+    expect(await swept).toBe("cut");
+  }, 20_000);
+
+  // The same review: a sweep cut at one runtime went on to ask the next, and then the containers of
+  // the work service this home took over.
+  it("starts no question once a sweep of two runtimes is cut at its first", async () => {
+    standIn("docker");
+    standIn("podman");
+    const dataDir = join(root, "data");
+    used(dataDir, "docker", "podman");
+    used(join(dataDir, "work"), "podman");
+    const own = profile(dataDir);
+    const swept = own.sweep(() => true);
+    await vi.waitFor(() => expect(running()).toHaveLength(2), { timeout: 10_000 });
+    own.dispose();
+    expect(await swept).toEqual(["docker", "podman"]);
+    await endJoinedContainers({ homeData: dataDir, log: () => {}, signal: own.quitting });
+    await runtimeFactUntil(own.quitting)("podman");
+    expect(asked("docker")).toEqual(["info"]);
+    expect(asked("podman")).toEqual([]);
+    await vi.waitFor(() => expect(running()).toEqual([]), { timeout: 5_000 });
+  }, 20_000);
+
+  // A computer removed from its first mate clears its containers after its own work has stopped.
+  it("still asks for a profile's last containers after that profile's quit", async () => {
+    standIn("podman");
+    const dataDir = join(root, "data");
+    used(dataDir, "podman");
+    profile(dataDir).dispose();
+    const quit = new AbortController();
+    const ended = endEveryContainer({ dataDir, log: () => {}, signal: quit.signal });
+    await vi.waitFor(() => expect(running()).toHaveLength(2), { timeout: 10_000 });
+    quit.abort();
+    expect(await ended).toBe(false);
+    await vi.waitFor(() => expect(running()).toEqual([]), { timeout: 5_000 });
   }, 20_000);
 });
 

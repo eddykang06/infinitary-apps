@@ -69,7 +69,7 @@ import { dialHome } from "../devices/dial";
 import { ownFirewallLook } from "../devices/firewall";
 import { HomeLink, type HomeLinkState } from "../devices/homeLink";
 import { JoinedHome } from "../devices/joinedHome";
-import { runtimeFact } from "../environments/runtimeFacts";
+import { runtimeFactUntil } from "../environments/runtimeFacts";
 import { FileReach, protectedPlaces } from "../files/fileReach";
 import { type GitRouteHandle, openGitRoute } from "../forge/gitEndpoint/openGitRoute";
 import { HOME_ARRIVING_DIR, IncomingHomeMove } from "../homeMove/arriving";
@@ -506,6 +506,9 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
   // process up while the home is out of reach.
   const alive = setInterval(() => {}, 1 << 30);
   let stopped = false;
+  // A stop can take HELPER_LET_GO_MS, so no container app is asked anything once it begins.
+  const asksEnd = new AbortController();
+  const askRuntime = runtimeFactUntil(asksEnd.signal);
   const privateNetwork =
     options.privateNetwork ??
     standInPrivateNetwork(readStandIns(packaged, process.env)) ??
@@ -820,6 +823,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
   const end = (how: HelperEnded, managed = false): Promise<void> => {
     if (ending) return ending;
     stopped = true;
+    asksEnd.abort();
     // A stop asked for: what it cuts is a stop's cut, even past the let-go limit.
     runNote.end();
     guard?.stop();
@@ -1088,8 +1092,11 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
         return updates.progress();
       }
       if (channel === PLACEMENT_FACTS_ORDER) {
-        return answerPlacementFacts(args, dataDir, () =>
-          signingIn().then((held) => held.host.list()),
+        return answerPlacementFacts(
+          args,
+          dataDir,
+          () => signingIn().then((held) => held.host.list()),
+          askRuntime,
         );
       }
       if (channel === LOAD_ORDER) return answerLoad(args);
@@ -1101,7 +1108,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
       // Settings' marks on a project's Runs in (docs/worker-environments.md, "In the app").
       if (channel === CONTAINER_APPS_ORDER) {
         containerAppOrders[CONTAINER_APPS_ORDER].request.parse(args);
-        return containerAppsHere((runtime) => runtimeFact(runtime));
+        return containerAppsHere(askRuntime);
       }
       if (channel === LEFT_BEHIND_ORDER) {
         leftBehindOrders[LEFT_BEHIND_ORDER].request.parse(args);

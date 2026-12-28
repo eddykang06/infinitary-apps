@@ -27,7 +27,7 @@ import type { LANDING_REFUSED_THERE } from "@shared/workCopyOrders";
 import { z } from "zod";
 import { SaidError } from "../../shared/i18n/saidError";
 import { checkKeptFile, refuseUnkeptWork } from "../computers/copies";
-import { runtimeFact, runtimeRefusal } from "../environments/runtimeFacts";
+import { runtimeRefusal } from "../environments/runtimeFacts";
 import { writePiece } from "../files/pieces";
 import type { GitEndpoint } from "../forge/gitEndpoint/gitEndpoint";
 import type { KeyOwner } from "../forge/gitEndpoint/keys";
@@ -159,7 +159,7 @@ export type WorkingCopiesOptions = Pick<WorkspaceServiceOptions, "pnpm" | "pool"
    * Absent, as with no endpoint, a move carries none.
    */
   gitCreated?: Pick<GitEndpoint, "createdBy" | "carryCreated">;
-  /** What a container runtime here says of itself; its own program's answer unless named. */
+  /** What a container runtime here says of itself, needed only for a task that runs in one. */
   runtimeFact?: (runtime: ContainerRuntime) => Promise<RuntimeFact>;
 };
 
@@ -206,7 +206,7 @@ export class WorkingCopies {
   private readonly contained = new Set<string>();
   private readonly signedInTo: (host: string) => boolean;
   private readonly gitCreated: WorkingCopiesOptions["gitCreated"];
-  private readonly runtimeFact: NonNullable<WorkingCopiesOptions["runtimeFact"]>;
+  private readonly runtimeFact: WorkingCopiesOptions["runtimeFact"];
   private readonly signedInAs: (host: string, account: string) => boolean;
   /**
    * The account each origin's project uses, as the home last named it: a
@@ -229,7 +229,7 @@ export class WorkingCopies {
   constructor(dataDir: string, options: WorkingCopiesOptions = {}) {
     this.signedInTo = options.signedInTo ?? (() => false);
     this.gitCreated = options.gitCreated;
-    this.runtimeFact = options.runtimeFact ?? ((runtime) => runtimeFact(runtime));
+    this.runtimeFact = options.runtimeFact;
     this.signedInAs = options.signedInAs ?? (() => true);
     this.knownHosts = options.knownHosts ?? (() => []);
     this.worktreesDir = worktreesDirOf(dataDir);
@@ -552,6 +552,7 @@ export class WorkingCopies {
       this.contained.delete(task);
       return;
     }
+    if (!this.runtimeFact) throw new Error(`Nothing here can ask ${runsIn} how it is.`);
     const fact = await this.runtimeFact(runsIn);
     const refused = runtimeRefusal(fact, null);
     if (refused) throw new RuntimeNotReady(refused, fact);

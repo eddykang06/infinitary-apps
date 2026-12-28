@@ -16,7 +16,7 @@ import { runtimeOfTool } from "@shared/runsIn";
 import type { ComputerSignIns } from "@shared/signIns";
 import { type WorkOrderResponse, workOrders } from "@shared/work";
 import { primeClaudeExecutable } from "../claude/claudeCli";
-import { runtimeFact } from "../environments/runtimeFacts";
+import type { RuntimeAsk } from "../environments/runtimeFacts";
 import { gitFound } from "../helper/found";
 import { captureLoginPath, hostEnv } from "../hostEnv";
 import { hostPlatform, thisDeviceSystem } from "../platform";
@@ -112,7 +112,12 @@ function identityHash(identity: string): string {
 export async function readPlacementFacts(
   request: PlacementFactsRequest,
   cwd: string,
-  options: { signal?: AbortSignal; knownForgeHosts?: readonly KnownForgeHost[] } = {},
+  options: {
+    signal?: AbortSignal;
+    knownForgeHosts?: readonly KnownForgeHost[];
+    /** What a container runtime here says of itself; without it, each reads unknown. */
+    runtimeFact?: RuntimeAsk;
+  } = {},
 ): Promise<PlacementFacts> {
   const { signal } = options;
   let signIn: string | undefined;
@@ -128,8 +133,9 @@ export async function readPlacementFacts(
       request.tools.map(async (tool) => {
         try {
           const runtime = runtimeOfTool(tool);
+          if (runtime && !options.runtimeFact) return;
           const found = runtime
-            ? (await runtimeFact(runtime)).state === "ready"
+            ? (await options.runtimeFact?.(runtime))?.state === "ready"
             : tool === "git"
               ? await gitFound(env)
               : tool === "claude"
@@ -211,11 +217,12 @@ export async function answerPlacementFacts(
   args: unknown,
   cwd: string,
   signIns: () => Promise<ComputerSignIns | null>,
+  runtimeFact?: RuntimeAsk,
 ): Promise<WorkOrderResponse<typeof PLACEMENT_FACTS_ORDER>> {
   const [request] = workOrders[PLACEMENT_FACTS_ORDER].request.parse(args);
   const signal = AbortSignal.timeout(PLACEMENT_FACTS_ANSWER_MS);
   const [facts, accounts] = await Promise.all([
-    readPlacementFacts(request, cwd, { signal }),
+    readPlacementFacts(request, cwd, { signal, ...(runtimeFact ? { runtimeFact } : {}) }),
     Promise.race([signIns().catch(() => null), aborted(signal).then(() => null)]),
   ]);
   return { ...facts, signIns: accounts };

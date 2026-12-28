@@ -12,6 +12,7 @@ import { serviceBeside } from "./joinHere";
 export async function endJoinedContainers(options: {
   homeData: string;
   log: (line: string) => void;
+  signal?: AbortSignal;
   hostOf?: TaskEnvironmentsOptions["hostOf"];
 }): Promise<void> {
   const { homeData, ...rest } = options;
@@ -21,7 +22,7 @@ export async function endJoinedContainers(options: {
 
 /** Destroys every container no open task of this first mate holds, as it starts. */
 export function sweepHomeContainers(options: {
-  environments: Pick<TaskEnvironments, "sweep">;
+  environments: Pick<TaskEnvironments, "sweep" | "quitting">;
   tasks: Pick<TaskService, "get">;
   homeData: string;
 }): void {
@@ -32,7 +33,11 @@ export function sweepHomeContainers(options: {
       return status === "open" || status === "active";
     })
     .then(() =>
-      endJoinedContainers({ homeData, log: (line) => console.warn(`[environments] ${line}`) }),
+      endJoinedContainers({
+        homeData,
+        log: (line) => console.warn(`[environments] ${line}`),
+        signal: environments.quitting,
+      }),
     )
     .catch((error: unknown) => console.warn("[environments] sweep failed:", error));
 }

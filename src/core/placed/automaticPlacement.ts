@@ -35,6 +35,7 @@ import {
   choiceThere,
   choiceWhateverUseOn,
 } from "../computers/accountChoice";
+import type { RuntimeAsk } from "../environments/runtimeFacts";
 import { narrowServedThere } from "../models/piAccountLists";
 import { thisDeviceSystem } from "../platform";
 import type { QuotaCatalogModel } from "../quota/auth";
@@ -221,6 +222,8 @@ export class AutomaticPlacement {
       /** Evidence that the conversation is running, including one reconciled after restart. */
       running: (task: TaskRecord) => boolean;
       localFacts?: typeof readPlacementFacts;
+      /** What a container runtime of this computer says of itself (`TaskEnvironments.fact`). */
+      runtimeFact?: RuntimeAsk;
       /**
        * This computer's own sign-ins where projects live, with each one's
        * health, as it lists them for a home (`ForgeSignIns.view`): the same
@@ -1190,6 +1193,7 @@ export class AutomaticPlacement {
       : (this.options.localFacts ?? readPlacementFacts)(request, cwd, {
           signal: ending.signal,
           knownForgeHosts: this.options.knownForgeHosts?.() ?? [],
+          ...(this.options.runtimeFact ? { runtimeFact: this.options.runtimeFact } : {}),
         }).then((facts) => ({
           facts,
           started,

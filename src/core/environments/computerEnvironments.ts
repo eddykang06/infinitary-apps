@@ -15,28 +15,37 @@ export const containerOwner = (dataDir: string) =>
  * Destroys every container the app profile at `dataDir` made here, once
  * nothing of it runs: no task of its own closes them any more. Answers
  * whether none can be left; a runtime that did not answer, or failed at one,
- * may still hold some.
+ * may still hold some. No question to a runtime outlives this, or `signal`.
  */
 export async function endEveryContainer(options: {
   dataDir: string;
   log: (line: string) => void;
+  signal?: AbortSignal;
   hostOf?: TaskEnvironmentsOptions["hostOf"];
 }): Promise<boolean> {
-  const { dataDir, log } = options;
+  const { signal, ...rest } = options;
+  const { dataDir, log } = rest;
   if (!(await pathExists(join(dataDir, ENVIRONMENTS_DIR)))) return true;
+  if (signal?.aborted) return false;
   const environments = computerEnvironments({
-    ...options,
+    ...rest,
     // Nothing is run in a container here, so none of the scripts this names is read.
     resourcesDir: dataDir,
     folderOf: (taskId) => join(dataDir, "tasks", taskId),
     runsInside: () => true,
   });
+  const end = () => environments.dispose();
+  signal?.addEventListener("abort", end, { once: true });
   const unanswered = await environments
     .sweep(() => false)
     .catch((error: unknown) => {
       // i18n-exempt: a log line
       log(`its containers were not all removed: ${String(error)}`);
       return undefined;
+    })
+    .finally(() => {
+      signal?.removeEventListener("abort", end);
+      end();
     });
   // i18n-exempt: a log line
   if (unanswered?.length) log(`its containers stay, as ${unanswered.join(", ")} did not answer`);

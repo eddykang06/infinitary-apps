@@ -11,23 +11,14 @@ import { onSearchPath } from "../userBin";
 /** How long a runtime's own program may take to say how it is before it counts as not answering. */
 export const FACT_MS = 10_000;
 
-/** Each question whose program still runs here, a late one included. */
-const asking = new Set<AbortController>();
-
-/** Ends every runtime's program still answering, and what it started, as the app quits. */
-export function endRuntimeQuestions(): void {
-  for (const question of asking) question.abort();
-}
-
 /**
  * What a container runtime of this computer says of itself now. Podman's first
  * answer in a home makes its store there, so a late one is left to finish: ended
- * each time, it would never be ready. Only `endRuntimeQuestions` ends it.
+ * each time, it would never be ready. Only the signal `ask` holds ends it.
  */
 export async function runtimeFact(
   runtime: ContainerRuntime,
-  ask: (signal: AbortSignal) => Promise<unknown> = (signal) =>
-    RUNTIMES[runtime](() => hostEnv(), signal).host(),
+  ask: () => Promise<unknown>,
   env: NodeJS.ProcessEnv = hostEnv(),
 ): Promise<RuntimeFact> {
   if (hostPlatform() === "win32") return { runtime, state: "unsupported" };
@@ -36,20 +27,25 @@ export async function runtimeFact(
   const late = new Promise<"stopped">((resolve) => {
     limit = setTimeout(() => resolve("stopped"), FACT_MS);
   });
-  const question = new AbortController();
-  asking.add(question);
   const state = await Promise.race([
-    ask(question.signal)
-      .finally(() => asking.delete(question))
-      .then(
-        () => "ready" as const,
-        () => "stopped" as const,
-      ),
+    ask().then(
+      () => "ready" as const,
+      () => "stopped" as const,
+    ),
     late,
   ]);
   clearTimeout(limit);
   return { runtime, state };
 }
+
+/** How a caller asks a runtime of this computer how it is. */
+export type RuntimeAsk = (runtime: ContainerRuntime) => Promise<RuntimeFact>;
+
+/** Asks the runtimes here with no containers at hand, until `quit` ends every question and lets none start. */
+export const runtimeFactUntil =
+  (quit: AbortSignal): RuntimeAsk =>
+  (runtime) =>
+    runtimeFact(runtime, () => RUNTIMES[runtime](() => hostEnv(), quit).host());
 
 /**
  * Refuses a task a container cannot hold, before anything of it is made: a

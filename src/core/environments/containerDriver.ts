@@ -13,7 +13,7 @@ export type ContainerHostOptions = {
   execScript: string;
   owner: string;
   log?: (line: string) => void;
-  /** Ends what the runtime's program is doing (`RUNTIMES`). */
+  /** Ends the runtime's questions, and lets none start after it (`RUNTIMES`). */
   signal?: AbortSignal;
 };
 

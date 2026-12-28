@@ -63,7 +63,7 @@ so a later change of the setting moves no started task.
 Each container app not installed or not running on the project's chosen computer is marked in the list.
 The window asks `inf:computers:container-apps`, the home answers for itself or asks that computer (`containerAppsOf`), and Automatic or a computer that cannot say marks nothing.
 A mark refuses nothing: each start reads the app again.
-Quitting ends a container app's program that is still answering, and what it started (`endRuntimeQuestions`).
+Quitting ends a container app's program that is still answering, and what it started, and no question starts after it (`TaskEnvironments.dispose`).
 The personal workspace, a folder repair and a reader of unsafe data never have a container.
 
 ### What is inside and what stays out

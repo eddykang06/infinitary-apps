@@ -102,25 +102,30 @@ const NO_IMAGE =
 abstract class CommandLine {
   abstract readonly name: RuntimeName;
   readonly #env: RuntimeEnv | undefined;
-  readonly #signal: AbortSignal | undefined;
+  protected readonly quit: AbortSignal | undefined;
 
   constructor(env?: RuntimeEnv, signal?: AbortSignal) {
     this.#env = env;
-    this.#signal = signal;
+    this.quit = signal;
   }
 
-  protected call(args: readonly string[]): Promise<Output> {
-    return call(this.name, args, this.#env, this.#signal);
+  protected call(args: readonly string[], signal?: AbortSignal): Promise<Output> {
+    return call(this.name, args, this.#env, signal);
   }
 
-  protected async must(args: readonly string[]): Promise<string> {
-    const { code, stdout, stderr } = await this.call(args);
+  protected async must(args: readonly string[], signal?: AbortSignal): Promise<string> {
+    const { code, stdout, stderr } = await this.call(args, signal);
     if (code !== 0) throw providerFailed(`${this.name} ${args[0]}: ${lastLine(stderr)}`, true);
     return stdout;
   }
 
-  protected async inspected<T>(name: string): Promise<T | undefined> {
-    const { code, stdout, stderr } = await this.call(["inspect", name]);
+  /** A question that changes nothing, so the signal may end it part way. */
+  protected ask(args: readonly string[]): Promise<string> {
+    return this.must(args, this.quit);
+  }
+
+  protected async inspected<T>(name: string, signal?: AbortSignal): Promise<T | undefined> {
+    const { code, stdout, stderr } = await this.call(["inspect", name], signal);
     if (code === 0) return (JSON.parse(stdout) as T[])[0];
     if (ABSENT.test(stderr)) return undefined;
     throw providerFailed(`${this.name} inspect: ${lastLine(stderr)}`, true);
@@ -181,8 +186,8 @@ abstract class Engine extends CommandLine {
     return this.createWith(["--memory-swap", `${container.memoryMiB}M`], container);
   }
 
-  async inspect(name: string): Promise<Found | undefined> {
-    const found = await this.inspected<EngineContainer>(name);
+  async inspect(name: string, signal?: AbortSignal): Promise<Found | undefined> {
+    const found = await this.inspected<EngineContainer>(name, signal);
     if (!found) return undefined;
     const { Running: running, StartedAt: startedAt } = found.State;
     return {
@@ -196,12 +201,12 @@ abstract class Engine extends CommandLine {
 
   async list(label: string, value: string): Promise<Found[]> {
     const filter = ["--filter", `label=${label}=${value}`];
-    const ids = await this.must(["ps", "--all", "--quiet", "--no-trunc", ...filter]);
+    const ids = await this.ask(["ps", "--all", "--quiet", "--no-trunc", ...filter]);
     const found = await Promise.all(
       ids
         .split("\n")
         .filter(Boolean)
-        .map((id) => this.inspect(id)),
+        .map((id) => this.inspect(id, this.quit)),
     );
     return found.filter((one) => one !== undefined);
   }
@@ -228,7 +233,7 @@ class Docker extends Engine {
   readonly name = "docker";
 
   async host(): Promise<RuntimeHost> {
-    const info = JSON.parse(await this.must(["info", "--format", "{{json .}}"]));
+    const info = JSON.parse(await this.ask(["info", "--format", "{{json .}}"]));
     // Docker's client answers without its engine, with the reason in this list.
     if (info.ServerErrors?.length) throw providerFailed(`docker: ${info.ServerErrors[0]}`, true);
     if (info.OSType !== "linux")
@@ -247,7 +252,7 @@ class Podman extends Engine {
   readonly name = "podman";
 
   async host(): Promise<RuntimeHost> {
-    const { host } = JSON.parse(await this.must(["info", "--format", "json"]));
+    const { host } = JSON.parse(await this.ask(["info", "--format", "json"]));
     // A rootless podman can lack a controller, and then ignores or refuses its limit.
     const controllers: string[] = host.cgroupControllers ?? [];
     return {
@@ -271,7 +276,7 @@ class AppleContainers extends CommandLine {
   readonly wholeCpus = true;
 
   async host(): Promise<RuntimeHost> {
-    const status = JSON.parse(await this.must(["system", "status", "--format", "json"]));
+    const status = JSON.parse(await this.ask(["system", "status", "--format", "json"]));
     if (status.status !== "running")
       throw providerFailed("container's service is not running", true);
     return {
@@ -302,9 +307,7 @@ class AppleContainers extends CommandLine {
   }
 
   async list(label: string, value: string): Promise<Found[]> {
-    const all: AppleContainer[] = JSON.parse(
-      await this.must(["list", "--all", "--format", "json"]),
-    );
+    const all: AppleContainer[] = JSON.parse(await this.ask(["list", "--all", "--format", "json"]));
     return all
       .filter(({ configuration }) => configuration.labels[label] === value)
       .map((one) => this.#found(one));
@@ -315,7 +318,10 @@ class AppleContainers extends CommandLine {
   }
 }
 
-/** `signal` ends the runtime's program, and what that started, at whatever it is doing. */
+/**
+ * `signal` ends the program answering `host` or `list`, and what that started,
+ * and no such program starts after it. Work on a container is left to finish.
+ */
 export const RUNTIMES: Record<RuntimeName, (env?: RuntimeEnv, signal?: AbortSignal) => Runtime> = {
   docker: (env, signal) => new Docker(env, signal),
   podman: (env, signal) => new Podman(env, signal),
