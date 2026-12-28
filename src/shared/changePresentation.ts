@@ -166,7 +166,7 @@ const needsSetting = z
 /** The author's side of `needsSetting`, whose own words say when to fill it. */
 const needsSettingDraft = needsSetting.optional().describe(
   // i18n-exempt: served to the crew in English
-  "Only for a change to Infinitary itself that does nothing until the captain changes one app setting from its default: that setting's action catalog name (src/shared/actions.ts), such as device-hours. Leave it out when the change acts without it.",
+  "Only for a change to Infinitary itself that does nothing until the captain changes one app setting from its default: that setting's action catalog name, such as device-hours. Leave it out when the change acts without it.",
 );
 
 /**

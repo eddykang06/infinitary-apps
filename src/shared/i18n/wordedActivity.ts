@@ -1,7 +1,6 @@
 import { wordedChangeSpan } from "../changeSpan.ts";
 import { HERE } from "../deviceNames.ts";
-import type { PanelTaskAsks } from "../personal/contracts.ts";
-import type { TaskAsks } from "../taskAsks.ts";
+import type { SettingNeed, TaskAsks } from "../taskAsks.ts";
 import type { TaskActivityLine, TaskDetail } from "../tasks.ts";
 import type { TimelineReading } from "../timeline.ts";
 import { timelineActorWords, timelineSummaryLine } from "../timelineWords.ts";
@@ -79,8 +78,11 @@ export function wordedRunsOn(detail: TaskDetail): TaskDetail {
   return { ...detail, runsOn: { ...detail.runsOn, label: m.recordRunsOnThisComputer() } };
 }
 
-/** Your asks with each needed setting's title worded now, in the window's language, as a panel reads it. */
-export function wordedAsks(asks: TaskAsks): PanelTaskAsks {
+/** Your asks as a panel reads it. */
+type WordedAsks = Omit<TaskAsks, "needs"> & { needs?: Record<string, Omit<SettingNeed, "said">> };
+
+/** Your asks with each needed setting's title worded now, in the window's language. */
+export function wordedAsks(asks: TaskAsks): WordedAsks {
   const { needs, ...rest } = asks;
   if (!needs) return rest;
   return {
