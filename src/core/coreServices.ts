@@ -56,6 +56,7 @@ import type { DevicePairing } from "./devices/pairing";
 import type { RemoteLogin } from "./devices/remoteLogin";
 import type { ResetFarewells } from "./devices/resetFarewells";
 import type { SshConnections } from "./devices/sshConnections";
+import type { CloudSandboxes } from "./environments/cloudSandboxes";
 import type { CardFileReads } from "./files/cardFileReads";
 import type { FirstRunService } from "./firstRun";
 import type { ForgeSignIns } from "./forge";
@@ -460,6 +461,8 @@ export type CoreServices = {
   deviceSignIns: DeviceSignIns;
   /** The search services the person added to the Web search list, their keys in Secrets (docs/web-search.md). */
   webSearchKeys: SearchKeys;
+  /** The person's keys, limits and yeses at cloud providers. */
+  cloudSandboxes: CloudSandboxes;
   /** Live voice models in Settings, and the one call with the first mate (docs/live-voice.md). */
   liveVoice: LiveVoiceModels;
   voiceSamples: VoiceSamples;

@@ -3,8 +3,12 @@ import { chmod, mkdir, readFile, realpath, rename, rm, writeFile } from "node:fs
 import { join } from "node:path";
 import { Duplex } from "node:stream";
 import {
+  CLOUD_PROVIDERS,
+  type CloudProvider,
   CONTAINER_RUNTIMES,
   type ContainerRuntime,
+  type EnvironmentKind,
+  isCloudProvider,
   RUNTIME_NAMES,
   type RuntimeFact,
 } from "@shared/runsIn";
@@ -16,31 +20,38 @@ import { carryServices } from "../../../worker-environments/lib/carry.ts";
 import type { Exec, ExecValues } from "../../../worker-environments/lib/client.ts";
 import { type Start, scriptInside } from "../../../worker-environments/lib/files.ts";
 import { type Environment, EnvironmentError } from "../../../worker-environments/lib/protocol.ts";
+import type { SaidPart } from "../../shared/i18n/said";
 import type { AnswerReading, InsideLoopback } from "../browser/pageAnswers";
 import { environmentGitRoute } from "../hostEnv";
+import { KeyedTurns } from "../keyedTurns";
 import type { TaskLoad } from "../placed/loadLine";
 import { hostPlatform } from "../platform";
 import type { LeftoverSweep } from "../tasks/leftoverPrograms";
 import { enterInside, forgetInside, type InsideCopy } from "../workspace/insideCopy";
 import { syncTaskClone, withCloneTurn } from "../workspace/taskClone";
 import { pathExists } from "../workspace/worktreeLink";
+import type { CloudHosts, Hosts } from "./cloudDriver";
+import type { CloudSandboxes } from "./cloudSandboxes";
 import { containerHost } from "./containerDriver";
 import { type ContainerRoom, holdRoom } from "./containerRoom";
 import { dialInside } from "./dialInside";
 import type { DriverHost, HostSpec } from "./driverHost";
+import { newEnvironmentId, taskOfEnvironment } from "./environmentId";
 import { gitCarrier } from "./gitCarrier";
 import { projectBase } from "./projectBase";
 import { RELAY_MISSING, RelayInside } from "./relayInside";
-import { runtimeFact } from "./runtimeFacts";
+import { runtimeFact, runtimeRefusal } from "./runtimeFacts";
 import { TaskFiles } from "./taskFiles";
 
-/** What the app keeps of a task's container, beside its other files and outside every folder shared with it. */
+/** What the app keeps of a task's environment, beside its other files and outside every folder shared with it. */
 type Kept = {
-  runtime: ContainerRuntime;
+  runtime: EnvironmentKind;
   id: string;
   spec: HostSpec;
   /** The working copy and these folders are inside, and count there. Until it is written, those on this computer do. */
   entered?: { kept: readonly string[]; lent: readonly string[] };
+  /** All that only it held came here, and no command ran in it since (`#rest`). */
+  home?: boolean;
 };
 const KEPT_FILE = "environment.json";
 /** Which bytes of the task's files both sides have (`TaskFiles`). */
@@ -67,6 +78,7 @@ const CROSSES = [
 const WORDS = {
   windows:
     "A container cannot hold a Windows computer's folders at their own paths, so its projects run in a working copy or on another computer",
+  noCloud: "Only the first mate's computer runs work at a cloud provider, since it holds the key",
   gone: "This task's container is gone",
   closed: "This task has closed",
   noRelay:
@@ -95,13 +107,15 @@ export type TaskEnvironmentsOptions = {
   log?: (line: string) => void;
   /** Keeps every copy inside that can be, though the runtime could share it (`StandIns.copyInside`). */
   copyInside?: boolean;
-  /** Stands in for the driver host in a test. */
+  /** Stands in for a container's driver host in a test. */
   hostOf?: (runtime: ContainerRuntime) => DriverHost;
+  /** The ways into a cloud provider's machines, on the first mate's computer, which holds the keys. */
+  cloud?: Pick<CloudSandboxes, "hosts" | "refusal">;
 };
 
 export type OpenTask = {
   taskId: string;
-  runtime: ContainerRuntime;
+  runtime: EnvironmentKind;
   /** Its clone, where every command starts. */
   cwd: string;
   /** The task's folders beside the clone, each at its own path inside too. */
@@ -114,7 +128,7 @@ export type OpenTask = {
 
 /** A task's open container. `enter` stands in for `bash`: `enter -c <command>` runs the command inside. */
 export type TaskEnvironment = {
-  runtime: ContainerRuntime;
+  runtime: EnvironmentKind;
   enter: string;
   size: Environment["size"];
   /** How its files are reached when the working copy is inside; none for one shared with it. */
@@ -128,16 +142,26 @@ export type InsideTask = {
   exec: (command: readonly string[], values?: ExecValues) => Promise<Exec>;
 };
 
-type Live = TaskEnvironment & { host: DriverHost; id: string; stopRelay: () => void };
+type Live = TaskEnvironment & { hosts: Hosts; id: string; stopRelay: () => void };
 
 /**
- * The containers of this computer's tasks (docs/worker-environments.md). One
- * task has one, made when its conversation opens and destroyed when the task
- * closes. The conversation, the app's commands and every key stay outside.
+ * The environments of this computer's tasks (docs/worker-environments.md):
+ * containers here, and machines at a cloud provider. One task has one, made
+ * when its conversation opens and destroyed when the task closes. The
+ * conversation, the app's commands and every key stay outside.
+ *
+ * A cloud machine stops when nobody works in it (`CloudMachines`), so before
+ * that all it holds comes here, and what only reads the task then finds it
+ * here without starting the machine.
  */
 export class TaskEnvironments {
   readonly #options: TaskEnvironmentsOptions;
-  readonly #hosts = new Map<ContainerRuntime, DriverHost>();
+  readonly #hosts = new Map<ContainerRuntime, Hosts>();
+  readonly #clouds = new Map<CloudProvider, CloudHosts>();
+  /** Those whose work comes home now, before they stop: a command for it neither starts nor keeps one. */
+  readonly #resting = new Set<string>();
+  /** One change of a task's record at a time, between a command that starts and the work that came home. */
+  readonly #records = new KeyedTurns();
   readonly #live = new Map<string, Live>();
   readonly #rooms = new Map<string, ContainerRoom>();
   readonly #closing = new Set<string>();
@@ -148,36 +172,65 @@ export class TaskEnvironments {
   readonly #turns = new Map<string, Promise<unknown>>();
 
   readonly #inside: RelayInside;
-  readonly #execScript: string;
 
   constructor(options: TaskEnvironmentsOptions) {
     this.#options = options;
     this.#inside = new RelayInside(join(options.scriptsDir, "helpers"));
-    this.#execScript = join(options.scriptsDir, "drivers", "container", "exec.sh");
   }
 
   #newHost(runtime: ContainerRuntime): DriverHost {
     const { stateDir, owner, log, hostOf } = this.#options;
-    const execScript = this.#execScript;
     return (
       hostOf?.(runtime) ??
-      containerHost({ runtime, stateDir, execScript, owner, ...(log ? { log } : {}) })
+      containerHost({
+        runtime,
+        stateDir,
+        execScript: this.#execScript("container"),
+        owner,
+        ...(log ? { log } : {}),
+      })
     );
   }
 
-  #host(runtime: ContainerRuntime): DriverHost {
-    let host = this.#hosts.get(runtime);
-    if (!host) {
-      host = this.#newHost(runtime);
-      this.#hosts.set(runtime, host);
+  #execScript(driver: "container" | "cloud"): string {
+    return join(this.#options.scriptsDir, "drivers", driver, "exec.sh");
+  }
+
+  #cloud(provider: CloudProvider): CloudHosts {
+    let cloud = this.#clouds.get(provider);
+    if (!cloud) {
+      if (!this.#options.cloud) throw new Error(WORDS.noCloud);
+      cloud = this.#options.cloud.hosts(provider, {
+        woke: (id) => this.#woke(id),
+        rest: (id, still) => this.#rest(id, still),
+        works: (id) => this.#works(id),
+      });
+      this.#clouds.set(provider, cloud);
     }
-    return host;
+    return cloud;
+  }
+
+  #host(runtime: EnvironmentKind): Hosts {
+    if (isCloudProvider(runtime)) return this.#cloud(runtime);
+    let hosts = this.#hosts.get(runtime);
+    if (!hosts) {
+      const host = this.#newHost(runtime);
+      hosts = { work: host, look: host, quiet: host };
+      this.#hosts.set(runtime, hosts);
+    }
+    return hosts;
   }
 
   /** What a runtime here says of itself now (`runtimeFact`). */
   fact(runtime: ContainerRuntime): Promise<RuntimeFact> {
     // A driver's own start is kept by its host, so a runtime that did not answer is asked anew.
     return runtimeFact(runtime, () => this.#newHost(runtime).facts());
+  }
+
+  /** What a person has to do before a task's environment can open here; undefined when nothing they can. */
+  async refusal(runtime: EnvironmentKind, taskId: string): Promise<SaidPart | undefined> {
+    if (isCloudProvider(runtime)) return this.#options.cloud?.refusal(runtime, taskId);
+    return runtimeRefusal(await this.fact(runtime), null);
   }
 
   #inTurn<T>(taskId: string, work: () => Promise<T>): Promise<T> {
@@ -195,7 +248,8 @@ export class TaskEnvironments {
    * The task's container, made now or found again after a restart. One that
    * stopped, as with its computer, is replaced: the clone and the task's
    * folders are outside it, and only what a command installed is lost. One
-   * that holds the working copy is started again instead.
+   * that holds the working copy is started again instead: a container now, a
+   * cloud machine with its next command.
    */
   open(task: OpenTask): Promise<TaskEnvironment> {
     return this.#inTurn(task.taskId, async () => {
@@ -208,7 +262,9 @@ export class TaskEnvironments {
     });
   }
 
-  #takeRoom(taskId: string, { resources }: HostSpec): ContainerRoom | undefined {
+  #takeRoom({ taskId, runtime }: OpenTask, { resources }: HostSpec): ContainerRoom | undefined {
+    // It takes no processor of this computer's.
+    if (isCloudProvider(runtime)) return undefined;
     const load = this.#options.load?.(taskId);
     if (!load) return undefined;
     const { cpus = DEFAULT_CPUS, memoryMiB = DEFAULT_MEMORY_MIB } = resources ?? {};
@@ -223,20 +279,22 @@ export class TaskEnvironments {
     const route = environmentGitRoute(task.taskId);
     if (!route) throw new Error(WORDS.noGitRoute);
     this.#letGo(task.taskId);
-    const host = this.#host(task.runtime);
+    const hosts = this.#host(task.runtime);
     const file = this.#keptFile(task.taskId);
-    const mode = await this.#copyMode(host, task);
+    const mode = await this.#copyMode(hosts.work, task);
     let kept = await readKept(file);
     const asKept = kept?.runtime === task.runtime && kept.spec.workspace?.mode === mode;
-    let environment = kept && asKept ? await found(host, kept) : undefined;
+    let environment = kept && asKept ? await found(hosts.work, kept) : undefined;
     if (kept && environment) {
       // It already has its processors and memory, so it takes its place in the line and waits for nothing.
-      this.#takeRoom(task.taskId, kept.spec);
+      this.#takeRoom(task, kept.spec);
     } else {
       if (kept) await this.#end(task.taskId, kept);
+      const id = newEnvironmentId(task.taskId);
       const spec: HostSpec = {
-        ...(await projectBase(task.cwd)),
         network: { egress: "open" },
+        ...(await projectBase(task.cwd)),
+        ...(isCloudProvider(task.runtime) ? this.#cloud(task.runtime).spec(id) : {}),
         ...(mode === "shared"
           ? {
               workspace: { mode, path: task.cwd, source: task.cwd },
@@ -245,26 +303,28 @@ export class TaskEnvironments {
           : { workspace: { mode, path: task.cwd } }),
         labels: { task: task.taskId },
       };
-      const room = this.#takeRoom(task.taskId, spec);
+      const room = this.#takeRoom(task, spec);
       // A close that came first found no place in line to give up.
       if (this.#closing.has(task.taskId)) throw new Error(WORDS.closed);
       await room?.given;
-      kept = { runtime: task.runtime, id: `${task.taskId}-${randomUUID().slice(0, 8)}`, spec };
+      kept = { runtime: task.runtime, id, spec };
       // Written first: a container made just before the app ends is still found by its close.
       await writeKept(file, kept);
-      environment = await host.create(kept.id, kept.spec);
+      environment = await hosts.work.create(kept.id, kept.spec);
     }
     const { id } = kept;
-    const inside = mode === "inside" ? await this.#moveIn(task, kept) : undefined;
+    // Opening a conversation is no work, so it leaves a machine that has stopped as it is.
+    const asleep = isCloudProvider(task.runtime) && environment.state === "stopped";
+    const inside = mode === "inside" ? await this.#moveIn(task, kept, asleep) : undefined;
     const enter = await this.#writeEnter(task, id, route.parameters);
-    const stopRelay = await this.#carryGit(host, id, route);
+    const stopRelay = asleep ? () => {} : await this.#carryGit(hosts.quiet, id, route);
     const opened = {
       runtime: task.runtime,
       enter,
       size: environment.size,
       ...(inside ? { inside } : {}),
     };
-    this.#live.set(task.taskId, { ...opened, host, id, stopRelay });
+    this.#live.set(task.taskId, { ...opened, hosts, id, stopRelay });
     return opened;
   }
 
@@ -278,9 +338,14 @@ export class TaskEnvironments {
   }
 
   /** The working copy and the task's folders are inside after this, whatever was before. */
-  async #moveIn(task: OpenTask, kept: Kept): Promise<NonNullable<TaskEnvironment["inside"]>> {
+  async #moveIn(
+    task: OpenTask,
+    kept: Kept,
+    asleep: boolean,
+  ): Promise<NonNullable<TaskEnvironment["inside"]>> {
     const { cwd, taskId, folders, lent = [] } = task;
     const { start, address } = this.#copyIn(kept);
+    if (asleep) return { start, files: this.#filesIn(taskId, kept) };
     // i18n-exempt: a shell script run inside
     await scriptInside(start, 'mkdir -p -- "$@"', folders);
     if (!kept.entered) {
@@ -297,24 +362,29 @@ export class TaskEnvironments {
     return { start, files };
   }
 
-  #copyIn({ runtime, id, spec }: Kept): InsideCopy {
-    const host = this.#host(runtime);
+  #copyIn({ runtime, id, spec, home }: Kept): InsideCopy {
+    const hosts = this.#host(runtime);
+    const host = () => (this.#resting.has(id) ? hosts.quiet : hosts.look);
     const path = spec.workspace?.path as string;
     return {
       id,
       path,
-      start: (command) => host.exec(id, command),
-      address: (options) => host.gitAddress(id, path, options),
+      start: (command) => host().exec(id, command),
+      address: (options) => host().gitAddress(id, path, options),
+      ...(home ? { home } : {}),
     };
   }
 
   #filesIn(taskId: string, kept: Kept): TaskFiles {
     let files = this.#files.get(kept.id);
     if (!files) {
-      const { start, path } = this.#copyIn(kept);
+      const { id, runtime, spec } = kept;
+      const hosts = this.#host(runtime);
+      const path = spec.workspace?.path as string;
       files = new TaskFiles({
-        id: kept.id,
-        start,
+        id,
+        // The app's commands are the crewmate's work too, such as one that reads a page served inside.
+        start: (command) => (this.#resting.has(id) ? hosts.quiet : hosts.work).exec(id, command),
         cwd: path,
         ...(kept.entered ?? { kept: [], lent: [] }),
         note: join(this.#options.folderOf(taskId), CROSSED_FILE),
@@ -332,7 +402,7 @@ export class TaskEnvironments {
    */
   async copyInside(taskId: string): Promise<InsideCopy | undefined> {
     const kept = await readKept(this.#keptFile(taskId));
-    if (!kept?.entered || !(await found(this.#host(kept.runtime), kept))) return undefined;
+    if (!kept?.entered || !(await found(this.#host(kept.runtime).work, kept))) return undefined;
     return this.#copyIn(kept);
   }
 
@@ -342,8 +412,8 @@ export class TaskEnvironments {
    * a file git there cannot, is not destroyed.
    */
   async #end(taskId: string, kept: Kept): Promise<void> {
-    const host = this.#host(kept.runtime);
-    if (kept.entered && (await found(host, kept))) {
+    const host = this.#host(kept.runtime).work;
+    if (kept.entered && !kept.home && (await found(host, kept))) {
       const copy = this.#copyIn(kept);
       await this.#filesIn(taskId, kept).bringKept();
       await syncTaskClone(copy.path, { copy, whole: true });
@@ -351,6 +421,52 @@ export class TaskEnvironments {
     await host.destroy(kept.id);
     this.#files.delete(kept.id);
     forgetInside(kept.id);
+  }
+
+  /** Brings all that only a machine holds here before it stops, and notes it when no command has run since. */
+  async #rest(id: string, still: () => boolean): Promise<void> {
+    const taskId = taskOfEnvironment(id);
+    const file = this.#keptFile(taskId);
+    const kept = await readKept(file);
+    if (kept?.id !== id || !kept.entered || kept.home) return;
+    this.#resting.add(id);
+    try {
+      const copy = this.#copyIn(kept);
+      await this.#filesIn(taskId, kept).bringKept();
+      await syncTaskClone(copy.path, { copy, whole: true });
+    } finally {
+      this.#resting.delete(id);
+    }
+    await this.#records.run(id, async () => {
+      const now = await readKept(file);
+      if (now?.id === id && still()) await writeKept(file, { ...now, home: true });
+    });
+  }
+
+  /** A command is about to run in it, so what came home may no longer be all it holds. */
+  #works(id: string): Promise<void> {
+    return this.#records.run(id, async () => {
+      const file = this.#keptFile(taskOfEnvironment(id));
+      const kept = await readKept(file);
+      if (kept?.id !== id || !kept.home) return;
+      const { home: _, ...rest } = kept;
+      await writeKept(file, rest);
+    });
+  }
+
+  /** A machine that started again runs none of its programs, git's relay among them. */
+  async #woke(id: string): Promise<void> {
+    const taskId = taskOfEnvironment(id);
+    const live = this.#live.get(taskId);
+    const route = environmentGitRoute(taskId);
+    if (live?.id !== id || !route) return;
+    live.stopRelay();
+    live.stopRelay = await this.#carryGit(live.hosts.quiet, id, route).catch((error: unknown) => {
+      // The command that started it may need no code host, and git says so itself where one does.
+      // i18n-exempt: a log line
+      this.#options.log?.(`${id}: ${String(error)}`);
+      return () => {};
+    });
   }
 
   #keptFile(taskId: string): string {
@@ -368,10 +484,11 @@ export class TaskEnvironments {
   async #writeEnter(task: OpenTask, id: string, parameters: readonly string[]): Promise<string> {
     const path = this.#enterPath(task.taskId);
     await mkdir(join(this.#options.stateDir, "enter"), { recursive: true, mode: 0o700 });
+    const { runtime } = task;
     const text = enterScript({
-      execScript: this.#execScript,
-      runtime: task.runtime,
-      ledger: join(this.#options.stateDir, task.runtime),
+      driver: isCloudProvider(runtime)
+        ? this.#cloud(runtime).enter
+        : [this.#execScript("container"), runtime, join(this.#options.stateDir, runtime)],
       id,
       // The clone is the person's, and a command inside can run as root.
       parameters: [...parameters, "'safe.directory=*'"],
@@ -447,9 +564,11 @@ export class TaskEnvironments {
     const kept = await readKept(this.#keptFile(taskId));
     if (!kept) return undefined;
     const enter = this.#enterPath(taskId);
+    // Nothing runs in a machine that stopped, and a stop would start it.
+    const runs = !kept.home && (await pathExists(enter));
     return {
       name: RUNTIME_NAMES[kept.runtime],
-      ...((await pathExists(enter)) ? { enter } : {}),
+      ...(runs ? { enter } : {}),
       close: () => this.close(taskId),
     };
   }
@@ -474,11 +593,11 @@ export class TaskEnvironments {
     const live = this.#live.get(taskId);
     if (!live && this.#options.runsInside(taskId)) throw new Error(WORDS.gone);
     if (!live) return undefined;
-    const { provider } = await live.host.facts();
+    const { provider } = await live.hosts.work.facts();
     return {
       name: RUNTIME_NAMES[live.runtime],
       ...(provider === null ? {} : { provider }),
-      exec: (command, values) => live.host.exec(live.id, command, values),
+      exec: (command, values) => live.hosts.work.exec(live.id, command, values),
     };
   }
 
@@ -492,7 +611,7 @@ export class TaskEnvironments {
     if (!this.#live.has(taskId) && !this.#options.runsInside(taskId)) return undefined;
     const connect = (port: number): Duplex => {
       const live = this.#live.get(taskId);
-      return live ? this.#dial(live.host, live.id, port) : nothingThere();
+      return live ? this.#dial(live.hosts.quiet, live.id, port) : nothingThere();
     };
     return {
       connect,
@@ -556,25 +675,34 @@ export class TaskEnvironments {
    * in the person's home folder. Answers with the runtimes that did not say
    * what they hold; one no longer installed holds nothing.
    */
-  async sweep(isOpen: (taskId: string) => boolean): Promise<ContainerRuntime[]> {
-    const unanswered: ContainerRuntime[] = [];
-    for (const runtime of CONTAINER_RUNTIMES) {
+  async sweep(isOpen: (taskId: string) => boolean): Promise<EnvironmentKind[]> {
+    const unanswered: EnvironmentKind[] = [];
+    for (const runtime of [...CONTAINER_RUNTIMES, ...CLOUD_PROVIDERS]) {
       if (!(await pathExists(join(this.#options.stateDir, runtime)))) continue;
-      const { state } = await this.fact(runtime);
+      const state = isCloudProvider(runtime) ? "ready" : (await this.fact(runtime)).state;
       if (state === "stopped") unanswered.push(runtime);
       if (state !== "ready") continue;
-      const host = this.#host(runtime);
-      for (const { id } of await host.list()) {
-        const taskId = id.slice(0, id.lastIndexOf("-"));
+      let left: Environment[];
+      try {
+        left = await this.#host(runtime).work.list();
+      } catch (error) {
+        // No key, or a provider that does not answer. Its machines stop by their own leases.
+        if (!isCloudProvider(runtime)) throw error;
+        unanswered.push(runtime);
+        continue;
+      }
+      const host = this.#host(runtime).work;
+      for (const { id } of left) {
+        const taskId = taskOfEnvironment(id);
         await this.#inTurn(taskId, async () => {
           if (isOpen(taskId)) return;
           const kept = await readKept(this.#keptFile(taskId));
-          if (kept?.id !== id) return host.destroy(id);
           try {
+            if (kept?.id !== id) return await host.destroy(id);
             await this.#end(taskId, kept);
             await this.#forget(taskId);
           } catch (error) {
-            // Its work is still in it, and the next start tries again.
+            // It may still hold work, and the next start tries again.
             unanswered.push(runtime);
             // i18n-exempt: a log line
             this.#options.log?.(`${id} stays: ${String(error)}`);
@@ -585,10 +713,11 @@ export class TaskEnvironments {
     return unanswered;
   }
 
-  /** Lets every relay go when the app quits. Containers stay, for their tasks to find again. */
+  /** Lets every relay go when the app quits. Environments stay, for their tasks to find again. */
   dispose(): void {
     for (const taskId of new Set([...this.#live.keys(), ...this.#rooms.keys()]))
       this.#letGo(taskId);
+    for (const cloud of this.#clouds.values()) void cloud.close();
   }
 }
 
@@ -657,8 +786,8 @@ async function found(
 }
 
 /**
- * The container that holds a task's working copy, running, or nothing once it
- * is gone for good. Anything else throws, so that no failure is taken for an
+ * The environment that holds a task's working copy, running unless it costs
+ * something to run, or nothing once it is gone for good. Anything else throws, so that no failure is taken for an
  * empty hand and another container made beside the one with the work.
  */
 async function holding(host: DriverHost, id: string): Promise<Environment | undefined> {
@@ -670,7 +799,10 @@ async function holding(host: DriverHost, id: string): Promise<Environment | unde
     if (error instanceof EnvironmentError && error.failure.kind === "spec") return undefined;
     throw error;
   }
-  return environment.state === "stopped" ? host.start(id) : environment;
+  if (environment.state !== "stopped") return environment;
+  const { capabilities } = await host.facts();
+  // A paid one costs from its start, and its next command starts it (`CloudMachines`).
+  return capabilities.paid ? environment : host.start(id);
 }
 
 async function readKept(file: string): Promise<Kept | undefined> {
@@ -693,9 +825,8 @@ async function writeKept(file: string, kept: Kept): Promise<void> {
 const quoted = (word: string) => `'${word.replaceAll("'", "'\\''")}'`;
 
 function enterScript(of: {
-  execScript: string;
-  runtime: ContainerRuntime;
-  ledger: string;
+  /** The driver's exec face and its own words. */
+  driver: readonly string[];
   id: string;
   parameters: readonly string[];
 }): string {
@@ -707,7 +838,7 @@ function enterScript(of: {
     'exec sh -c "$2"',
   ].join("\n");
   return `#!/bin/sh
-# Written by Infinitary: runs a command in this task's container, as bash -c
+# Written by Infinitary: runs a command in this task's environment, as bash -c
 # would on the computer. enter -c <command>
 if [ "$1" != -c ] || [ $# -ne 2 ]; then
   echo "enter -c <command>" >&2
@@ -721,7 +852,7 @@ set --
 for name in ${CROSSES.join(" ")}; do
   eval "[ -z \\"\\\${$name+set}\\" ]" || set -- "$@" --env "$name"
 done
-exec /bin/sh ${quoted(of.execScript)} ${of.runtime} ${quoted(of.ledger)} exec "$@" ${quoted(of.id)} -- \\
+exec /bin/sh ${of.driver.map(quoted).join(" ")} exec "$@" ${quoted(of.id)} -- \\
   /bin/sh -c ${quoted(inside)} workenv "$PWD" "$command"
 `;
 }

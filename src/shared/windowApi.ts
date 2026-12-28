@@ -56,6 +56,7 @@ import type {
   WindowState,
 } from "./channels/shell";
 import type { ClaudeCrewMode } from "./claudeCrewMode";
+import type { CloudAccounts, CloudChoice, CloudKeyAdded, CloudProject } from "./cloudSandboxes";
 import type { ConversationPage, ConversationPageRequest } from "./conversation";
 import type { AppCostLimitView, CostLimit } from "./costLimit";
 import type { CrewSpeed } from "./crewSpeed";
@@ -177,6 +178,7 @@ import type { ComputerResourcesView } from "./resources";
 import type { RetentionApi } from "./retentionApi";
 import type { ReviewModels } from "./reviewModels";
 import type { RunbookView } from "./runbooks";
+import type { CloudProvider } from "./runsIn";
 import type { SecretBringAnswer, SecretBringInput } from "./secretBring";
 import type {
   SecretAction,
@@ -1184,6 +1186,12 @@ export type FirstmateApi = SignInsApi & {
     getWebSearch: () => Promise<WebSearchView>;
     setWebSearch: (row: WebSearchRow, allowed: boolean) => Promise<WebSearchView>;
     /** Keeps the key in Secrets and adds the service to the Web search list. */
+    /** The person's keys at cloud providers (docs/worker-environments.md, "Cloud sandboxes"). */
+    getCloudAccounts: () => Promise<CloudAccounts>;
+    addCloudKey: (provider: CloudProvider, key: string) => Promise<CloudKeyAdded>;
+    removeCloudKey: (provider: CloudProvider) => Promise<CloudAccounts>;
+    getCloudProject: (repoId: string) => Promise<CloudProject>;
+    chooseCloud: (repoId: string, choice: CloudChoice) => Promise<CloudProject>;
     addWebSearchService: (service: SearchService, key: string) => Promise<WebSearchAdded>;
     removeWebSearchService: (service: SearchService) => Promise<WebSearchView>;
     getNotifications: () => Promise<boolean>;

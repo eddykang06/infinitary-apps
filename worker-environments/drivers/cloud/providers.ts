@@ -13,6 +13,13 @@ export type Setting = {
   address?: string;
 };
 
+/** Where each provider is asked with the person's key. */
+export const ORIGINS: Readonly<Record<ProviderName, string>> = {
+  e2b: "https://api.e2b.app",
+  boat: "https://boat.dev",
+  agent37: "https://api.agent37.com",
+};
+
 const ssh = ({ folder, env }: Setting) => new Ssh(folder, env);
 
 export const PROVIDERS: Record<ProviderName, (setting: Setting) => Provider> = {

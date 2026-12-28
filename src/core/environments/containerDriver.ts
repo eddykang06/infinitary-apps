@@ -2,6 +2,7 @@ import type { ContainerRuntime } from "@shared/runsIn";
 import { ContainerDriver } from "../../../worker-environments/drivers/container/driver.ts";
 import { FileLedger, ledgerFolder } from "../../../worker-environments/drivers/container/ledger.ts";
 import { RUNTIMES } from "../../../worker-environments/drivers/container/runtimes.ts";
+import type { Handlers } from "../../../worker-environments/lib/serve.ts";
 import { hostEnv } from "../hostEnv";
 import { type Connection, DriverHost } from "./driverHost";
 
@@ -16,8 +17,9 @@ export type ContainerHostOptions = {
 };
 
 /** A driver's serve face without its process: the same methods, called here. */
-export function inProcess(driver: ContainerDriver): Connection {
-  const handlers = driver.handlers();
+export const inProcess = (driver: ContainerDriver) => handled(driver.handlers());
+
+export function handled(handlers: Handlers): Connection {
   return {
     lost: false,
     request: (method, params) => {

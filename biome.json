@@ -343,6 +343,7 @@
         "!src/core/integrations/sameWorkYes.test.ts",
         "!src/core/pi/insideTools.integration.test.ts",
         "!src/core/environments/copyInside.integration.test.ts",
+        "!src/core/environments/cloudTask.integration.test.ts",
         "!src/core/claude/claudeAccess.integration.test.ts",
         "!src/core/claude/claudeNetwork.integration.test.ts",
         "!src/core/claude/claudeCostReports.integration.test.ts",

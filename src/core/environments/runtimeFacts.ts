@@ -1,12 +1,19 @@
-import { providerEntersContainers } from "@shared/providers";
+import { providerEnters } from "@shared/providers";
 import { servedProviderOf } from "@shared/quota";
-import { type ContainerRuntime, RUNTIME_NAMES, type RuntimeFact } from "@shared/runsIn";
+import {
+  type ContainerRuntime,
+  type EnvironmentKind,
+  isCloudProvider,
+  RUNTIME_NAMES,
+  type RuntimeFact,
+} from "@shared/runsIn";
 import { RUNTIMES } from "../../../worker-environments/drivers/container/runtimes.ts";
 import { type SaidPart, saidPart } from "../../shared/i18n/said";
 import { SaidError } from "../../shared/i18n/saidError";
 import { hostEnv } from "../hostEnv";
 import { hostPlatform } from "../platform";
 import { onSearchPath } from "../userBin";
+import type { TaskEnvironments } from "./taskEnvironments";
 
 /** How long a runtime's own program may take to say how it is before it counts as not answering. */
 export const FACT_MS = 10_000;
@@ -35,19 +42,28 @@ export async function runtimeFact(
 }
 
 /**
- * Refuses a task a container cannot hold, before anything of it is made: a
- * provider whose program runs its own commands, or a runtime not ready here.
- * Without `environments`, another computer answers for its own runtime.
+ * Refuses a task its environment cannot hold, before anything of it is made:
+ * a provider whose program runs its own commands, or an environment that is
+ * not ready here. Without `environments`, another computer answers for its
+ * own runtime.
  */
 export async function refuseUncontained(
-  runtime: ContainerRuntime,
+  runtime: EnvironmentKind,
   provider: string | undefined,
-  environments: { fact: (runtime: ContainerRuntime) => Promise<RuntimeFact> } | undefined,
+  environments: Pick<TaskEnvironments, "refusal"> | undefined,
+  taskId: string,
 ): Promise<void> {
-  if (provider && !providerEntersContainers(servedProviderOf(provider)))
-    throw new SaidError(saidPart("crewmateContainerNoAntigravity"));
-  const refused = environments && runtimeRefusal(await environments.fact(runtime), null);
+  if (provider && !providerEnters(servedProviderOf(provider), runtime))
+    throw new SaidError(notEntered(runtime));
+  const refused = await environments?.refusal(runtime, taskId);
   if (refused) throw new SaidError(refused);
+}
+
+/** What a person reads when a model's own program would run the task's commands on the computer. */
+export function notEntered(runtime: EnvironmentKind): SaidPart {
+  return isCloudProvider(runtime)
+    ? saidPart("crewmateCloudOtherModel", { provider: RUNTIME_NAMES[runtime] })
+    : saidPart("crewmateContainerNoAntigravity");
 }
 
 /**

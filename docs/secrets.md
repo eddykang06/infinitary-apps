@@ -805,7 +805,7 @@ GitHub's own github.com takes no key, since it signs in with a code.
 A computer that runs work asks behind the contract change `secret-give-places`, as a give to a connection does behind `secret-gives-elsewhere`.
 The place is always one of the first mate's computer's own.
 `give.places.rule.test.ts` checks that a value arrives only where the card whose Allow was pressed says.
-Its 490 cases use two of the nine places, with two secrets and four key fields.
+Its 490 cases use two of the ten places, with two secrets and four key fields.
 One first give of each place waits beside each of the seven others, over five events and seven ways of answering.
 
 ### Saved decisions

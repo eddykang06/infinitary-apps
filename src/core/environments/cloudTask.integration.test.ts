@@ -1,0 +1,244 @@
+import { spawn } from "node:child_process";
+import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { text } from "node:stream/consumers";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { apartExec } from "../../../tests/helpers/apartExec";
+import { freePort, gitRouteHere } from "../../../tests/helpers/containersHere";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { CloudStandIn, KEY } from "../../../tests/worker-environments/cloudStandIn";
+import { configureGitRoute } from "../hostEnv";
+import { CloudSpendingStore } from "../storage/cloudSpendingStore";
+import { type AppDatabase, openInMemoryDatabase } from "../storage/db";
+import { git } from "../workspace/git";
+import { configureInsideCopies } from "../workspace/insideCopy";
+import { makeTaskClone, syncTaskClone } from "../workspace/taskClone";
+import { cloudHosts } from "./cloudDriver";
+import type { MachineHooks } from "./cloudMachines";
+import { TaskEnvironments } from "./taskEnvironments";
+
+/**
+ * A task at a cloud provider from open to close (INF-18980's goal: "Destroy
+ * and lease expiry are proven, so nothing keeps billing after a task closes",
+ * and INF-18770's approved plan: the copy "lives inside the environment and
+ * returns as a git commit"). The driver, the gate, the spending store and the
+ * streams are the real ones, over E2B's published requests answered here
+ * (`cloudStandIn.ts`), whose machine is a folder of its own on this computer.
+ */
+
+// Integration budget (docs/test-cohorts.md): real git over a real stream, some hundred processes a test.
+vi.setConfig({ testTimeout: 60_000 });
+
+vi.mock("../utilityQos", async (importOriginal) =>
+  (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
+);
+
+const TASK = "t1";
+const REPO = "project";
+const ME = ["-c", "user.name=Crew", "-c", "user.email=crew@example.test"];
+
+let root: string;
+let standIn: CloudStandIn;
+let address: string;
+let db: AppDatabase;
+let spending: CloudSpendingStore;
+let opened: TaskEnvironments[];
+let hooks: MachineHooks;
+/** The key the app holds. */
+let key: string;
+
+beforeEach(async () => {
+  root = join(realpathSync(scratchDir("cloud-task-")), "a folder");
+  opened = [];
+  key = KEY;
+  mkdirSync(join(root, "scripts/drivers"), { recursive: true });
+  // The folder of a used provider, by which a sweep knows to ask it.
+  mkdirSync(join(root, "state/e2b"), { recursive: true });
+  symlinkSync(resolve("worker-environments/helpers"), join(root, "scripts/helpers"));
+  standIn = new CloudStandIn(machinesHere());
+  address = await standIn.open(join(root, "ssh"));
+  db = openInMemoryDatabase();
+  spending = new CloudSpendingStore(db);
+  spending.setTerms(REPO, { limitUsd: 10, leaseMinutes: 15 }, "e2b");
+  writeFileSync(join(root, "key"), "the-tasks-key\n");
+  gitRouteHere(await freePort(), join(root, "key"));
+});
+
+afterEach(async () => {
+  for (const one of opened) one.dispose();
+  configureInsideCopies(undefined);
+  configureGitRoute(undefined);
+  await standIn.close();
+  db.close();
+});
+
+/**
+ * The stand-in's container runtime, whose machines are folders here
+ * (`apartExec`). The driver's words come through the stream and not on the
+ * command line, so they are turned as they are read.
+ */
+function machinesHere(): string {
+  const outside = join(root, "tasks");
+  const exec = join(root, "machine.sh");
+  apartExec(exec, outside);
+  const runtime = join(root, "runtime");
+  // The bracket keeps apartExec from turning this name too.
+  const read = `base64 -d | sed 's#${outside.slice(0, -1)}[s]#${outside}#g')`;
+  const lines = [
+    "#!/bin/sh",
+    '[ "$1" = exec ] || exit 0',
+    "shift",
+    '[ "$1" != -i ] || shift',
+    "name=$1; shift; count=$#",
+    "for word do",
+    `  case $word in *'base64 -d)'*) word="\${word%%base64 -d)*}"${quoted(read)}"\${word#*base64 -d)}" ;; esac`,
+    '  set -- "$@" "$word"',
+    "done",
+    'shift "$count"',
+    `exec /bin/sh ${quoted(exec)} "$name" -- "$@"`,
+    "",
+  ];
+  writeFileSync(runtime, lines.join("\n"), { mode: 0o755 });
+  return runtime;
+}
+const quoted = (word: string) => `'${word.replaceAll("'", "'\\''")}'`;
+
+/** The app's side, as it is after a start: what the last one knew of a machine it asks the provider for. */
+function environments(): TaskEnvironments {
+  for (const one of opened) one.dispose();
+  const stateDir = join(root, "state");
+  const made = new TaskEnvironments({
+    stateDir,
+    scriptsDir: join(root, "scripts"),
+    owner: "this-app",
+    folderOf: (taskId) => join(root, "tasks", taskId),
+    runsInside: () => true,
+    cloud: {
+      refusal: () => undefined,
+      hosts: (provider, given) => {
+        hooks = given;
+        return cloudHosts({
+          provider,
+          stateDir,
+          execScript: resolve("worker-environments/drivers/cloud/exec.sh"),
+          owner: "this-app",
+          withKey: (use) => use(key),
+          spending,
+          repoOf: () => REPO,
+          hooks: given,
+          address,
+        });
+      },
+    },
+  });
+  opened.push(made);
+  configureInsideCopies((taskId) => made.copyInside(taskId));
+  return made;
+}
+
+async function project() {
+  const repo = join(root, "website");
+  mkdirSync(repo);
+  await git(repo, ["init", "--quiet", "-b", "main"]);
+  writeFileSync(join(repo, "page.html"), "<p>Before</p>\n");
+  await git(repo, ["add", "-A"]);
+  await git(repo, [...ME, "commit", "--quiet", "-m", "base"]);
+  await git(repo, ["branch", "inf/task"]);
+  const folder = join(root, "tasks", TASK);
+  const cwd = join(folder, "copy");
+  const evidence = join(folder, "evidence");
+  mkdirSync(evidence, { recursive: true });
+  await makeTaskClone({ cwd, repoDir: repo, branch: "inf/task", taskId: TASK });
+  const task = { taskId: TASK, runtime: "e2b" as const, cwd, folders: [evidence] };
+  const commits = () => git(repo, ["log", "--format=%s", "main..inf/task"]);
+  return { task, cwd, evidence, commits };
+}
+
+const environmentId = () =>
+  (
+    JSON.parse(readFileSync(join(root, "tasks", TASK, "environment.json"), "utf8")) as {
+      id: string;
+    }
+  ).id;
+
+async function run(enter: string, command: string, cwd: string): Promise<string> {
+  const child = spawn(enter, ["-c", `{ ${command}\n} 2>&1`], {
+    cwd,
+    env: {
+      PATH: process.env.PATH,
+      GIT_AUTHOR_NAME: "Crew",
+      GIT_AUTHOR_EMAIL: "crew@example.test",
+      GIT_COMMITTER_NAME: "Crew",
+      GIT_COMMITTER_EMAIL: "crew@example.test",
+    },
+  });
+  const ended = new Promise((done) => child.once("close", done));
+  const out = await text(child.stdout);
+  expect(await ended, out).toBe(0);
+  return out;
+}
+
+/** Its lease ends: the work comes home, and then the provider stops it. */
+async function leaseEnds(): Promise<void> {
+  await hooks.rest(environmentId(), () => true);
+  const [machine] = standIn.machines.values();
+  if (machine) machine.endsAt = Date.now();
+  await expect.poll(() => machine?.state, { timeout: 5_000 }).toBe("stopped");
+  standIn.calls.length = 0;
+}
+const machineStarts = () => standIn.calls.filter((call) => call.endsWith("/connect"));
+
+describe.skipIf(process.platform === "win32")("a task at a cloud provider", () => {
+  it("has its work home before its machine stops, and is read and closed then without starting it", async () => {
+    const { task, cwd, evidence, commits } = await project();
+    const { enter } = await environments().open(task);
+    await run(
+      enter,
+      `echo '<p>After</p>' >page.html; git commit -qam inside; echo shot >'${evidence}/shot.png'`,
+      cwd,
+    );
+    expect(readFileSync(join(cwd, "page.html"), "utf8")).toBe("<p>Before</p>\n");
+    await leaseEnds();
+
+    const next = environments();
+    await next.open(task);
+    await syncTaskClone(cwd);
+    expect(await commits()).toBe("inside");
+    expect(readFileSync(join(evidence, "shot.png"), "utf8")).toBe("shot\n");
+    expect(machineStarts()).toEqual([]);
+
+    await next.close(TASK);
+    expect(machineStarts()).toEqual([]);
+    expect(standIn.machines.size).toBe(0);
+  });
+
+  it("starts again with the crewmate's next command, whose work is brought home before the close destroys it", async () => {
+    const { task, cwd, commits } = await project();
+    const { enter } = await environments().open(task);
+    await run(enter, "git commit -q --allow-empty -m first", cwd);
+    await leaseEnds();
+
+    const next = environments();
+    const again = await next.open(task);
+    await run(again.enter, "git commit -q --allow-empty -m second", cwd);
+    expect(machineStarts()).toHaveLength(1);
+    await next.close(TASK);
+    expect(await commits()).toBe("second\nfirst");
+    expect(standIn.machines.size).toBe(0);
+  });
+
+  it("is destroyed at the next start of the app, its work home first, when its close could not reach the provider", async () => {
+    const { task, cwd, commits } = await project();
+    const first = environments();
+    const { enter } = await first.open(task);
+    await run(enter, "git commit -q --allow-empty -m inside", cwd);
+    key = "a key the provider refuses";
+    await expect(first.close(TASK)).rejects.toThrow();
+    expect(await environments().sweep(() => false)).toEqual(["e2b"]);
+    expect(standIn.machines.size).toBe(1);
+    key = KEY;
+    expect(await environments().sweep(() => false)).toEqual([]);
+    expect(await commits()).toBe("inside");
+    expect(standIn.machines.size).toBe(0);
+  });
+});

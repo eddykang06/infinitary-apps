@@ -79,8 +79,15 @@ export interface Provider {
 
 export type ProviderName = "e2b" | "boat" | "agent37";
 
-/** Applies the person's key to one use of it. The key goes nowhere else, and no error holds it. */
-export type WithKey = <T>(use: (key: string) => Promise<T>) => Promise<T>;
+/**
+ * Applies the person's key to one use of it. The key goes nowhere else, and no
+ * error holds it. `refused` tells whether what came back is the provider
+ * turning the key down, for a caller that keeps that beside the key.
+ */
+export type WithKey = <T>(
+  use: (key: string) => Promise<T>,
+  refused?: (answer: T) => boolean,
+) => Promise<T>;
 
 /** The time a stopped machine is kept with its files, after which its provider deletes it. */
 export const KEPT_SECONDS = 14 * 24 * 60 * 60;
@@ -116,20 +123,23 @@ export class Api {
       let response: Response;
       let text: string;
       try {
-        [response, text] = await this.#withKey(async (key) => {
-          const answer = await fetch(`${this.#base}${path}`, {
-            method,
-            headers: {
-              ...this.#header(key),
-              ...(body && { "Content-Type": "application/json" }),
-              ...headers,
-            },
-            ...(body && { body: JSON.stringify(body) }),
-            redirect: "error",
-            signal: AbortSignal.timeout(ANSWER_MS),
-          });
-          return [answer, await answer.text()] as const;
-        });
+        [response, text] = await this.#withKey(
+          async (key) => {
+            const answer = await fetch(`${this.#base}${path}`, {
+              method,
+              headers: {
+                ...this.#header(key),
+                ...(body && { "Content-Type": "application/json" }),
+                ...headers,
+              },
+              ...(body && { body: JSON.stringify(body) }),
+              redirect: "error",
+              signal: AbortSignal.timeout(ANSWER_MS),
+            });
+            return [answer, await answer.text()] as const;
+          },
+          ([answer]) => answer.status === 401,
+        );
       } catch (error) {
         if (error instanceof EnvironmentError) throw error;
         if (attempt < TRIES) {

@@ -2,9 +2,11 @@ import type { Migration } from "../migration";
 
 /**
  * What a person allows a project at cloud providers, and what its machines
- * there cost (docs/saved-data/cloud-sandboxes.md). Empty on every existing
- * install, where no project has a yes. `CloudSpendingStore` alone writes
- * both; no published view reads them. Dropping both tables reverses it.
+ * there cost, and which entry in Secrets holds each provider's key
+ * (docs/saved-data/cloud-sandboxes.md). Empty on every existing install,
+ * where no project has a yes. `CloudSpendingStore` alone writes the first two
+ * and `CloudKeyStore` the third; no published view reads them. Dropping the
+ * three tables reverses it.
  */
 // i18n-exempt: SQL, never shown
 export const migration: Migration = `
@@ -25,4 +27,9 @@ export const migration: Migration = `
     PRIMARY KEY (environment, from_at)
   ) WITHOUT ROWID;
   CREATE INDEX IF NOT EXISTS cloud_spending_month ON cloud_spending (repo_id, month);
+  CREATE TABLE IF NOT EXISTS cloud_keys (
+    provider TEXT NOT NULL PRIMARY KEY,
+    ref TEXT NOT NULL,
+    refused INTEGER NOT NULL
+  ) WITHOUT ROWID;
 `;

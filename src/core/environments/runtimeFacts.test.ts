@@ -1,9 +1,9 @@
 import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ContainerRuntime, RuntimeFact } from "@shared/runsIn";
+import type { ContainerRuntime, EnvironmentKind, RuntimeFact } from "@shared/runsIn";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { refuseUncontained, runtimeFact } from "./runtimeFacts";
+import { refuseUncontained, runtimeFact, runtimeRefusal } from "./runtimeFacts";
 
 // INF-18976's goal: every computer reports "its runtimes as typed facts", a missing runtime
 // "refuses the start, says what passes", and Antigravity's crewmates are refused "by name".
@@ -46,10 +46,12 @@ describe("what a container runtime says of itself", () => {
 
 describe("a start whose commands run in a container", () => {
   const facts = (state: RuntimeFact["state"]) => ({
-    fact: async (runtime: ContainerRuntime) => ({ runtime, state }),
+    refusal: async (runtime: EnvironmentKind) =>
+      runtimeRefusal({ runtime: runtime as ContainerRuntime, state }, null),
   });
-  const refusal = (...input: Parameters<typeof refuseUncontained>) =>
-    refuseUncontained(...input).then(
+  type Refuse = Parameters<typeof refuseUncontained>;
+  const refusal = (...input: [Refuse[0], Refuse[1], Refuse[2]]) =>
+    refuseUncontained(...input, "t-1").then(
       () => undefined,
       (error: Error) => error.message,
     );
@@ -65,5 +67,13 @@ describe("a start whose commands run in a container", () => {
     // Another computer answers for its own runtime, but the provider is known here.
     expect(await refusal("docker", "google-antigravity", undefined)).toMatch(/Antigravity/);
     expect(await refusal("docker", "openai-codex", undefined)).toBeUndefined();
+  });
+
+  // INF-18980's goal: "Only Pi-run crewmates reach cloud sandboxes in this piece."
+  it("goes to a cloud provider only with a model the app itself runs the tools of", async () => {
+    const open = { refusal: async () => undefined };
+    expect(await refusal("e2b", "openai-codex", open)).toBeUndefined();
+    for (const provider of ["anthropic-claude", "google-antigravity", "cursor"])
+      expect(await refusal("e2b", provider, open), provider).toMatch(/E2B/);
   });
 });

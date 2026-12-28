@@ -9,8 +9,10 @@ import { OWN_CLIENT_ID, startGoogleStandIn } from "../../../tests/helpers/google
 import { keyedService } from "../../../tests/helpers/keyedServices";
 import { serveSignInNotes } from "../../../tests/helpers/mcpSignInStandIn";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { PROVIDERS } from "../../../worker-environments/drivers/cloud/providers.ts";
 import { liveVoiceKeys } from "../call/liveVoiceKeys";
 import { decisionPlace } from "../decisions/decisionPlaceTestKit";
+import { cloudKeys } from "../environments/cloudKeys";
 import { forgeSignInServers } from "../forge";
 import { ForgeSignInStore, ForgeSignIns } from "../forge/signIns";
 import { startHomeSignIns } from "../forge/signInValues";
@@ -25,6 +27,7 @@ import {
 import type { IntegrationBinding } from "../integrations/binding";
 import { discordIntegration } from "../integrations/providers/discord/discordIntegration";
 import { searchKeys } from "../search/searchKeys";
+import { CloudKeyStore } from "../storage/cloudKeyStore";
 import { SettingsStore } from "../storage/settingsStore";
 import { USAGE_CONNECTION_FILE, usageConnection } from "../usageReport/usageConnection";
 import type { GiveConnections, SecretGiveEnded, SecretGiveRequest } from "./give";
@@ -68,6 +71,7 @@ export function home() {
   const settings = new SettingsStore(db);
   return {
     f,
+    db,
     heard,
     failures,
     settings,
@@ -160,6 +164,27 @@ export const PLACES: Record<string, (h: GiveHome) => Promise<Joined>> = {
       // i18n-exempt: the words the card must show, never shown from here
       shown: { name: "Live voice", field: "Gemini key for live voice" },
       use: () => stand.took(() => keys.token()),
+    };
+  },
+  "cloud-sandboxes": async (h) => {
+    const stand = await keyed("e2b");
+    const keys = cloudKeys({
+      secrets: h.f.settings,
+      store: new CloudKeyStore(h.db),
+      address: stand.url,
+    });
+    const machines = PROVIDERS.e2b({
+      withKey: keys.withKey("e2b"),
+      folder: h.root,
+      env: () => hostEnv(),
+      address: stand.url,
+    });
+    return {
+      ...stand,
+      to: { place: "cloud-sandboxes", name: "e2b" },
+      // i18n-exempt: the words the card must show, never shown from here
+      shown: { name: "E2B", field: "API key" },
+      use: () => stand.took(() => machines.list("environment", "none")),
     };
   },
   "decision-model": async (h) => {

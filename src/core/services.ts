@@ -30,6 +30,7 @@ import { CaptainPlaces } from "./devices/captainPlaces";
 import { ownComputerName } from "./devices/computerName";
 import { homeDeviceServices, startHomeDevices } from "./devices/homeDevices";
 import { homeSourceOf, ownSourceLocation, starterBuild } from "./devices/sourceArchive";
+import { cloudSandboxes } from "./environments/cloudSandboxes";
 import { computerEnvironments } from "./environments/computerEnvironments";
 import { createEventSeam } from "./eventSeam";
 import type { CoreEventSink } from "./events";
@@ -490,7 +491,7 @@ async function buildServices(
     tasks,
     contained: (taskId) => {
       const task = tasks.get(taskId);
-      return Boolean(task && runsInOf(task, task.repoId ? repos.get(task.repoId) : undefined));
+      return task ? runsInOf(task, task.repoId ? repos.get(task.repoId) : undefined) : null;
     },
     // A resume or pick on a computer that runs work narrows its last report once per run of reads.
     readFacts: (read) => tasks.readProjection(read),
@@ -777,16 +778,28 @@ async function buildServices(
     recordUsage,
     broadcastEvent,
   });
-  // The containers of the tasks here whose project runs in one (docs/worker-environments.md).
+  const environmentsLog = (line: string) => console.warn(`[environments] ${line}`);
+  const resourcesDir = host.app.packaged ? host.app.resourcesDir : host.app.appDir;
+  const cloud = cloudSandboxes({
+    db,
+    secrets: integrationKeys,
+    dataDir: paths.userData,
+    resourcesDir,
+    repoOf: (taskId) => tasks.get(taskId)?.repoId ?? undefined,
+    address: standIns.cloudAddress,
+    log: environmentsLog,
+  });
+  // The containers and cloud machines of the tasks here whose project runs in one (docs/worker-environments.md).
   const environments = computerEnvironments({
     dataDir: paths.userData,
-    resourcesDir: host.app.packaged ? host.app.resourcesDir : host.app.appDir,
+    resourcesDir,
     folderOf: (taskId) => join(paths.crewmatesDir, taskId),
     runsInside: (taskId) => Boolean(tasks.get(taskId)?.runsIn),
     load: loadLine,
     sample: sampleHere,
     copyInside: standIns.copyInside,
-    log: (line) => console.warn(`[environments] ${line}`),
+    cloud,
+    log: environmentsLog,
   });
   const { browserData, readBrowsers, browserDisabled } = startHomeBrowsers({
     host,
@@ -1688,6 +1701,7 @@ async function buildServices(
     keptRunning,
     leftovers: leftoverPrograms,
     webSearchKeys,
+    cloudSandboxes: cloud,
     liveVoice,
     voiceSamples,
     calls,

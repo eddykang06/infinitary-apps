@@ -1,16 +1,9 @@
-import { createHash } from "node:crypto";
 import { join } from "node:path";
 import type { LoadLine } from "../placed/loadLine";
 import { configureInsideCopies } from "../workspace/insideCopy";
 import { pathExists } from "../workspace/worktreeLink";
+import { containerOwner, ENVIRONMENTS_DIR } from "./environmentFolders";
 import { TaskEnvironments, type TaskEnvironmentsOptions } from "./taskEnvironments";
-
-/** Where an app profile keeps what it knows of its containers, in its data folder. */
-export const ENVIRONMENTS_DIR = "environments";
-
-/** The mark on each container the app profile at `dataDir` makes, which stays that path's wherever its files go. */
-export const containerOwner = (dataDir: string) =>
-  `infinitary-${createHash("sha256").update(dataDir).digest("hex").slice(0, 12)}`;
 
 /**
  * Destroys every container the app profile at `dataDir` made here, once
@@ -68,11 +61,13 @@ type ProfileEnvironments = {
   log: (line: string) => void;
   copyInside?: boolean | undefined;
   hostOf?: TaskEnvironmentsOptions["hostOf"];
+  /** On the first mate's computer alone (`cloudSandboxes`). */
+  cloud?: TaskEnvironmentsOptions["cloud"];
 };
 
 function profileEnvironments(options: ProfileEnvironments): TaskEnvironments {
-  const { dataDir, resourcesDir, folderOf, runsInside, load, sample, log, copyInside, hostOf } =
-    options;
+  const { dataDir, resourcesDir, folderOf, runsInside, load, sample, log } = options;
+  const { copyInside, hostOf, cloud } = options;
   return new TaskEnvironments({
     stateDir: join(dataDir, ENVIRONMENTS_DIR),
     scriptsDir: join(resourcesDir, "worker-environments"),
@@ -93,5 +88,6 @@ function profileEnvironments(options: ProfileEnvironments): TaskEnvironments {
     log,
     ...(copyInside ? { copyInside } : {}),
     ...(hostOf ? { hostOf } : {}),
+    ...(cloud ? { cloud } : {}),
   });
 }

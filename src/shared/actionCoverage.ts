@@ -118,6 +118,21 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     // i18n-exempt: an inventory reason the channel parity test reads, never shown
     "Removes a search service and forgets its kept key on the captain's click in Settings",
   ],
+  "inf:settings:cloud:add-key": [
+    "credential",
+    // i18n-exempt: an inventory reason the channel parity test reads, never shown
+    "Keeps the key of a cloud provider the person typed into Settings, in Secrets, where no key passes through an agent; the first mate hands over a kept one by its reference with give_secret",
+  ],
+  "inf:settings:cloud:remove-key": [
+    "destructive",
+    // i18n-exempt: an inventory reason the channel parity test reads, never shown
+    "Forgets the kept key of a cloud provider on the captain's click in Settings",
+  ],
+  "inf:settings:cloud:choose": [
+    "consent",
+    // i18n-exempt: an inventory reason the channel parity test reads, never shown
+    "The captain's own yes to a project's code going to a cloud provider, and the most it may cost there; a model cannot grant it",
+  ],
   "inf:settings:usage-connection:remove": [
     "destructive",
     // i18n-exempt: an inventory reason the channel parity test reads, never shown

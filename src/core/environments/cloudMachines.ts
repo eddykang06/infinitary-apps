@@ -6,13 +6,14 @@ import {
   EnvironmentError,
   type EnvironmentSpec,
   providerFailed,
+  refused,
 } from "../../../worker-environments/lib/protocol.ts";
 import type { Handlers } from "../../../worker-environments/lib/serve.ts";
 import { KeyedTurns } from "../keyedTurns";
 import type { CloudSpendingStore } from "../storage/cloudSpendingStore";
 
 /** What a request may take to reach the provider, every new try of it included (`Api.ask`). Its answer trims it. */
-const GRANT_MS = 10 * 60_000;
+export const GRANT_MS = 10 * 60_000;
 /** Before a lease's end, for the work inside to come home. */
 const HOME_MS = 3 * 60_000;
 /** A lease is asked for again only when that gives this much more. */
@@ -57,6 +58,7 @@ type Machine = {
 
 // i18n-exempt: said to the crewmate and the first mate as a command's own failure
 const WORDS = {
+  shorter: "the person has set a shorter lease since",
   noProject: "this task's project is no longer on the record",
   notAllowed: (title: string) =>
     `the person has not said in Settings that this project's code may go to ${title}`,
@@ -158,6 +160,11 @@ export class CloudMachines {
     return this.#of.driver.exec(id, words);
   }
 
+  /** The lease a new environment's project has now. */
+  leaseSeconds(id: string): number {
+    return this.#terms(id).leaseMs / 1000;
+  }
+
   dispose(): void {
     for (const id of [...this.#machines.keys()]) this.#drop(id);
   }
@@ -196,6 +203,9 @@ export class CloudMachines {
     const { driver, spending } = this.#of;
     // One this app already made is only finished or found again; its time was set aside as it began.
     const already = await this.#seen(id);
+    // Left from before the person set a shorter one; its task asks again with that.
+    if (!already && (spec.lease?.seconds ?? 0) > this.leaseSeconds(id))
+      throw refused("lease.seconds", WORDS.shorter);
     const { leaseMs } = already
       ? this.#terms(id)
       : this.#reserve(id, driver.provider.size(spec.resources));

@@ -2,6 +2,12 @@ import { z } from "zod";
 import { addedPanelViewSchema, addedUpdateAnswerSchema } from "../addedItems";
 import { approvalModeSchema, crewActionsViewSchema } from "../approvalMode";
 import { claudeCrewModeSchema } from "../claudeCrewMode";
+import {
+  cloudAccountsSchema,
+  cloudChoiceSchema,
+  cloudKeyAddedSchema,
+  cloudProjectSchema,
+} from "../cloudSandboxes";
 import { appCostLimitViewSchema, costLimitSchema } from "../costLimit";
 import { dictationSettingsSchema } from "../dictation";
 import { hookFileTextSchema, hooksChangeSchema, hooksViewSchema } from "../hooks";
@@ -39,6 +45,7 @@ import {
 } from "../preferences";
 import { projectPanelViewSchema } from "../projectPanels";
 import { runbookViewSchema } from "../runbooks";
+import { cloudProviderSchema } from "../runsIn";
 import {
   phoneDiagnosticSchema,
   sharingAskAnswerSchema,
@@ -652,6 +659,43 @@ export const settingsChannels = {
     reach: "views",
     request: z.tuple([searchServiceSchema]),
     response: webSearchViewSchema,
+  },
+  /** The person's keys at cloud providers (docs/worker-environments.md, "Cloud sandboxes"), never a key itself. */
+  "inf:settings:cloud:get": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([]),
+    response: cloudAccountsSchema,
+  },
+  "inf:settings:cloud:add-key": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([cloudProviderSchema, z.string().max(4096)]),
+    response: cloudKeyAddedSchema,
+  },
+  "inf:settings:cloud:remove-key": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([cloudProviderSchema]),
+    response: cloudAccountsSchema,
+  },
+  /** What the person allows one project at cloud providers, and what it used this month. */
+  "inf:settings:cloud:project": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string().min(1)]),
+    response: cloudProjectSchema,
+  },
+  "inf:settings:cloud:choose": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string().min(1), cloudChoiceSchema]),
+    response: cloudProjectSchema,
   },
   "inf:settings:personal-resources:get": {
     effect: "read",
