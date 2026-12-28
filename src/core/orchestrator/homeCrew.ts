@@ -123,6 +123,7 @@ export function startHomeCrew({
   classifier,
   workspace,
   gitCreated,
+  prepareReturnedFiles,
   repos,
   crewRecords,
   taskTime,
@@ -213,6 +214,7 @@ export function startHomeCrew({
   classifier: DecisionKindClassifier;
   workspace: WorkspaceService;
   gitCreated: CrewSupervisorOptions["gitCreated"];
+  prepareReturnedFiles: NonNullable<CrewSupervisorOptions["prepareReturnedFiles"]>;
   repos: RepoRegistry;
   crewRecords: Pick<ReturnType<typeof startHomeCrewRecords>, "timeline" | "crewTranscripts">;
   taskTime: ReturnType<typeof startHomeTaskProtocol>["taskReads"]["taskTime"];
@@ -453,6 +455,7 @@ export function startHomeCrew({
     classifier,
     workspace,
     gitCreated,
+    prepareReturnedFiles,
     repos,
     tasks,
     taskTimeline: crewRecords.timeline,
