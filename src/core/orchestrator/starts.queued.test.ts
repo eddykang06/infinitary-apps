@@ -1627,6 +1627,47 @@ describe("the task graph (R1)", () => {
     await vi.waitFor(() => expect(workspace.createTaskWorktree).toHaveBeenCalledOnce());
   });
 
+  // Same intent: an attempt can have closed, for good or as failed, moments
+  // before its stronger-model retry is asked.
+  it.each([
+    { held: "work of its own", kept: savedWork("attempt-1") },
+    { held: "nothing of its own", kept: null },
+  ])(
+    "a stronger-model retry is filed before an attempt just closed with $held is put away, and its brief names only work that was saved",
+    async ({ kept }) => {
+      const crewmate = fakeCrewmate();
+      const { supervisor, tasks, workspace } = setup(crewmate);
+      const rejected = seedTask(tasks, {
+        id: "attempt-1",
+        title: "Correct the meter",
+        status: "idle",
+        difficulty: "medium",
+        worktreeDir: "/w/attempt-1",
+        branch: "fm/task-attempt-1",
+      });
+      const saving = deferred<{ outcome: "removed"; kept: KeptWork | null }>();
+      vi.mocked(workspace.retireTaskWorktree).mockReturnValueOnce(saving.promise);
+      await supervisor.settling.settle.settleTask(rejected.id, "discard", true);
+
+      const commissioned = supervisor.intake.commission({
+        title: "Correct the meter again",
+        intent: intentOf("correct the meter with a stronger model"),
+        shape: { escalate_from: rejected.key },
+      });
+      await tick();
+      expect(tasks.list().map((task) => task.title)).toContain("Correct the meter again");
+      expect(workspace.createTaskWorktree).not.toHaveBeenCalled();
+
+      saving.resolve({ outcome: "removed", kept });
+      await commissioned;
+      await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(1));
+      const brief = crewmate.promptCalls[0] ?? "";
+      expect(brief).toContain("attempt 1 at the high tier");
+      expect(brief.includes("refs/infinitary/kept/attempt-1")).toBe(kept !== null);
+      expect(brief.includes("its work is saved in the repository")).toBe(kept !== null);
+    },
+  );
+
   // Intent: INF-6426 piece A. An offer row's reproduce step started again is
   // the same captain-picked step, with its kind and typed result.
   it("start again keeps an offer row's reproduce step and its typed result", async () => {

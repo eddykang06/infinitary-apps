@@ -309,6 +309,11 @@ export type EscalationBriefFacts = {
   previousPullRequest?: { number: number; branch: string; url?: string };
 };
 
+/** The line of a retry's brief naming where the earlier attempt's work is saved. */
+export function previousWorkLine(ref: string): string {
+  return `Its branch is gone, but its work is saved in the repository at ${ref} (\`git log ${ref}\`); read or start from it only if it helps, and do not assume it is right.`;
+}
+
 /**
  * The escalation brief: the ordinary intent template plus one section
  * saying what already failed. The captain's words on that result are the
@@ -335,11 +340,7 @@ export function renderEscalationBrief(
       ? `The previous attempt (${previous}) reported:\n${escalation.previousOutcome}`
       : `The previous attempt (${previous}) finished without a report.`,
   ];
-  if (escalation.previousWork) {
-    lines.push(
-      `Its branch is gone, but its work is saved in the repository at ${escalation.previousWork} (\`git log ${escalation.previousWork}\`); read or start from it only if it helps, and do not assume it is right.`,
-    );
-  }
+  if (escalation.previousWork) lines.push(previousWorkLine(escalation.previousWork));
   const pull = escalation.previousPullRequest;
   if (pull) {
     lines.push(

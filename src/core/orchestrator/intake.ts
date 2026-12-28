@@ -368,12 +368,7 @@ export class TaskIntake {
     // row it finds ready, and nothing from here to that close yields.
     const replaced = input.shape?.escalate_from?.trim();
     const replacedId = replaced ? this.options.tasks.resolve(replaced)?.id : undefined;
-    if (replacedId) {
-      // An attempt already closed whose copy is still being put away reads as
-      // it will stand once its save has settled.
-      await this.host.settling.closing.workspaceRetired(replacedId);
-      await this.options.tasks.stays.enter(replacedId, "close");
-    }
+    if (replacedId) await this.options.tasks.stays.enter(replacedId, "close");
     // An escalation is resolved FIRST (S4): every refusal - an unknown or
     // never-run task, a lineage past its bound, nothing above premium -
     // happens before a row, a worktree or a rejection exists.

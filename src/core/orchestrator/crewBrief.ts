@@ -51,6 +51,7 @@ import {
   type CodeElsewhere,
   joinParts,
   type LeftQuestionFacts,
+  previousWorkLine,
   renderAnswerBasisSection,
   renderAnswerShapeSection,
   renderBranchFromCarriedLine,
@@ -86,6 +87,7 @@ import {
   basisFacts,
   branchFromSource,
   deliverableOf,
+  keptRefOf,
   type MergeSource,
   mergeFromSources,
   sourceFacts,
@@ -665,8 +667,9 @@ export class CrewBrief {
    * A stronger-model retry's brief names the earlier attempt's kept ref, which
    * the home holds once that attempt's save answered. On a computer that runs
    * work the ref crosses first and the brief names it there, as a part's
-   * starting work does. A save that never reached the home leaves the brief as
-   * written: there is nothing here to carry.
+   * starting work does. The brief was written before that save, so it loses
+   * the line when the attempt's record names no save by now: its copy held
+   * nothing of its own, stayed, or is on a computer out of reach.
    */
   private async carryPreviousWork(
     taskId: string,
@@ -680,6 +683,8 @@ export class CrewBrief {
     if (!previous) return brief;
     const kept = keptRefFor(previous.id);
     if (!brief.includes(kept)) return brief;
+    if (!keptRefOf(this.options.tasks, previous.id))
+      return brief.replace(`\n${previousWorkLine(kept)}`, "");
     if (machine === LOCAL_MACHINE_ID) {
       await this.giveHere(record, kept);
       return brief;

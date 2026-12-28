@@ -1011,6 +1011,8 @@ saving its work and removing the copy can take minutes on a busy computer.
   A start whose task branches from, combines, continues or retries a closed task waits until that task's copy has gone or stayed (`CrewStarts.sourcesPutAway`), so it finds the saved work.
   It looks again before it takes that work or its brief names it,
   since the task can close while the start is under way.
+  A retry is filed without waiting,
+  and its brief names the earlier attempt's work only when that attempt's record says it was saved (`CrewBrief.carryPreviousWork`).
 - **A quit forgets nothing.**
   The record names the copy until it is gone, and the next start saves and removes each one left (`TaskClosing.retireLeftCopies`).
   A first mate's move and a reset wait for the copies still going.
