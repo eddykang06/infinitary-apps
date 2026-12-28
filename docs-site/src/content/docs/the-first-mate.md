@@ -54,6 +54,15 @@ In [the whole conversation](#the-whole-conversation), a reverted message is stru
 On an iPhone or iPad the same icon sits beside the message.
 Touch and hold the message for **Revert your last message** or **Edit your last message**, which puts its words back in the box to send in its place.
 
+### Interrupt your first mate
+
+If your first mate seems stuck, stop it yourself.
+While it works on your message, a square button sits at the end of the message box, just before the phone or the send button.
+Press it, press ⌃C (Ctrl+C on Linux and Windows) in the message box, or use **Interrupt your first mate** in command search.
+It stops within a few seconds and undoes nothing it already did, and what you were typing stays.
+Your message then reads **Interrupted**, with **Try again** beside it, which gives it to your first mate once more.
+When your first mate has said nothing for 3 minutes, a line under the message box says so, with an **Interrupt** button.
+
 ### Add pictures and files
 
 Drag files onto the message box, or press **Add files**.

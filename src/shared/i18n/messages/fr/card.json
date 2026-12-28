@@ -423,6 +423,13 @@
   "cardFirstmateCrewOnlyChoose": "Pour choisir un autre modèle pour votre second, ouvrez Réglages → Intelligence.",
   "cardFirstmateCrewOnlyOpen": "Ouvrir les Réglages",
   "cardFirstmateCrewOnlyTitle": "Votre second est passé à {model}",
+  "cardFirstmateQuiet": {
+    "plural": "count",
+    "one": "Votre second n’a rien dit depuis {count} minute alors qu’il travaille, il est donc peut-être bloqué. Interrompre met fin à son tour. Le message qu’il traitait attend ensuite Réessayer.",
+    "many": "Votre second n’a rien dit depuis {count} minutes alors qu’il travaille, il est donc peut-être bloqué. Interrompre met fin à son tour. Le message qu’il traitait attend ensuite Réessayer.",
+    "other": "Votre second n’a rien dit depuis {count} minutes alors qu’il travaille, il est donc peut-être bloqué. Interrompre met fin à son tour. Le message qu’il traitait attend ensuite Réessayer."
+  },
+  "cardFirstmateQuietInterrupt": "Interrompre",
   "cardFirstmateRefusedMove": "Passer à {model} place votre second sur un autre modèle du même compte, et il y répond à vos messages.",
   "cardFirstmateRefusedNoOther": "Aucun autre modèle de ce compte ne peut faire fonctionner votre second pour l’instant. Choisissez un autre modèle ou compte dans les Réglages, ou appuyez sur Réessayer quand celui-ci sera disponible.",
   "cardFirstmateRefusedStopped": "{provider} refuse à chaque fois votre second sur {model} de la même façon, il a donc cessé d’essayer. Vos messages sont conservés.",

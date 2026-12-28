@@ -423,6 +423,13 @@
   "cardFirstmateCrewOnlyChoose": "Para escolher outro modelo para o seu imediato, abra Ajustes → Inteligência.",
   "cardFirstmateCrewOnlyOpen": "Abrir Ajustes",
   "cardFirstmateCrewOnlyTitle": "Seu imediato passou para {model}",
+  "cardFirstmateQuiet": {
+    "plural": "count",
+    "one": "Seu imediato está há {count} minuto sem dizer nada enquanto trabalha, então pode estar travado. Interromper encerra o turno dele. A mensagem em que ele estava fica então à espera de Tentar de novo.",
+    "many": "Seu imediato está há {count} minutos sem dizer nada enquanto trabalha, então pode estar travado. Interromper encerra o turno dele. A mensagem em que ele estava fica então à espera de Tentar de novo.",
+    "other": "Seu imediato está há {count} minutos sem dizer nada enquanto trabalha, então pode estar travado. Interromper encerra o turno dele. A mensagem em que ele estava fica então à espera de Tentar de novo."
+  },
+  "cardFirstmateQuietInterrupt": "Interromper",
   "cardFirstmateRefusedMove": "Mudar para {model} coloca seu imediato em outro modelo da mesma conta, e ele responde às suas mensagens lá.",
   "cardFirstmateRefusedNoOther": "Nenhum outro modelo desta conta pode rodar seu imediato agora. Escolha outro modelo ou conta em Ajustes, ou toque em Tentar de novo quando este estiver disponível.",
   "cardFirstmateRefusedStopped": "{provider} recusou seu imediato em {model} sempre do mesmo jeito, então ele parou de tentar. Suas mensagens ficam guardadas.",

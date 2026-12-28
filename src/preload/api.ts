@@ -199,6 +199,9 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
       state: () => invoke("inf:conversation:state"),
       thread: (request) => invoke("inf:conversation:thread", request),
       takeBack: (askId) => invoke("inf:conversation:take-back", { askId }),
+      onTurn: (listener) => subscribe("inf:firstmate:turn", ({ turn }) => listener(turn)),
+      interrupt: (turnId) => invoke("inf:firstmate:interrupt", { turnId }),
+      tryAgain: (askId) => invoke("inf:firstmate:try-again", { askId }),
       sentPicture: (owner, number) => invoke("inf:pictures:sent", owner, number),
     },
     task: {

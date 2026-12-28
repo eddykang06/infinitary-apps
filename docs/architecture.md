@@ -232,7 +232,7 @@ within about 5 seconds,
 even one that ignores its stop,
 and the same conversation goes on from its saved id (`docs/firstmate-runaway-hardening.md`,
 "The person's stop").
-No surface offers it yet: there is no `inf:firstmate:abort`.
+A window asks with `inf:firstmate:interrupt`, which names the turn it showed (`docs/composer.md`, "Interrupting your first mate"); no agent can call it.
 Crewmate task abort exists (`inf:task:abort` → supervisor cancel; the first mate also has `interrupt_crewmate`).
 The captain chose the interrupt on 2026-12-27, which replaces their 2026-08-14 choice that a live first mate turn could be redirected and not stopped.
 Nothing the app does by itself ends a turn that ignores its limit (their answer the same day).

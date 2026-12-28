@@ -114,6 +114,10 @@ a turn that ignores its limit gets that limit's one stop,
 the quiet line at 10 minutes and the quiet card at 20 (the captain's answer of 2026-12-27,
 "only a press ends a turn that ignores its limit").
 The press names the turn it is for (`interruptible`), so one that arrives after that turn ended changes nothing.
+It comes from a window's message box or command search (`docs/composer.md`,
+"Interrupting your first mate") or from the quiet card's Interrupt (the `interrupt-firstmate` host op);
+a desktop view that does not list `interrupt-first-mate` gets that button with no effect to read,
+and its click still interrupts.
 
 1. The session is told to stop (`ModelSession.endTurn`, answered by the bounds' watcher for every backend), and the commands the turn waits on leave it and are told to stop.
 2. After `END_TURN_WAIT_MS` (5 seconds) a session that has not ended its turn is let go of (`letGoNow`) and its prompt is settled for it,

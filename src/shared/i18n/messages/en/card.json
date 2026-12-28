@@ -402,6 +402,12 @@
   "cardFirstmateCrewOnlyChoose": "To choose another model for your first mate, open Settings → Intelligence.",
   "cardFirstmateCrewOnlyOpen": "Open settings",
   "cardFirstmateCrewOnlyTitle": "Your first mate moved to {model}",
+  "cardFirstmateQuiet": {
+    "plural": "count",
+    "one": "Your first mate has said nothing for {count} minute while working, so it may be stuck. Interrupt ends its turn. The message it was on then waits for Try again.",
+    "other": "Your first mate has said nothing for {count} minutes while working, so it may be stuck. Interrupt ends its turn. The message it was on then waits for Try again."
+  },
+  "cardFirstmateQuietInterrupt": "Interrupt",
   "cardFirstmateRefusedMove": "Move to {model} puts your first mate on another model of the same account, and it answers your messages there.",
   "cardFirstmateRefusedNoOther": "No other model of this account can run your first mate now. Choose another model or account in Settings, or press Retry once this one is available.",
   "cardFirstmateRefusedStopped": "{provider} refused your first mate on {model} the same way each time, so your first mate stopped trying. Your messages are kept.",

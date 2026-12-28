@@ -54,6 +54,15 @@ Dans [toute la conversation](#the-whole-conversation), un message annulé est ba
 Sur un iPhone ou un iPad, la même icône se trouve à côté du message.
 Maintenez le doigt sur le message pour **Annuler votre dernier message** ou **Modifier votre dernier message**, qui remet ses mots dans le champ pour les envoyer à sa place.
 
+### Interrompre votre second {#interrupt-your-first-mate}
+
+Si votre second semble bloqué, arrêtez-le vous-même.
+Pendant qu’il travaille sur votre message, un bouton carré se trouve au bout de la zone de message, juste avant le téléphone ou le bouton d’envoi.
+Appuyez dessus, appuyez sur ⌃C (Ctrl+C sous Linux et Windows) dans la zone de message, ou utilisez **Interrompre votre second** dans la recherche de commandes.
+Il s’arrête en quelques secondes et ne défait rien de ce qu’il a déjà fait, et ce que vous étiez en train d’écrire reste en place.
+Votre message affiche alors **Interrompu**, avec **Réessayer** à côté, qui le redonne à votre second.
+Quand votre second n’a rien dit depuis 3 minutes, une ligne sous la zone de message l’indique, avec un bouton **Interrompre**.
+
 ### Ajouter des images et des fichiers {#add-pictures-and-files}
 
 Faites glisser des fichiers sur la zone de message, ou appuyez sur **Ajouter des fichiers**.

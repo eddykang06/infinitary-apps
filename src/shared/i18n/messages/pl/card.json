@@ -444,6 +444,14 @@
   "cardFirstmateCrewOnlyChoose": "Aby wybrać inny model dla swojego pierwszego oficera, otwórz Ustawienia → Inteligencja.",
   "cardFirstmateCrewOnlyOpen": "Otwórz ustawienia",
   "cardFirstmateCrewOnlyTitle": "Twój pierwszy oficer przeszedł na model {model}",
+  "cardFirstmateQuiet": {
+    "plural": "count",
+    "one": "Twój pierwszy oficer nic nie mówi od {count} minuty, choć pracuje, więc mógł utknąć. Przerwij kończy jego turę. Wiadomość, nad którą pracował, czeka potem na „Spróbuj ponownie”.",
+    "few": "Twój pierwszy oficer nic nie mówi od {count} minut, choć pracuje, więc mógł utknąć. Przerwij kończy jego turę. Wiadomość, nad którą pracował, czeka potem na „Spróbuj ponownie”.",
+    "many": "Twój pierwszy oficer nic nie mówi od {count} minut, choć pracuje, więc mógł utknąć. Przerwij kończy jego turę. Wiadomość, nad którą pracował, czeka potem na „Spróbuj ponownie”.",
+    "other": "Twój pierwszy oficer nic nie mówi od {count} minuty, choć pracuje, więc mógł utknąć. Przerwij kończy jego turę. Wiadomość, nad którą pracował, czeka potem na „Spróbuj ponownie”."
+  },
+  "cardFirstmateQuietInterrupt": "Przerwij",
   "cardFirstmateRefusedMove": "„Przenieś na model {model}” przenosi twojego pierwszego oficera na inny model tego samego konta i tam odpowie on na twoje wiadomości.",
   "cardFirstmateRefusedNoOther": "Żaden inny model tego konta nie może teraz obsługiwać twojego pierwszego oficera. Wybierz inny model lub konto w Ustawieniach albo naciśnij „Ponów”, gdy ten będzie dostępny.",
   "cardFirstmateRefusedStopped": "{provider} za każdym razem tak samo odrzuca zapytania twojego pierwszego oficera na modelu {model}, więc przestał on próbować. Twoje wiadomości są zachowane.",

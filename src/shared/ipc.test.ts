@@ -488,6 +488,7 @@ describe("ipc contract", () => {
     expect(PUSH_CHANNELS.filter((channel) => !corePush.has(channel))).toEqual([
       // INF-1348: desktop-only grouping leaves the paired core contract unchanged.
       "inf:events",
+      "inf:firstmate:turn",
       // The window told to open the card a click on its notification asked for (docs/view.md, "Notifications").
       "inf:cards:notified",
       "inf:devices:this-mac",
@@ -730,6 +731,8 @@ describe("ipc contract", () => {
       "inf:devices:update-later",
       "inf:devices:work-setup",
       "inf:feed:recent",
+      "inf:firstmate:interrupt",
+      "inf:firstmate:try-again",
       "inf:forges:cancel",
       "inf:forges:changes",
       "inf:forges:commit-identity",

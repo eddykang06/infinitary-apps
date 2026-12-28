@@ -54,6 +54,15 @@ Na [conversa inteira](#the-whole-conversation), uma mensagem revertida aparece r
 Em um iPhone ou iPad, o mesmo ícone fica ao lado da mensagem.
 Toque e segure a mensagem para **Reverter sua última mensagem** ou **Editar sua última mensagem**, que devolve as palavras ao campo para enviar no lugar dela.
 
+### Interromper seu imediato {#interrupt-your-first-mate}
+
+Se o seu imediato parecer travado, pare-o por conta própria.
+Enquanto ele trabalha na sua mensagem, há um botão quadrado no fim da caixa de mensagem, logo antes do telefone ou do botão de enviar.
+Pressione-o, pressione ⌃C (Ctrl+C no Linux e no Windows) na caixa de mensagem, ou use **Interromper seu imediato** na busca de comandos.
+Ele para em poucos segundos e não desfaz nada do que já fez, e o que você estava digitando continua lá.
+Sua mensagem mostra então **Interrompida**, com **Tentar de novo** ao lado, que a entrega de novo ao seu imediato.
+Quando seu imediato fica 3 minutos sem dizer nada, uma linha abaixo da caixa de mensagem avisa, com um botão **Interromper**.
+
 ### Adicionar imagens e arquivos {#add-pictures-and-files}
 
 Arraste arquivos para a caixa de mensagem ou pressione **Adicionar arquivos**.

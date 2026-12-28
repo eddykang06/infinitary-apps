@@ -23,6 +23,7 @@ import type { FirstmateQuiet } from "./firstmateQuiet";
 import type { FirstmateSeat } from "./firstmateSeat";
 import type { FirstmateSteers } from "./firstmateSteers";
 import type { FirstmateTurn, LateTurn } from "./firstmateTurn";
+import { InterruptOffer } from "./interruptOffer";
 import type { TakeBacks } from "./takeBack";
 
 /** A held message has no turn of its own to name: its lane row does. */
@@ -57,6 +58,8 @@ export type FirstmateStopHost = {
   release(): void;
   /** The interrupted turn is closed: what the agent kept of it goes. */
   closed(): void;
+  /** The turn, or the opening, holds a message of the person's. */
+  onMessage(): boolean;
   drain(): void;
 };
 
@@ -75,7 +78,19 @@ export class FirstmateStop {
   /** Told once the running turn has ended. */
   private turnWaiters: (() => void)[] = [];
 
-  constructor(private readonly host: FirstmateStopHost) {}
+  /** What every window shows of the turn it can interrupt. */
+  readonly offer: InterruptOffer;
+
+  constructor(private readonly host: FirstmateStopHost) {
+    this.offer = new InterruptOffer({
+      now: () => host.now(),
+      interruptible: () => this.interruptible(),
+      stopping: () => this.stopping(),
+      onMessage: () => host.onMessage(),
+      quietMinutes: (startedAt, now) => host.quiet.quietMinutes(startedAt, now),
+      tell: (turn) => host.options.turnTold?.(turn),
+    });
+  }
 
   turnBegan(): void {
     this.turnId = randomUUID();
@@ -161,6 +176,11 @@ export class FirstmateStop {
     this.host.turn.interrupted = undefined;
     this.host.options.broadcastEvent({ type: "firstmate_state", busy: this.host.engaged() });
     this.host.drain();
+  }
+
+  /** The turn the captain interrupted, until it has ended. */
+  stopping(): string | undefined {
+    return this.host.running() && this.host.turn.interrupted ? this.turnId : undefined;
   }
 
   /** What the captain's interrupt can end now: the running turn, a conversation opening, or a message its client still holds. */
@@ -255,6 +275,7 @@ export class FirstmateStop {
   }
 
   private saidInterrupted(): void {
+    this.offer.look();
     this.host.options.broadcastEvent({
       type: "firstmate_note",
       ...saidLine(said("feedFirstmateInterrupted")),

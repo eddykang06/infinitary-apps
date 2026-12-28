@@ -191,7 +191,10 @@ export class FirstmateSeat {
     private readonly options: FirstmateAgentOptions,
     private readonly host: FirstmateSeatHost,
   ) {
-    this.opening = new SeatOpening(() => host.now());
+    this.opening = new SeatOpening(
+      () => host.now(),
+      () => host.openingMoved?.(),
+    );
     this.localSeat = options.localOrchestrator;
     this.refusals = new FirstmateRefusals(options, this);
     this.summaryPoint = new SeatSummaryPoint(options.settings);

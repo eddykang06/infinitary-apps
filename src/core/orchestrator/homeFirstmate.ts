@@ -99,6 +99,7 @@ export function startHomeFirstmate({
   setUseSavedResets,
   savedResetsSpent,
   broadcastEvent,
+  turnTold,
   sessionFactories,
   localSeat,
   routing,
@@ -169,6 +170,7 @@ export function startHomeFirstmate({
   /** Late-bound: the first mate's spent account, weighed for a saved reset (`AutoSavedResets.spentHere`). */
   savedResetsSpent: (accountId: string) => void;
   broadcastEvent: (event: FmEvent) => void;
+  turnTold: FirstmateAgentOptions["turnTold"];
   sessionFactories: SessionFactories;
   localSeat: FirstmateAgentOptions["localOrchestrator"];
   routing: Pick<HomeRouting, "availableModels" | "capabilityFor">;
@@ -304,6 +306,7 @@ export function startHomeFirstmate({
     scheduler,
     letRowsWait,
     broadcastEvent,
+    turnTold,
     selfSourceDir,
     selfSourceFacts: source,
     selfSourceFactsAsync: () => readSelfSourceAsync(sourceLocation),

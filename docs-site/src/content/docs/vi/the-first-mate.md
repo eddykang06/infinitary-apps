@@ -54,6 +54,15 @@ Trong [toàn bộ cuộc trò chuyện](#the-whole-conversation), tin nhắn đ�
 Trên iPhone hoặc iPad, biểu tượng tương tự nằm bên cạnh tin nhắn.
 Chạm và giữ tin nhắn để chọn **Hoàn tác tin nhắn gần nhất của bạn** hoặc **Sửa tin nhắn gần nhất**, thao tác này đưa lời của tin nhắn trở lại ô để gửi thay cho tin nhắn đó.
 
+### Ngắt thuyền phó của bạn {#interrupt-your-first-mate}
+
+Nếu thuyền phó của bạn có vẻ bị kẹt, hãy tự dừng lại.
+Trong khi thuyền phó xử lý tin nhắn của bạn, một nút hình vuông nằm ở cuối ô tin nhắn, ngay trước nút gọi hoặc nút gửi.
+Nhấn vào nút đó, nhấn ⌃C (Ctrl+C trên Linux và Windows) trong ô tin nhắn, hoặc dùng **Ngắt thuyền phó của bạn** trong tìm kiếm lệnh.
+Thuyền phó dừng trong vài giây và không hoàn tác những gì đã làm, còn nội dung bạn đang gõ vẫn giữ nguyên.
+Tin nhắn của bạn khi đó ghi **Đã ngắt**, bên cạnh là **Thử lại**, nút này đưa tin nhắn cho thuyền phó một lần nữa.
+Khi thuyền phó không nói gì trong 3 phút, một dòng dưới ô tin nhắn sẽ cho biết, kèm nút **Ngắt**.
+
 ### Thêm ảnh và tệp {#add-pictures-and-files}
 
 Kéo tệp vào ô tin nhắn, hoặc nhấn **Thêm tệp**.

@@ -402,6 +402,12 @@
   "cardFirstmateCrewOnlyChoose": "Um ein anderes Modell für deinen ersten Offizier zu wählen, öffne Einstellungen → Intelligenz.",
   "cardFirstmateCrewOnlyOpen": "Einstellungen öffnen",
   "cardFirstmateCrewOnlyTitle": "Dein erster Offizier ist zu {model} gewechselt",
+  "cardFirstmateQuiet": {
+    "plural": "count",
+    "one": "Dein erster Offizier hat seit {count} Minute nichts gesagt, obwohl er arbeitet, und hängt vielleicht fest. Unterbrechen beendet seinen Durchgang. Die Nachricht, an der er saß, wartet dann auf „Erneut versuchen“.",
+    "other": "Dein erster Offizier hat seit {count} Minuten nichts gesagt, obwohl er arbeitet, und hängt vielleicht fest. Unterbrechen beendet seinen Durchgang. Die Nachricht, an der er saß, wartet dann auf „Erneut versuchen“."
+  },
+  "cardFirstmateQuietInterrupt": "Unterbrechen",
   "cardFirstmateRefusedMove": "Zu {model} wechseln setzt deinen ersten Offizier auf ein anderes Modell desselben Kontos, und er beantwortet deine Nachrichten dort.",
   "cardFirstmateRefusedNoOther": "Kein anderes Modell dieses Kontos kann deinen ersten Offizier gerade ausführen. Wähl in den Einstellungen ein anderes Modell oder Konto, oder drück „Erneut versuchen“, sobald dieses verfügbar ist.",
   "cardFirstmateRefusedStopped": "{provider} lehnt deinen ersten Offizier auf {model} jedes Mal auf dieselbe Weise ab, deshalb versucht er es nicht weiter. Deine Nachrichten bleiben gespeichert.",

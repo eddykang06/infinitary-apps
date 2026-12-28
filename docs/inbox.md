@@ -373,7 +373,8 @@ A first mate's turn the captain interrupted (`docs/firstmate-runaway-hardening.m
   so no drain serves it,
   before or after a restart.
   Its reply line is the typed `interrupted` one, and its message stays open.
-- `FirstmateStop.tryAgain` puts it back in its own place (`InboxStore.putBack`) and tells the turn that serves it about the interrupt; a second press finds nothing to put back.
+- `FirstmateStop.tryAgain` (`inf:firstmate:try-again`) puts it back in its own place (`InboxStore.putBack`) and tells the turn that serves it about the interrupt;
+  a second press finds nothing to put back.
 - A message sent into the turn that it never read, and every other row it was serving, is due at once with its attempt given back.
 
 The stopped command's late answer does not take a message set aside this way up again:

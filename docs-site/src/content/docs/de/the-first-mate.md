@@ -54,6 +54,15 @@ In [der ganzen Unterhaltung](#the-whole-conversation) ist eine zurückgenommene 
 Auf einem iPhone oder iPad steht dasselbe Symbol neben der Nachricht.
 Halte die Nachricht gedrückt für **Deine letzte Nachricht zurücknehmen** oder **Deine letzte Nachricht bearbeiten**, das ihren Wortlaut zurück ins Feld setzt, damit du ihn an ihrer Stelle sendest.
 
+### Deinen ersten Offizier unterbrechen {#interrupt-your-first-mate}
+
+Wenn dein erster Offizier festzuhängen scheint, halte ihn selbst an.
+Solange er an deiner Nachricht arbeitet, steht am Ende des Nachrichtenfelds eine quadratische Schaltfläche, direkt vor dem Telefon oder der Senden-Schaltfläche.
+Drück darauf, drück ⌃C (Ctrl+C unter Linux und Windows) im Nachrichtenfeld oder nutze **Deinen ersten Offizier unterbrechen** in der Befehlssuche.
+Er hält innerhalb weniger Sekunden an und macht nichts rückgängig, was er schon getan hat; was du gerade getippt hast, bleibt stehen.
+Bei deiner Nachricht steht dann **Unterbrochen** und daneben **Erneut versuchen**, womit dein erster Offizier sie noch einmal bekommt.
+Wenn dein erster Offizier 3 Minuten lang nichts gesagt hat, sagt das eine Zeile unter dem Nachrichtenfeld, mit einer Schaltfläche **Unterbrechen**.
+
 ### Bilder und Dateien hinzufügen {#add-pictures-and-files}
 
 Zieh Dateien auf das Nachrichtenfeld oder drück auf **Dateien hinzufügen**.

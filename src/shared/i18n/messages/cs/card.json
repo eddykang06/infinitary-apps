@@ -444,6 +444,14 @@
   "cardFirstmateCrewOnlyChoose": "Chcete-li pro prvního důstojníka vybrat jiný model, otevřete Nastavení → Inteligence.",
   "cardFirstmateCrewOnlyOpen": "Otevřít Nastavení",
   "cardFirstmateCrewOnlyTitle": "Váš první důstojník se přesunul na model {model}",
+  "cardFirstmateQuiet": {
+    "plural": "count",
+    "one": "Váš první důstojník už {count} minutu nic neřekl, přestože pracuje, takže se možná zasekl. Přerušit ukončí jeho tah. Zpráva, na které pracoval, pak čeká na Zkusit znovu.",
+    "few": "Váš první důstojník už {count} minuty nic neřekl, přestože pracuje, takže se možná zasekl. Přerušit ukončí jeho tah. Zpráva, na které pracoval, pak čeká na Zkusit znovu.",
+    "many": "Váš první důstojník už {count} minuty nic neřekl, přestože pracuje, takže se možná zasekl. Přerušit ukončí jeho tah. Zpráva, na které pracoval, pak čeká na Zkusit znovu.",
+    "other": "Váš první důstojník už {count} minut nic neřekl, přestože pracuje, takže se možná zasekl. Přerušit ukončí jeho tah. Zpráva, na které pracoval, pak čeká na Zkusit znovu."
+  },
+  "cardFirstmateQuietInterrupt": "Přerušit",
   "cardFirstmateRefusedMove": "„Přepnout na model {model}“ převede vašeho prvního důstojníka na jiný model stejného účtu a on tam vaše zprávy zodpoví.",
   "cardFirstmateRefusedNoOther": "Žádný jiný model tohoto účtu teď vašeho prvního důstojníka nemůže obsloužit. Vyberte v Nastavení jiný model nebo účet, nebo stiskněte „Zkusit znovu“, až bude tento model dostupný.",
   "cardFirstmateRefusedStopped": "{provider} pokaždé stejně odmítá požadavky vašeho prvního důstojníka na modelu {model}, takže to přestal zkoušet. Vaše zprávy zůstávají uložené.",

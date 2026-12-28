@@ -12,6 +12,7 @@ import {
   FSEVENTSD_AUTO_OFF_OP,
   FSEVENTSD_AUTO_RESTART_OP,
   FSEVENTSD_RESTART_OP,
+  INTERRUPT_FIRSTMATE_OP,
 } from "@shared/hostOps";
 import * as m from "@shared/i18n/messages.generated";
 import { type Said, type SaidPart, said, saidLine, saidPart } from "@shared/i18n/said";
@@ -350,6 +351,9 @@ export class HostOps {
         return {};
       case "retry-firstmate":
         this.core.hooks().retryConverse();
+        return {};
+      case INTERRUPT_FIRSTMATE_OP:
+        if (effect.arg) this.core.hooks().interruptTurn?.(effect.arg);
         return {};
       case "move-flagship":
         if (effect.arg) this.core.hooks().moveFlagship?.(effect.arg);

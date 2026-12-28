@@ -423,6 +423,13 @@
   "cardFirstmateCrewOnlyChoose": "Para elegir otro modelo para tu primer oficial, abre Configuración → Inteligencia.",
   "cardFirstmateCrewOnlyOpen": "Abrir Configuración",
   "cardFirstmateCrewOnlyTitle": "Tu primer oficial pasó a {model}",
+  "cardFirstmateQuiet": {
+    "plural": "count",
+    "one": "Tu primer oficial lleva {count} minuto sin decir nada mientras trabaja, así que puede estar atascado. Interrumpir termina su turno. El mensaje en el que estaba espera entonces a Reintentar.",
+    "many": "Tu primer oficial lleva {count} de minutos sin decir nada mientras trabaja, así que puede estar atascado. Interrumpir termina su turno. El mensaje en el que estaba espera entonces a Reintentar.",
+    "other": "Tu primer oficial lleva {count} minutos sin decir nada mientras trabaja, así que puede estar atascado. Interrumpir termina su turno. El mensaje en el que estaba espera entonces a Reintentar."
+  },
+  "cardFirstmateQuietInterrupt": "Interrumpir",
   "cardFirstmateRefusedMove": "Pasar a {model} pone a tu primer oficial en otro modelo de la misma cuenta, y ahí responde a tus mensajes.",
   "cardFirstmateRefusedNoOther": "Ningún otro modelo de esta cuenta puede hacer funcionar a tu primer oficial ahora. Elige otro modelo o cuenta en Configuración, o presiona Reintentar cuando este esté disponible.",
   "cardFirstmateRefusedStopped": "{provider} rechaza a tu primer oficial en {model} siempre de la misma forma, así que dejó de intentarlo. Tus mensajes se guardan.",

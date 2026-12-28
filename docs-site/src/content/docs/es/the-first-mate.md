@@ -54,6 +54,15 @@ En [toda la conversación](#the-whole-conversation), un mensaje revertido aparec
 En un iPhone o iPad, el mismo icono aparece junto al mensaje.
 Mantén pulsado el mensaje para **Revertir tu último mensaje** o **Editar tu último mensaje**, que devuelve sus palabras al cuadro para enviarlas en su lugar.
 
+### Interrumpir a tu primer oficial {#interrupt-your-first-mate}
+
+Si tu primer oficial parece atascado, detenlo tú.
+Mientras trabaja en tu mensaje, hay un botón cuadrado al final del cuadro de mensaje, justo antes del teléfono o del botón de enviar.
+Presiónalo, presiona ⌃C (Ctrl+C en Linux y Windows) en el cuadro de mensaje, o usa **Interrumpir a tu primer oficial** en la búsqueda de comandos.
+Se detiene en unos segundos y no deshace nada de lo que ya hizo, y lo que estabas escribiendo se queda.
+Tu mensaje muestra entonces **Interrumpido**, con **Reintentar** al lado, que se lo da otra vez a tu primer oficial.
+Cuando tu primer oficial lleva 3 minutos sin decir nada, una línea debajo del cuadro de mensaje lo indica, con un botón **Interrumpir**.
+
 ### Agregar imágenes y archivos {#add-pictures-and-files}
 
 Arrastra archivos al cuadro de mensaje, o presiona **Agregar archivos**.
