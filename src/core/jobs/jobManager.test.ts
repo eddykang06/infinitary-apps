@@ -77,6 +77,41 @@ describe("JobManager (R2: the exit is the wake)", () => {
     expect(jobs.hasRunningJobs("t1")).toBe(false);
   });
 
+  // INF-18981: the client's call of a command that runs inside an environment is a run here, and
+  // the person's interrupt ends that call as it ends the client's own.
+  it("ends a command inside its limit when its caller gives it up, and leaves a job alone", async () => {
+    const { jobs } = manager();
+    const caller = new AbortController();
+    const command = "echo began; sleep 60";
+    const held = jobs.run({ ownerId: "t1", command, cwd: "/tmp", signal: caller.signal });
+    const job = await jobs.run({
+      ownerId: "t1",
+      command,
+      cwd: "/tmp",
+      background: true,
+      signal: caller.signal,
+    });
+    caller.abort();
+    expect(await held).toMatchObject({ kind: "done", exitCode: null });
+    expect(job.kind).toBe("job");
+    expect(jobs.runningJobCount("t1")).toBe(1);
+    jobs.disposeAll();
+  });
+
+  it("names the command as its owner wrote it, whatever its shell runs for it", async () => {
+    const { jobs } = manager();
+    const outcome = await jobs.run({
+      ownerId: "t1",
+      command: "make",
+      script: "cd / && pwd; sleep 60",
+      cwd: "/tmp",
+      background: true,
+    });
+    expect(outcome.kind).toBe("job");
+    expect(jobs.runningOutputs("t1").map((each) => each.command)).toEqual(["make"]);
+    jobs.disposeAll();
+  });
+
   it("on Windows with no Git Bash, answers that Git for Windows is needed and never runs the Linux subsystem's bash", async () => {
     // INF-1238 (D6): Pi's lookup falls back to the first bash.exe on the
     // search path, which at shell-pc is WSL's; these are its two answers there
