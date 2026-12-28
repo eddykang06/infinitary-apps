@@ -43,7 +43,10 @@ it("offers the interrupt at once on the captain's message, and takes it back as 
 
 it("offers it on any other turn only after 30 seconds, then until that turn ends", async () => {
   const f = app();
-  f.agent.notifyOp("[fm-op] the rigging report is in");
+  f.agent.notifyOp(
+    { facts: { kind: "scheduled", prompt: "check the harbor release", catchUp: false } },
+    "scheduled",
+  );
   await tick();
   const began = f.told.at(-1);
   expect(began?.offered).toBe(false);

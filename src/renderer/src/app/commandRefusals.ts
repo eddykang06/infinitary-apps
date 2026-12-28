@@ -80,6 +80,7 @@ export type RefusalState = Pick<
 > & { browserDisabled?: boolean } & Partial<
     Pick<
       ShellState,
+      | "firstmateTurn"
       | "replyNotes"
       | "letThroughCardIds"
       | "letThroughFocus"

@@ -58,6 +58,9 @@ const PUSHES: Record<Exclude<CorePushChannel, "inf:event">, ReadApi["onPush"]> =
   "inf:policy:worker": (_channel, listener) => window.infinitary.policy.onWorkerChange(listener),
   "inf:models:changed": (_channel, listener) =>
     window.infinitary.models.onChanged(() => listener({ ok: true })),
+  // The turn a window can interrupt: the store subscribes directly.
+  "inf:firstmate:turn": (_channel, listener) =>
+    window.infinitary.conversation.onTurn((turn) => listener({ turn })),
   "inf:cards": (_channel, listener) => window.infinitary.cards.onCards(listener),
   // One card's thread (cards-as-threads phase 1): no read names it - the
   // card layer subscribes directly, because a thread belongs to the card
