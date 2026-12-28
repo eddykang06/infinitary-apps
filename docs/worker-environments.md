@@ -77,8 +77,7 @@ A machine whose name has another owner's digest is never read, stopped or delete
   An older Tart cannot do the driver's way, nor start a paused Linux guest again, so there the driver claims neither and refuses both by name.
 - **Images.**
   A clone never deletes the person's other images to make room (`TART_NO_AUTO_PRUNE`).
-- **Two macOS guests.**
-  macOS runs at most two on one Mac, whichever program started them, so a third start fails as the provider's and may be tried again.
+- **Two macOS guests.** macOS runs at most two on one Mac, whichever program started them, so a third start fails as the provider's and may be tried again.
 
 ## In the app
 

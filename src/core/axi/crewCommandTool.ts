@@ -545,6 +545,7 @@ const SANDBOX_AND_CONTAINER = `${SANDBOXED}, and that sandbox cannot start a com
 const contained = (place: Place) => `Your shell runs in this task's own ${place}`;
 
 type Place = "container" | "virtual machine";
+// i18n-exempt: served to a crewmate's model in English
 const placeOf = (runtime: ContainerRuntime): Place =>
   isGuest(runtime) ? "virtual machine" : "container";
 
