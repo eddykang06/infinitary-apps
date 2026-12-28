@@ -3,7 +3,7 @@ import { SHARE_COMMAND } from "../../../src/shared/listingShare";
 import type { ScriptedCall } from "../../helpers/scriptedCalls";
 import { shellJobsRunning } from "../browserScript";
 import type { Scenario, ScenarioAnswer } from "../mockProvider";
-import { calledTool, onlyToolPictures, sinceLastAsked, sinceLastUser } from "../providerRequest";
+import { calledTool, sinceLastUser } from "../providerRequest";
 
 /**
  * The crewmate of a share started from Settings (docs/listing-share.md).
@@ -86,7 +86,7 @@ export const shareItem: Scenario =
     // An answer past the shell's limit is kept for the task's next share command, which reads it.
     const late = (one: string) =>
       /running: (?:draft|list|status|withdraw)|is still running, so this/.test(one);
-    const said = sinceLastAsked(body, onlyToolPictures).results;
+    const said = sinceLastUser(body).results;
     if (late(said.at(-1) ?? "")) return bash(`${SHARE_COMMAND} status`);
     // A panel's copy is drawn before it is drafted, which the steps below do not count.
     const results = said.filter((one) => !late(one));
