@@ -81,6 +81,7 @@ class SettingsPagesJourney : TalkJourney() {
         rowSays("runbooks", "$on on\u2003${books.length() - on} off")
         rowSays("usage", "19.00M tokens\u2003Last 30 days")
         rowSays("automation", "1 active\u20031 paused")
+        rowSays("community", "Runbooks and panels people share")
         settingsToTop()
         appearances("settings-pages", By.res("settings-computer"), "the Settings list")
         fact("The script ran in the sandbox where the system offers it, and in the web view otherwise") { engine() }
@@ -528,7 +529,7 @@ class SettingsPagesJourney : TalkJourney() {
         val clock = By.res("community-item-tokyo-clock")
         val addRecap = By.res("community-add-evening-recap")
         fact("A shared runbook names its author, its version and what it does, over the panels") {
-            for (words in listOf("Evening recap", "by ana-r · v1.0.0", "Gathers what each task did today into one evening note.")) {
+            for (words in listOf("Evening recap", "by ana-r\u2003v1.0.0", "Gathers what each task did today into one evening note.")) {
                 requireWordsIn(recap, words, whole = false)
             }
             settingsToTop()

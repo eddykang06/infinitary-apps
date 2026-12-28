@@ -367,7 +367,7 @@ test("the phone's Settings pages say what the computer holds, in the computer's 
           {
             id: PHONE_SHARED.recap,
             name: "Evening recap",
-            by: "by ana-r · v1.0.0",
+            by: "by ana-r\u2003v1.0.0",
             description: "Gathers what each task did today into one evening note.",
             add: { label: "Add", name: "Add Evening recap" },
           },

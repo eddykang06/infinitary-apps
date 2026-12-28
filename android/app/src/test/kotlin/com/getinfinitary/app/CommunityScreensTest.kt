@@ -101,7 +101,7 @@ private val SHARED_PAGE = """
           {
             "id": "standup-notes",
             "name": "Standup notes",
-            "by": "by ana-r · v1.0.0",
+            "by": "by ana-r\u2003v1.0.0",
             "description": "Gathers what each task did yesterday into one morning note.",
             "add": {
               "label": "Add",
@@ -117,14 +117,14 @@ private val SHARED_PAGE = """
           {
             "id": "tokyo-clock",
             "name": "Tokyo clock",
-            "by": "by ana-r · v1.0.0",
+            "by": "by ana-r\u2003v1.0.0",
             "description": "The time in Tokyo, in one quiet line.",
             "state": "Added"
           },
           {
             "id": "world-clocks",
             "name": "World clocks",
-            "by": "by ana-r · v1.0.0",
+            "by": "by ana-r\u2003v1.0.0",
             "description": "Four cities in one row.",
             "add": {
               "label": "Add",
