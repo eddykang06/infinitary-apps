@@ -751,8 +751,8 @@ export function forgeSignInCard(
 }
 
 /**
- * The Firstmate's own quiet card (P4 extension): a note, whose Interrupt
- * ends the turn `turnId` names and no later one. The app never ends the turn
+ * The Firstmate's own quiet card (P4 extension): it ranks as a note, and its
+ * Interrupt ends the turn `turnId` names and no later one. The app never ends the turn
  * by itself, so no word of it may promise that.
  */
 export function firstmateQuietCard(body: string, turnId?: string): HostCard {
