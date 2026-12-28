@@ -201,7 +201,7 @@
     {
       "name": "environments",
       "path": "src/core/environments",
-      "about": "The containers of this computer's tasks, each opened through a driver held to the standard's rules",
+      "about": "The containers and cloud machines of this computer's tasks, each opened through a driver held to the standard's rules",
       "group": "A crewmate's reach"
     },
     {
@@ -483,7 +483,11 @@
     {
       "name": "worker environments",
       "path": "worker-environments",
-      "about": "The draft standard, its container driver and its check kit"
+      "about": "The draft standard, its container and cloud drivers and its check kit"
+    },
+    {
+      "name": "cloud sandbox providers",
+      "about": "E2B, boat.dev and Agent37, whose machines run a task's commands on the person's own account"
     }
   ],
   "links": [
@@ -3508,6 +3512,26 @@
       "why": "keeps a link out of what crosses between a container and the task's folders"
     },
     {
+      "from": "environments",
+      "to": "cloud sandbox providers",
+      "why": "rents a task's machine within the project's limit and lease, and destroys it"
+    },
+    {
+      "from": "environments",
+      "to": "integrations",
+      "why": "takes the way the app keeps its own services' keys"
+    },
+    {
+      "from": "environments",
+      "to": "secrets",
+      "why": "keeps each cloud provider's key, and reads it only for that provider's requests"
+    },
+    {
+      "from": "environments",
+      "to": "storage",
+      "why": "keeps what a project may spend at a provider, and what each machine there costs"
+    },
+    {
       "from": "pi",
       "to": "worker environments",
       "why": "runs a crewmate's file tools where its working copy is"
@@ -3539,6 +3563,62 @@
     }
   ],
   "machines": [
+    {
+      "name": "a cloud machine",
+      "in": "environments",
+      "about": "One task's machine at E2B, boat.dev or Agent37",
+      "states": ["running", "work home", "stopped", "destroyed"],
+      "moves": [
+        {
+          "from": "running",
+          "to": "work home",
+          "why": "nothing worked in it for almost a lease, so its commits and files come home",
+          "by": "environments"
+        },
+        {
+          "from": "work home",
+          "to": "running",
+          "why": "a command of the crewmate's works in it again",
+          "by": "environments"
+        },
+        {
+          "from": "work home",
+          "to": "stopped",
+          "why": "its lease ends by the provider's own clock",
+          "by": "cloud sandbox providers"
+        },
+        {
+          "from": "running",
+          "to": "stopped",
+          "why": "its lease ends while the app is closed or the limit has no room",
+          "by": "cloud sandbox providers"
+        },
+        {
+          "from": "stopped",
+          "to": "running",
+          "why": "a command starts it again, within the limit",
+          "by": "environments"
+        },
+        {
+          "from": "running",
+          "to": "destroyed",
+          "why": "its task closes, once what only it holds is home",
+          "by": "environments"
+        },
+        {
+          "from": "work home",
+          "to": "destroyed",
+          "why": "its task closes",
+          "by": "environments"
+        },
+        {
+          "from": "stopped",
+          "to": "destroyed",
+          "why": "its task closes, or the app's next start finds the close did not reach it",
+          "by": "environments"
+        }
+      ]
+    },
     {
       "name": "Mac file change service restart offer",
       "in": "placed",

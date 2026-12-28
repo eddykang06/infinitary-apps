@@ -375,10 +375,12 @@ The numbered checks:
 The named checks hold the six rules, the exec face's promises, files over exec, and the start of a stopped environment.
 An optional capability is checked whenever a driver claims it, and reported as not claimed otherwise.
 
-## The driver in this folder
+## The drivers in this folder
+
+### Containers
 
 [`drivers/container`](drivers/container/main.ts) drives the `docker`, `podman` and Apple `container` command lines.
-It needs Node 24 and no package.
+Both drivers need Node 24 and no package.
 
 | | Docker and Podman | Apple container |
 | --- | --- | --- |
@@ -398,6 +400,29 @@ It keeps one small folder for each id it has seen, under `WORKENV_DRIVER_STATE` 
 That record is how a retired id stays retired, so every process that drives one runtime must share it.
 
 It refuses to pass a variable whose name the runtime's own program reads, such as `PATH`, `HOME` or `DOCKER_HOST`.
+
+### Cloud providers
+
+[`drivers/cloud`](drivers/cloud/main.ts) drives [E2B](https://e2b.dev), [boat.dev](https://boat.dev) and [Agent37](https://agent37.com), and says that every environment there is paid.
+`--provider` names one, and its key is read from a variable.
+
+| | E2B | boat.dev | Agent37 |
+| --- | --- | --- | --- |
+| Key | `E2B_API_KEY` | `BOAT_API_KEY` | `AGENT37_API_KEY` |
+| Isolation | `vm` | `vm` | `container` |
+| Exec face over | its process stream | SSH | SSH over a WebSocket |
+| Who ends a lease | the provider | the provider | a program inside, and then the provider's sleep |
+
+A stopped environment keeps its files and starts again.
+The network is `open`, the workspace is `inside`, and a size is met by the smallest the provider sells that holds it.
+An environment starts from a `template` the provider has, and the driver installs nothing.
+
+The key goes to the provider alone.
+It is in no program the driver starts, in nothing inside and in no error.
+A command and its variables travel on the stream's input, so neither is on a command line or in what a provider keeps of the commands it started.
+For SSH the driver makes a key of its own, reads none of the person's settings or keys, and checks each machine's host key.
+
+`WORKENV_CLOUD_ADDRESS` names one address that answers in the provider's place, for a run without an account.
 
 ## Security considerations
 

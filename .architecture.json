@@ -101,7 +101,7 @@
     {
       "name": "worker environments",
       "path": "worker-environments",
-      "about": "The draft standard for the places workers run, its container driver and its check kit"
+      "about": "The draft standard for the places workers run, its container and cloud drivers and its check kit"
     }
   ],
   "outside": [
@@ -148,6 +148,10 @@
     {
       "name": "Installed browsers",
       "about": "Google Chrome first, then Microsoft Edge, before the built-in engine"
+    },
+    {
+      "name": "cloud sandbox providers",
+      "about": "E2B, boat.dev and Agent37, whose machines run a task's commands on the person's own account"
     },
     {
       "name": "push relay",
@@ -486,13 +490,18 @@
       "from": "worker environments",
       "to": "container runtimes",
       "why": "creates, runs commands in and removes containers"
+    },
+    {
+      "from": "worker environments",
+      "to": "cloud sandbox providers",
+      "why": "creates, renews, runs commands in and deletes machines there"
     }
   ],
   "machines": [
     {
       "name": "an environment",
       "in": "worker environments",
-      "about": "One container a driver made for a caller's id",
+      "about": "One container or cloud machine a driver made for a caller's id",
       "states": ["creating", "ready", "failed", "stopped", "destroyed"],
       "moves": [
         {
@@ -518,6 +527,12 @@
           "to": "stopped",
           "why": "its lease ran out or its container ended",
           "by": "container runtimes"
+        },
+        {
+          "from": "stopped",
+          "to": "ready",
+          "why": "its owner starts it again, where the driver keeps its files",
+          "by": "core"
         },
         {
           "from": "ready",
