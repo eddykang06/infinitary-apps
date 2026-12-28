@@ -931,12 +931,23 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
       const s = get();
       if (changesOff(s.thisMac)) return;
       const back = cardsPutAside(s);
+      if (back.length === 0) return;
+      const ids = new Set(back.map((card) => card.id));
+      const brought: Promise<boolean>[] = [];
       pressTogether(() => {
-        for (const card of back) void bringBack(set, card.id);
+        for (const id of ids) brought.push(bringBack(set, id));
       });
       // Several cards come back at once, so the list view rests on its list again.
-      if (back.length > 0 && get().cardView === "list" && stackOf(get()).length >= LIST_LEAST)
-        set({ listOpen: false });
+      const rest = () => {
+        if (get().cardView === "list" && stackOf(get()).length >= LIST_LEAST)
+          set({ listOpen: false });
+      };
+      if (get().cards.some((card) => ids.has(card.id) && !card.minimized)) rest();
+      else
+        void Promise.all(brought)
+          .then(() => readCardsAgain(get))
+          .catch(() => {})
+          .then(rest);
     },
     prevCard: () => set((s) => pageTo(s, -1)),
     nextCard: () => set((s) => pageTo(s, 1)),

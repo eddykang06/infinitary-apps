@@ -22,7 +22,6 @@ import {
   type ThreadLine,
 } from "./pressLedger";
 import { heldEntryId, reconcileStack, shownEntry, stackOf } from "./stack";
-import { holdOf } from "./stackActions";
 import type { ShellGet, ShellSet, ShellState } from "./store";
 import { typingInShownCard } from "./typingInCard";
 
@@ -165,7 +164,16 @@ function keptFor(s: ShellState, homeCards: readonly Card[]): Partial<ShellState>
   };
 }
 
-export function predictionSlice(set: ShellSet, get: ShellGet): PredictionSlice {
+/**
+ * `holdOf` is handed in, not imported: the project focus it reads reaches the
+ * store, which reads this file as it is built, so an import here would stop
+ * every module that loads this file before the store.
+ */
+export function predictionSlice(
+  set: ShellSet,
+  get: ShellGet,
+  holdOf: (s: ShellState) => (card: Card) => boolean,
+): PredictionSlice {
   const homeOf = (s: ShellState, heard: Heard = {}): HomeLists => ({
     cards: heard.cards ?? homeCardsOf(s),
     threads: {
