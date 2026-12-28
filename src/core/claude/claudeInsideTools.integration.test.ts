@@ -369,7 +369,7 @@ describe.skipIf(process.platform === "win32")("a Claude crewmate with its work i
       }),
     );
     crew.put(crew.inside(join(crew.cwd, ".claude/skills/press/SKILL.md")), "The skill inside\n");
-    const secret = join(crew.root, "secret.txt");
+    const secret = join(crew.root, "tasks/secret.txt");
     crew.put(secret, "not for the crewmate");
     const [picture, notebook, job, , other] = await crew.calls([
       ["Read", { file_path: join(crew.cwd, "shot.png") }],

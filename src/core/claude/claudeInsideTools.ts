@@ -312,7 +312,7 @@ export class ClaudeInsideTools {
       throw refused(
         `Found ${found.count} matches of the string to replace, but replace_all is false. To replace all occurrences, set replace_all to true. To replace only one occurrence, please provide more context to uniquely identify the instance.\nString: ${old}`,
       );
-    await this.#put(agent, path, text.split(found.old).join(found.fresh));
+    await this.#put(agent, path, text.split(goneWithLine(text, found)).join(found.fresh));
     return answer(
       text,
       all
@@ -606,6 +606,12 @@ function findIn(
     return { old: actual, fresh: to, count: text.split(actual).length - 1 };
   }
   return undefined;
+}
+
+/** Words replaced by nothing take the end of their line with them, as the client's own Edit has it. */
+function goneWithLine(text: string, { old, fresh }: { old: string; fresh: string }): string {
+  if (fresh !== "" || old.endsWith("\n")) return old;
+  return ["\n", "\r\n"].map((end) => old + end).find((line) => text.includes(line)) ?? old;
 }
 
 /** The tools of a session whose working copy is inside an environment, or none for any other. */
