@@ -349,7 +349,6 @@ export class CloudDriver {
       await this.#refuseDestroyed(id);
       throw error;
     }
-    if ((await this.#ledger.marked(id, "destroyed")) !== undefined) await this.#remove(found);
     return this.get(id);
   }
 
