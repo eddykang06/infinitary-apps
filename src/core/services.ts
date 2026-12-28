@@ -1143,7 +1143,7 @@ async function buildServices(
     },
   });
   sweepAtBoot({ supervisor, workspace, now: ticker.now, version: host.app.version });
-  sweepHomeContainers({ environments, tasks, homeData: paths.userData });
+  void sweepHomeContainers({ environments, tasks, homeData: paths.userData });
   // What a closed task left on disk goes on its owners' clocks (docs/task-retention.md).
   const keptFiles = startHomeTaskFiles(homeDevices, homeName, supervisor, jobs, {
     paths,

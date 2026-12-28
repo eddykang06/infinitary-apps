@@ -24,7 +24,7 @@ import {
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { ContainerDriver } from "../../../worker-environments/drivers/container/driver.ts";
 import { carryServices } from "../../../worker-environments/lib/carry.ts";
-import { endJoinedContainers } from "../homeMove/joinedContainers";
+import { sweepHomeContainers } from "../homeMove/joinedContainers";
 import { configureGitRoute } from "../hostEnv";
 import { LoadLine } from "../placed/loadLine";
 import { readProcesses } from "../placed/processResources";
@@ -436,15 +436,23 @@ const QUIET = {
 } as const;
 
 describe.skipIf(process.platform === "win32")("a question to a runtime at quit", () => {
-  // As podman does for its version: each stand-in starts another program and waits for it before it
-  // answers. Its first `answered` questions it answers at once, as `podman info --format json` does.
+  // One answer for both runtimes' info, one container for `ps`, and an inspect of one the app did not make.
+  const ANSWERS = {
+    info: '{"OSType":"linux","Architecture":"arm64","NCPU":4,"MemTotal":8589934592,"host":{"arch":"arm64","cpus":4,"memTotal":8589934592,"cgroupControllers":[]}}',
+    ps: "4c01db0b339c",
+    inspect:
+      '[{"Id":"4c01db0b339c","Config":{"Labels":{}},"State":{"Running":true,"StartedAt":"2026-12-27T08:00:00Z"}}]',
+  };
+  // As podman does for its version: a stand-in starts another program and waits for it before it
+  // answers. The first `answered` questions, over every runtime, it answers at once.
   const standIn = (runtime: "docker" | "podman", answered = 0) => {
     const bin = join(root, "bin");
     mkdirSync(bin, { recursive: true });
-    const info = '{"host":{"arch":"arm64","cpus":4,"memTotal":8589934592,"cgroupControllers":[]}}';
+    for (const [question, answer] of Object.entries(ANSWERS))
+      writeFileSync(join(bin, `${question}.txt`), answer);
     const script = `#!/bin/sh
-echo "$1" >>"${join(root, runtime)}"
-[ "$(wc -l <"${join(root, runtime)}")" -le ${answered} ] && { echo '${info}'; exit; }
+echo "${runtime} $1" >>"${join(root, "asked")}"
+[ "$(wc -l <"${join(root, "asked")}")" -le ${answered} ] && exec cat "${bin}/$1.txt"
 sleep 60 &
 echo "$$ $!" >>"${join(root, "pids")}"
 wait
@@ -453,10 +461,7 @@ wait
     chmodSync(join(bin, runtime), 0o755);
     vi.stubEnv("PATH", `${bin}:${process.env.PATH ?? ""}`);
   };
-  const asked = (runtime: "docker" | "podman") => {
-    const file = join(root, runtime);
-    return existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [];
-  };
+  const asked = () => readFileSync(join(root, "asked"), "utf8").trim().split("\n");
   const running = () =>
     existsSync(join(root, "pids"))
       ? readFileSync(join(root, "pids"), "utf8")
@@ -493,39 +498,34 @@ wait
     expect((await Promise.all(facts)).map(({ state }) => state)).toEqual(["stopped", "stopped"]);
   }, 20_000);
 
-  // The review of that fix: a sweep asks a ready runtime again, through the host it keeps.
-  it("ends a sweep's second question", async () => {
-    standIn("podman", 1);
-    const dataDir = join(root, "data");
-    used(dataDir, "podman");
-    const own = profile(dataDir);
-    const swept = own.sweep(() => true).catch(() => "cut");
-    await vi.waitFor(() => expect(running()).toHaveLength(2), { timeout: 10_000 });
-    expect(asked("podman")).toEqual(["info", "info"]);
-    own.dispose();
-    await vi.waitFor(() => expect(running()).toEqual([]), { timeout: 5_000 });
-    expect(await swept).toBe("cut");
-  }, 20_000);
-
-  // The same review: a sweep cut at one runtime went on to ask the next, and then the containers of
-  // the work service this home took over.
-  it("starts no question once a sweep of two runtimes is cut at its first", async () => {
-    standIn("docker");
-    standIn("podman");
-    const dataDir = join(root, "data");
-    used(dataDir, "docker", "podman");
-    used(join(dataDir, "work"), "podman");
-    const own = profile(dataDir);
-    const swept = own.sweep(() => true);
-    await vi.waitFor(() => expect(running()).toHaveLength(2), { timeout: 10_000 });
-    own.dispose();
-    expect(await swept).toEqual(["docker", "podman"]);
-    await endJoinedContainers({ homeData: dataDir, log: () => {}, signal: own.quitting });
-    await runtimeFactUntil(own.quitting)("podman");
-    expect(asked("docker")).toEqual(["info"]);
-    expect(asked("podman")).toEqual([]);
-    await vi.waitFor(() => expect(running()).toEqual([]), { timeout: 5_000 });
-  }, 20_000);
+  // The review of that fix found a quit missed at the sweep's second question, and the next runtime
+  // and the taken-over work service's containers asked after a quit at its first.
+  const SWEEP = ["docker", "podman", "podman"].flatMap((runtime) =>
+    ["info", "info", "ps", "inspect"].map((question) => `${runtime} ${question}`),
+  );
+  it.each(SWEEP.map((question, at) => ({ question, at })))(
+    "leaves none running and starts none when the start's sweep is cut at question $at, $question",
+    async ({ at }) => {
+      standIn("docker", at);
+      standIn("podman", at);
+      const homeData = join(root, "data");
+      used(homeData, "docker", "podman");
+      used(join(homeData, "work"), "podman");
+      const own = profile(homeData);
+      const swept = sweepHomeContainers({
+        environments: own,
+        tasks: { get: () => undefined },
+        homeData,
+      });
+      await vi.waitFor(() => expect(running()).toHaveLength(2), { timeout: 10_000 });
+      own.dispose();
+      await swept;
+      expect((await runtimeFactUntil(own.quitting)("podman")).state).toBe("stopped");
+      await vi.waitFor(() => expect(running()).toEqual([]), { timeout: 5_000 });
+      expect(asked()).toEqual(SWEEP.slice(0, at + 1));
+    },
+    20_000,
+  );
 
   // A computer removed from its first mate clears its containers after its own work has stopped.
   it("still asks for a profile's last containers after that profile's quit", async () => {

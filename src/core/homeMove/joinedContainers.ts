@@ -25,9 +25,9 @@ export function sweepHomeContainers(options: {
   environments: Pick<TaskEnvironments, "sweep" | "quitting">;
   tasks: Pick<TaskService, "get">;
   homeData: string;
-}): void {
+}): Promise<void> {
   const { environments, tasks, homeData } = options;
-  void environments
+  return environments
     .sweep((taskId) => {
       const status = tasks.get(taskId)?.status;
       return status === "open" || status === "active";
