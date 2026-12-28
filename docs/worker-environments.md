@@ -68,6 +68,7 @@ On Linux, Podman tests its store in the person's home as it answers and,
 ended by force there,
 can leave a folder a plain delete cannot remove,
 so the quit gives it up to ten seconds to finish and only then ends it (`Questions`).
+The quit leaves `catatonit -P` running: any Podman command starts it, and the person's other Podman commands share it.
 The personal workspace, a folder repair and a reader of unsafe data never have a container.
 
 ### What is inside and what stays out
