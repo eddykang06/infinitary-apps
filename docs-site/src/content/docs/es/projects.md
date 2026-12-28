@@ -152,11 +152,26 @@ Tu tripulación nunca trabaja directamente en la carpeta de tu proyecto.
 Cada tripulante trabaja en su propia copia de trabajo de tu proyecto, en su propia rama.
 Tus archivos se quedan como están hasta que fusionas un cambio.
 
-En la página del proyecto, en **Configuración → Proyectos**, **Se ejecuta dentro de** elige dónde ejecuta tu tripulación sus comandos: **Copia de trabajo**, que es la opción predeterminada, o un contenedor local con **Docker**, **Podman** o **Apple container**.
+En la página del proyecto, en **Configuración → Proyectos**, **Se ejecuta dentro de** elige dónde ejecuta tu tripulación sus comandos: **Copia de trabajo**, que es la opción predeterminada, un contenedor local con **Docker**, **Podman** o **Apple container**, o un sandbox en la nube en **E2B**, **boat.dev** o **Agent37**.
 En un contenedor, los comandos llegan a la red y a la copia y las carpetas de la tarea, no a los demás archivos de tu computadora.
 Instala tú la app de contenedores y mantenla en marcha en cada computadora que ejecute las tareas del proyecto; si no, esas tareas no empiezan.
 Antigravity ejecuta sus comandos en la propia computadora, así que no toma tareas en un proyecto así.
 Una tarea ya iniciada se queda donde está cuando cambias esto.
+
+### Sandboxes en la nube {#cloud-sandboxes}
+
+Un sandbox en la nube ejecuta los comandos de tu tripulación en las computadoras de un proveedor, con tu propia cuenta allí.
+Cuando eliges un proveedor, Infinitary pide su clave de API, un límite mensual y cuánto sigue en marcha un sandbox sin uso.
+En cuanto lo permites, el código de este proyecto va allí, y el proveedor cobra a tu cuenta mientras un sandbox está en marcha.
+Infinitary pregunta una vez por cada proyecto y proveedor, y antes no envía nada allí.
+
+- **Límite mensual** es lo máximo que pueden costar los sandboxes de este proyecto en un mes calendario.
+  Cuenta los precios de lista del proveedor, así que no incluye impuestos ni otros cargos de tu cuenta.
+- **Se detiene tras** es cuánto sigue en marcha un sandbox después de que el tripulante trabajó en él por última vez.
+  Vuelve a empezar cuando el trabajo sigue, y se elimina cuando se cierra su tarea.
+
+La clave de API se queda en [Secretos](/es/secrets/), en la computadora donde vive tu primer oficial, así que esa computadora ejecuta estas tareas.
+Los modelos cuyas herramientas propias solo funcionan en la computadora, como los de Claude, no toman tareas allí.
 
 ## Centrarse en un proyecto {#focus-on-one-project}
 

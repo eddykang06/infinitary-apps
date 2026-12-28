@@ -100,6 +100,7 @@ Die Karte sagt genau, was es erhalten würde:
 - **Führt aus**: der genaue Befehl.
 - **Läuft in**: der eigene Container der Aufgabe, wenn ihre Befehle [in einem laufen](/de/projects/#working-copies).
   Das Programm startet dort, und andere Programme in diesem Container sind während des Laufs nicht vom Geheimnis abgeschirmt.
+  In einer [Cloud-Sandbox](/de/projects/#cloud-sandboxes) verlässt das Geheimnis deine Computer, deshalb fragt Infinitary jedes Mal, was auch immer du vorher erlaubt hast.
 - **Grund des Crewmitglieds**: der Grund des Crewmitglieds, in seinen eigenen Worten.
 
 **Alles, was überprüft wurde** listet auf, was Infinitary am Programm überprüft hat und was es nicht überprüfen konnte.

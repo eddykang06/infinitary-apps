@@ -152,11 +152,26 @@ Thủy thủ đoàn của bạn không bao giờ làm việc trực tiếp trong
 Mỗi thủy thủ làm việc trong bản sao làm việc riêng của dự án, trên nhánh riêng của mình.
 Các tệp của bạn giữ nguyên cho đến khi bạn gộp một thay đổi.
 
-Trên trang của dự án trong **Cài đặt → Dự án**, **Chạy trong** chọn nơi thủy thủ đoàn của bạn chạy các lệnh: **Bản sao làm việc**, là mặc định, hoặc một container cục bộ trên **Docker**, **Podman** hay **Apple container**.
+Trên trang của dự án trong **Cài đặt → Dự án**, **Chạy trong** chọn nơi thủy thủ đoàn của bạn chạy các lệnh: **Bản sao làm việc**, là mặc định, một container cục bộ trên **Docker**, **Podman** hay **Apple container**, hoặc một sandbox đám mây tại **E2B**, **boat.dev** hay **Agent37**.
 Trong container, lệnh truy cập được mạng cùng bản sao và thư mục riêng của tác vụ, không truy cập các tệp khác của máy tính của bạn.
 Hãy tự cài ứng dụng container và giữ nó chạy trên mỗi máy tính chạy tác vụ của dự án, nếu không các tác vụ đó sẽ không bắt đầu.
 Antigravity chạy các lệnh ngay trên máy tính, nên không nhận tác vụ trong dự án như vậy.
 Tác vụ đã bắt đầu vẫn ở nguyên chỗ khi bạn thay đổi mục này.
+
+### Sandbox đám mây {#cloud-sandboxes}
+
+Sandbox đám mây chạy các lệnh của thủy thủ đoàn trên máy tính của một nhà cung cấp, qua tài khoản của chính bạn ở đó.
+Khi bạn chọn một nhà cung cấp, Infinitary hỏi khóa API của nhà cung cấp đó, một giới hạn hằng tháng và một sandbox không dùng đến còn chạy bao lâu.
+Khi bạn cho phép, mã của dự án này được gửi đến đó, và nhà cung cấp tính tiền vào tài khoản của bạn trong lúc sandbox chạy.
+Infinitary hỏi một lần cho mỗi dự án và nhà cung cấp, và không gửi gì đến đó trước lúc ấy.
+
+- **Giới hạn hằng tháng** là mức tối đa mà các sandbox của dự án này có thể tốn trong một tháng dương lịch.
+  Mức này tính theo giá niêm yết của nhà cung cấp, nên không gồm thuế và các khoản phí khác trên tài khoản của bạn.
+- **Dừng sau** là thời gian một sandbox còn chạy sau lần cuối thành viên thủy thủ đoàn làm việc trong đó.
+  Nó chạy lại khi công việc tiếp tục, và bị xóa khi tác vụ của nó đóng.
+
+Khóa API ở lại trong [Bí mật](/vi/secrets/) trên máy tính nơi thuyền phó của bạn sống, nên máy tính đó chạy các tác vụ này.
+Những mô hình có công cụ riêng chỉ chạy trên máy tính, như của Claude, không nhận tác vụ ở đó.
 
 ## Tập trung vào một dự án {#focus-on-one-project}
 

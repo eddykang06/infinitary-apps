@@ -100,6 +100,7 @@ The card says exactly what would receive it:
 - **Runs**: the exact command.
 - **Runs inside**: the task's own container, when its commands [run in one](/projects/#working-copies).
   The program starts there, and other programs in that container are not kept from the secret while it runs.
+  In a [cloud sandbox](/projects/#cloud-sandboxes) the secret leaves your computers, so Infinitary asks every time, whatever you allowed before.
 - **Crewmate's reason**: the crewmate's reason, in its own words.
 
 **Everything that was checked** lists what Infinitary checked about the program, and what it could not check.

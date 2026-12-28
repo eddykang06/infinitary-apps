@@ -152,11 +152,26 @@ Sua tripulação nunca trabalha direto na pasta do seu projeto.
 Cada tripulante trabalha na própria cópia de trabalho do seu projeto, no próprio branch.
 Seus arquivos ficam como estão até você mesclar uma mudança.
 
-Na página do projeto em **Ajustes → Projetos**, **Roda dentro de** escolhe onde sua tripulação roda os comandos: **Cópia de trabalho**, que é o padrão, ou um contêiner local com **Docker**, **Podman** ou **Apple container**.
+Na página do projeto em **Ajustes → Projetos**, **Roda dentro de** escolhe onde sua tripulação roda os comandos: **Cópia de trabalho**, que é o padrão, um contêiner local com **Docker**, **Podman** ou **Apple container**, ou um sandbox na nuvem em **E2B**, **boat.dev** ou **Agent37**.
 Em um contêiner, os comandos alcançam a rede e a cópia e as pastas da própria tarefa, não os outros arquivos do seu computador.
 Instale o app de contêineres por conta própria e deixe-o aberto em cada computador que roda as tarefas do projeto, ou essas tarefas não começam.
 O Antigravity roda os comandos no próprio computador, então não assume tarefas em um projeto assim.
 Uma tarefa já iniciada fica onde está quando você muda isso.
+
+### Sandboxes na nuvem {#cloud-sandboxes}
+
+Um sandbox na nuvem roda os comandos da sua tripulação nos computadores de um provedor, pela sua própria conta lá.
+Quando você escolhe um provedor, o Infinitary pede a chave de API dele, um limite mensal e por quanto tempo um sandbox sem uso continua rodando.
+Assim que você permite, o código deste projeto vai para lá, e o provedor cobra da sua conta enquanto um sandbox roda.
+O Infinitary pergunta uma vez por projeto e provedor, e não envia nada para lá antes disso.
+
+- **Limite mensal** é o máximo que os sandboxes deste projeto podem custar em um mês do calendário.
+  Ele conta os preços de tabela do provedor, então impostos e outras cobranças da sua conta ficam de fora.
+- **Para depois de** é por quanto tempo um sandbox continua rodando depois que o tripulante trabalhou nele pela última vez.
+  Ele volta a rodar quando o trabalho continua, e é excluído quando a tarefa é fechada.
+
+A chave de API fica em [Segredos](/pt-br/secrets/), no computador onde seu imediato mora, então é esse computador que roda essas tarefas.
+Modelos cujas ferramentas próprias funcionam só no computador, como os do Claude, não pegam tarefas lá.
 
 ## Focar em um projeto {#focus-on-one-project}
 

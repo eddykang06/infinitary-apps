@@ -152,11 +152,26 @@ Your crew never works in your project's folder directly.
 Each crewmate works in its own working copy of your project, on its own branch.
 Your files stay as they are until you merge a change.
 
-On the project's page in **Settings → Projects**, **Runs in** chooses where your crew runs its commands: **Working copy**, which is the default, or a local container on **Docker**, **Podman** or **Apple container**.
+On the project's page in **Settings → Projects**, **Runs in** chooses where your crew runs its commands: **Working copy**, which is the default, a local container on **Docker**, **Podman** or **Apple container**, or a cloud sandbox at **E2B**, **boat.dev** or **Agent37**.
 In a container, commands reach the network and the task's own copy and folders, not your computer's other files.
 Install the container app yourself and keep it running on each computer that runs the project's tasks, or those tasks do not start.
 Antigravity runs its commands on the computer itself, so it takes no tasks in such a project.
 A task that has started stays where it is when you change this.
+
+### Cloud sandboxes
+
+A cloud sandbox runs your crew's commands on a provider's computers, through your own account there.
+When you choose a provider, Infinitary asks for its API key, a monthly limit and how long an idle sandbox runs on.
+Once you allow it, this project's code goes there, and the provider charges your account while a sandbox runs.
+Infinitary asks once for each project and provider, and sends nothing there before.
+
+- **Monthly limit** is the most this project's sandboxes may cost in one calendar month.
+  It counts the provider's list prices, so taxes and other charges on your account are not in it.
+- **Stops after** is how long a sandbox runs on after the crewmate last worked in it.
+  It starts again when the work goes on, and it is deleted when its task closes.
+
+The API key stays in [Secrets](/secrets/) on the computer where your first mate lives, so that computer runs these tasks.
+Models whose own tools work only on the computer, such as Claude's, take no tasks there.
 
 ## Focus on one project
 

@@ -152,11 +152,26 @@ Deine Crew arbeitet nie direkt im Ordner deines Projekts.
 Jedes Crewmitglied arbeitet in seiner eigenen Arbeitskopie deines Projekts, auf seinem eigenen Branch.
 Deine Dateien bleiben unverändert, bis du eine Änderung zusammenführst.
 
-Auf der Seite des Projekts in **Einstellungen → Projekte** legt **Läuft in** fest, wo deine Crew ihre Befehle ausführt: **Arbeitskopie**, die Voreinstellung, oder ein lokaler Container mit **Docker**, **Podman** oder **Apple container**.
+Auf der Seite des Projekts in **Einstellungen → Projekte** legt **Läuft in** fest, wo deine Crew ihre Befehle ausführt: **Arbeitskopie**, die Voreinstellung, ein lokaler Container mit **Docker**, **Podman** oder **Apple container** oder eine Cloud-Sandbox bei **E2B**, **boat.dev** oder **Agent37**.
 In einem Container erreichen Befehle das Netzwerk sowie die eigene Kopie und die Ordner der Aufgabe, nicht die anderen Dateien deines Computers.
 Installiere die Container-App selbst und lass sie auf jedem Computer laufen, der Aufgaben des Projekts ausführt, sonst starten diese Aufgaben nicht.
 Antigravity führt seine Befehle auf dem Computer selbst aus und übernimmt deshalb in einem solchen Projekt keine Aufgaben.
 Eine bereits gestartete Aufgabe bleibt, wo sie ist, wenn du das änderst.
+
+### Cloud-Sandboxes {#cloud-sandboxes}
+
+Eine Cloud-Sandbox führt die Befehle deiner Crew auf den Computern eines Anbieters aus, über dein eigenes Konto dort.
+Wenn du einen Anbieter wählst, fragt Infinitary nach seinem API-Schlüssel, einem Monatslimit und danach, wie lange eine ungenutzte Sandbox weiterläuft.
+Sobald du es erlaubst, geht der Code dieses Projekts dorthin, und der Anbieter belastet dein Konto, solange eine Sandbox läuft.
+Infinitary fragt einmal je Projekt und Anbieter und sendet vorher nichts dorthin.
+
+- **Monatslimit** ist der Betrag, den die Sandboxes dieses Projekts in einem Kalendermonat höchstens kosten dürfen.
+  Es rechnet mit den Listenpreisen des Anbieters; Steuern und andere Kosten auf deinem Konto sind nicht enthalten.
+- **Hält an nach** ist die Zeit, die eine Sandbox weiterläuft, nachdem das Crewmitglied zuletzt darin gearbeitet hat.
+  Sie startet wieder, wenn die Arbeit weitergeht, und wird gelöscht, wenn ihre Aufgabe abgeschlossen ist.
+
+Der API-Schlüssel bleibt in [Geheimnisse](/de/secrets/) auf dem Computer, auf dem dein erster Offizier lebt, deshalb führt dieser Computer diese Aufgaben aus.
+Modelle, deren eigene Werkzeuge nur auf dem Computer funktionieren, wie die von Claude, übernehmen dort keine Aufgaben.
 
 ## Auf ein Projekt konzentrieren {#focus-on-one-project}
 
