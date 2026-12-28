@@ -30,15 +30,22 @@ const DRAFT = "Then check the release notes";
 
 test("the message box interrupts the turn the first mate runs, keeps the draft, and offers the message again", async () => {
   const bridge = fakeBridge(subscribed(freshHome()));
-  const waiting: LastTurn = {
+  const sentAt = Date.now() - 200_000;
+  let reply: LastTurn["reply"] = null;
+  // The message as the core keeps it, for the strip's line and for its page of the conversation.
+  const lastTurn = (): LastTurn => ({
     askId: "ask-1",
-    sentAt: Date.now() - 200_000,
+    sentAt,
     you: "Check the release branch",
-    reply: null,
+    reply,
     previous: null,
-  };
+  });
+  bridge.answer("inf:conversation:thread", () => ({
+    rounds: [{ kind: "message", id: "ask-1", at: sentAt, you: "Check the release branch", reply }],
+    more: false,
+  }));
   bridge.answer("inf:call:shown", { shown: true });
-  bridge.answer("inf:conversation:last-turn", waiting);
+  bridge.answer("inf:conversation:last-turn", lastTurn);
   bridge.answer("inf:conversation:state", { busy: true });
   bridge.answer("inf:firstmate:interrupt", { outcome: "interrupted" });
   bridge.answer("inf:firstmate:try-again", { outcome: "trying" });
@@ -99,10 +106,7 @@ test("the message box interrupts the turn the first mate runs, keeps the draft, 
   expect(bridge.requests("inf:firstmate:interrupt")).toHaveLength(1);
 
   // Section: once over, the message says Interrupted, and Try again puts it back.
-  bridge.answer("inf:conversation:last-turn", {
-    ...waiting,
-    reply: { text: "Interrupted", interrupted: true },
-  });
+  reply = { text: "Interrupted", interrupted: true };
   bridge.answer("inf:conversation:state", { busy: false, turn: null });
   tell(null);
   bridge.push("inf:event", { type: "firstmate_state", busy: false });
