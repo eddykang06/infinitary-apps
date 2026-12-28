@@ -1,7 +1,10 @@
 import { providerEntersContainers } from "@shared/providers";
 import { servedProviderOf } from "@shared/quota";
 import { type ContainerRuntime, RUNTIME_NAMES, type RuntimeFact } from "@shared/runsIn";
-import { RUNTIMES } from "../../../worker-environments/drivers/container/runtimes.ts";
+import {
+  type Questions,
+  RUNTIMES,
+} from "../../../worker-environments/drivers/container/runtimes.ts";
 import { type SaidPart, saidPart } from "../../shared/i18n/said";
 import { SaidError } from "../../shared/i18n/saidError";
 import { hostEnv } from "../hostEnv";
@@ -14,7 +17,7 @@ export const FACT_MS = 10_000;
 /**
  * What a container runtime of this computer says of itself now. Podman's first
  * answer in a home makes its store there, so a late one is left to finish: ended
- * each time, it would never be ready. Only the signal `ask` holds ends it.
+ * each time, it would never be ready. Only the end of the `Questions` it is among ends it.
  */
 export async function runtimeFact(
   runtime: ContainerRuntime,
@@ -41,11 +44,11 @@ export async function runtimeFact(
 /** How a caller asks a runtime of this computer how it is. */
 export type RuntimeAsk = (runtime: ContainerRuntime) => Promise<RuntimeFact>;
 
-/** Asks the runtimes here with no containers at hand, until `quit` ends every question and lets none start. */
-export const runtimeFactUntil =
-  (quit: AbortSignal): RuntimeAsk =>
+/** Asks the runtimes here with no containers at hand, among `questions`. */
+export const runtimeFactAmong =
+  (questions: Questions): RuntimeAsk =>
   (runtime) =>
-    runtimeFact(runtime, () => RUNTIMES[runtime](() => hostEnv(), quit).host());
+    runtimeFact(runtime, () => RUNTIMES[runtime](() => hostEnv(), questions).host());
 
 /**
  * Refuses a task a container cannot hold, before anything of it is made: a

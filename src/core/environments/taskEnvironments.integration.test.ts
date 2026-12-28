@@ -23,6 +23,7 @@ import {
 } from "../../../tests/helpers/containersHere";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { ContainerDriver } from "../../../worker-environments/drivers/container/driver.ts";
+import { Questions } from "../../../worker-environments/drivers/container/runtimes.ts";
 import { carryServices } from "../../../worker-environments/lib/carry.ts";
 import { sweepHomeContainers } from "../homeMove/joinedContainers";
 import { configureGitRoute } from "../hostEnv";
@@ -33,7 +34,7 @@ import { inProcess } from "./containerDriver";
 import { DriverHost } from "./driverHost";
 import { gitCarrier } from "./gitCarrier";
 import { RelayInside } from "./relayInside";
-import { runtimeFactUntil } from "./runtimeFacts";
+import { runtimeFactAmong } from "./runtimeFacts";
 import { TaskEnvironments, type TaskEnvironmentsOptions } from "./taskEnvironments";
 
 /**
@@ -468,13 +469,15 @@ wait
           .split(/\s+/)
           .filter((pid) => pid && alive(Number(pid)))
       : [];
-  const profile = (dataDir: string) =>
+  // The stand-ins never answer, so Podman's time to finish only slows each case.
+  const profile = (dataDir: string, questions = new Questions(200)) =>
     computerEnvironments({
       dataDir,
       resourcesDir: root,
       folderOf: (taskId) => join(dataDir, taskId),
       runsInside: () => true,
       log: () => {},
+      questions,
     });
   /** The driver's record of a runtime, which says containers were made in it here. */
   const used = (dataDir: string, ...runtimes: string[]) => {
@@ -491,11 +494,31 @@ wait
     standIn("podman");
     const own = profile(join(root, "data"));
     // Settings on the home asks through the containers; a work computer asks beside them.
-    const facts = [own.fact("podman"), runtimeFactUntil(own.quitting)("podman")];
+    const facts = [own.fact("podman"), runtimeFactAmong(own.questions)("podman")];
     await vi.waitFor(() => expect(running()).toHaveLength(4), { timeout: 10_000 });
-    own.dispose();
-    await vi.waitFor(() => expect(running()).toEqual([]), { timeout: 5_000 });
+    await own.dispose();
+    expect(running()).toEqual([]);
     expect((await Promise.all(facts)).map(({ state }) => state)).toEqual(["stopped", "stopped"]);
+  }, 20_000);
+
+  // Batch check run 52390354128: real Podman, killed while it tested its new store, left a folder
+  // in the home that a plain delete could not remove. Podman takes that folder away itself.
+  it("lets podman take away what it made to test its store before the quit settles", async () => {
+    standIn("podman");
+    const trial = join(root, "overlay-compat");
+    const script = `#!/bin/sh
+mkdir -p "${trial}/work" && chmod 000 "${trial}/work"
+sleep 1
+chmod 700 "${trial}/work" && rm -r "${trial}"
+exec cat "${join(root, "bin", "info.txt")}"
+`;
+    writeFileSync(join(root, "bin", "podman"), script);
+    const own = profile(join(root, "data"), new Questions());
+    const fact = own.fact("podman");
+    await vi.waitFor(() => expect(existsSync(trial)).toBe(true), { timeout: 10_000 });
+    await own.dispose();
+    expect(existsSync(trial)).toBe(false);
+    expect((await fact).state).toBe("stopped");
   }, 20_000);
 
   // A question ended at quit reads as a runtime that stopped, which would send the sweep on to the
@@ -518,11 +541,11 @@ wait
         homeData,
       });
       await vi.waitFor(() => expect(running()).toHaveLength(2), { timeout: 10_000 });
-      own.dispose();
       // Before the sweep is awaited: a question left running holds the sweep until it ends by itself.
-      await vi.waitFor(() => expect(running()).toEqual([]), { timeout: 5_000 });
+      await own.dispose();
+      expect(running()).toEqual([]);
       await swept;
-      expect((await runtimeFactUntil(own.quitting)("podman")).state).toBe("stopped");
+      expect((await runtimeFactAmong(own.questions)("podman")).state).toBe("stopped");
       expect(asked()).toEqual(SWEEP.slice(0, at + 1));
     },
     20_000,

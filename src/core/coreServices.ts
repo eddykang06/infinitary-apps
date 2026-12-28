@@ -215,8 +215,8 @@ export type CoreServices = {
   stopWorkPresentation: () => void;
   /** Ends the start's reads ahead (`startReadsAhead`), settling once their copy of the record is closed. */
   stopStartReads: () => Promise<void>;
-  /** Closes the git endpoint and deletes its keys, once the crew's git has stopped (docs/forge.md, "Crew git through the app"). */
-  stopGitRoute: () => void;
+  /** Closes the git endpoint and deletes its keys, once the crew's git has stopped (docs/forge.md, "Crew git through the app"). Settles once no question to a container app runs. */
+  stopGitRoute: () => Promise<void>;
   corrections?: ReturnType<typeof startCorrections>;
   /** Automatic tagging and Check existing tasks (docs/task-tags.md). */
   tagging?: ReturnType<typeof startTaskTagger>;

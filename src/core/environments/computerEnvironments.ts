@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
+import type { Questions } from "../../../worker-environments/drivers/container/runtimes.ts";
 import type { LoadLine } from "../placed/loadLine";
 import { pathExists } from "../workspace/worktreeLink";
 import { TaskEnvironments, type TaskEnvironmentsOptions } from "./taskEnvironments";
@@ -15,27 +16,25 @@ export const containerOwner = (dataDir: string) =>
  * Destroys every container the app profile at `dataDir` made here, once
  * nothing of it runs: no task of its own closes them any more. Answers
  * whether none can be left; a runtime that did not answer, or failed at one,
- * may still hold some. No question to a runtime outlives this, or `signal`.
+ * may still hold some. Its questions are among `questions`, or end before it
+ * answers.
  */
 export async function endEveryContainer(options: {
   dataDir: string;
   log: (line: string) => void;
-  signal?: AbortSignal;
+  questions?: Questions;
   hostOf?: TaskEnvironmentsOptions["hostOf"];
 }): Promise<boolean> {
-  const { signal, ...rest } = options;
-  const { dataDir, log } = rest;
+  const { dataDir, log, questions } = options;
   if (!(await pathExists(join(dataDir, ENVIRONMENTS_DIR)))) return true;
-  if (signal?.aborted) return false;
+  if (questions?.ended) return false;
   const environments = computerEnvironments({
-    ...rest,
+    ...options,
     // Nothing is run in a container here, so none of the scripts this names is read.
     resourcesDir: dataDir,
     folderOf: (taskId) => join(dataDir, "tasks", taskId),
     runsInside: () => true,
   });
-  const end = () => environments.dispose();
-  signal?.addEventListener("abort", end, { once: true });
   const unanswered = await environments
     .sweep(() => false)
     .catch((error: unknown) => {
@@ -43,10 +42,7 @@ export async function endEveryContainer(options: {
       log(`its containers were not all removed: ${String(error)}`);
       return undefined;
     })
-    .finally(() => {
-      signal?.removeEventListener("abort", end);
-      end();
-    });
+    .finally(() => (questions ? undefined : environments.dispose()));
   // i18n-exempt: a log line
   if (unanswered?.length) log(`its containers stay, as ${unanswered.join(", ")} did not answer`);
   return unanswered?.length === 0;
@@ -67,9 +63,11 @@ export function computerEnvironments(options: {
   /** Takes a resource reading here, which the line then hears (`ResourceSampler.readAgain`). */
   sample?: () => Promise<unknown>;
   log: (line: string) => void;
+  questions?: Questions;
   hostOf?: TaskEnvironmentsOptions["hostOf"];
 }): TaskEnvironments {
-  const { dataDir, resourcesDir, folderOf, runsInside, load, sample, log, hostOf } = options;
+  const { dataDir, resourcesDir, folderOf, runsInside, load, sample, log } = options;
+  const { questions, hostOf } = options;
   return new TaskEnvironments({
     stateDir: join(dataDir, ENVIRONMENTS_DIR),
     scriptsDir: join(resourcesDir, "worker-environments"),
@@ -88,6 +86,7 @@ export function computerEnvironments(options: {
         }
       : {}),
     log,
+    ...(questions ? { questions } : {}),
     ...(hostOf ? { hostOf } : {}),
   });
 }

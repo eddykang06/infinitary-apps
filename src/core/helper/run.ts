@@ -61,6 +61,7 @@ import {
   WORK_SOURCE_ORDER,
   WORK_UPDATE_ORDER,
 } from "@shared/workUpdate";
+import { Questions } from "../../../worker-environments/drivers/container/runtimes.ts";
 import { defaultClaudeConfigDir } from "../claude/claudeQuota";
 import { offeredAddresses } from "../connection/addresses";
 import { contractChange, listsChange } from "../connection/contractChanges";
@@ -69,7 +70,7 @@ import { dialHome } from "../devices/dial";
 import { ownFirewallLook } from "../devices/firewall";
 import { HomeLink, type HomeLinkState } from "../devices/homeLink";
 import { JoinedHome } from "../devices/joinedHome";
-import { runtimeFactUntil } from "../environments/runtimeFacts";
+import { runtimeFactAmong } from "../environments/runtimeFacts";
 import { FileReach, protectedPlaces } from "../files/fileReach";
 import { type GitRouteHandle, openGitRoute } from "../forge/gitEndpoint/openGitRoute";
 import { HOME_ARRIVING_DIR, IncomingHomeMove } from "../homeMove/arriving";
@@ -507,9 +508,9 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
   const alive = setInterval(() => {}, 1 << 30);
   let stopped = false;
   // A stop can take HELPER_LET_GO_MS, so what the home asks of a container app here ends as it
-  // begins. A removal's clean-up asks later in the same stop, by a signal of its own.
-  const asksEnd = new AbortController();
-  const askRuntime = runtimeFactUntil(asksEnd.signal);
+  // begins. A removal's clean-up asks later in the same stop, among questions of its own.
+  const asks = new Questions();
+  const askRuntime = runtimeFactAmong(asks);
   const privateNetwork =
     options.privateNetwork ??
     standInPrivateNetwork(readStandIns(packaged, process.env)) ??
@@ -824,7 +825,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
   const end = (how: HelperEnded, managed = false): Promise<void> => {
     if (ending) return ending;
     stopped = true;
-    asksEnd.abort();
+    const asksEnded = asks.end();
     // A stop asked for: what it cuts is a stop's cut, even past the let-go limit.
     runNote.end();
     guard?.stop();
@@ -862,6 +863,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
       Promise.all([
         leftSignedOut,
         lineWritten,
+        asksEnded,
         ...updates.pending(),
         conversations
           ?.then(async (held) => {

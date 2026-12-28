@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import type { Questions } from "../../../worker-environments/drivers/container/runtimes.ts";
 import { endEveryContainer } from "../environments/computerEnvironments";
 import type { TaskEnvironments, TaskEnvironmentsOptions } from "../environments/taskEnvironments";
 import type { TaskService } from "../tasks/taskService";
@@ -12,7 +13,7 @@ import { serviceBeside } from "./joinHere";
 export async function endJoinedContainers(options: {
   homeData: string;
   log: (line: string) => void;
-  signal?: AbortSignal;
+  questions?: Questions;
   hostOf?: TaskEnvironmentsOptions["hostOf"];
 }): Promise<void> {
   const { homeData, ...rest } = options;
@@ -22,7 +23,7 @@ export async function endJoinedContainers(options: {
 
 /** Destroys every container no open task of this first mate holds, as it starts. */
 export function sweepHomeContainers(options: {
-  environments: Pick<TaskEnvironments, "sweep" | "quitting">;
+  environments: Pick<TaskEnvironments, "sweep" | "questions">;
   tasks: Pick<TaskService, "get">;
   homeData: string;
 }): Promise<void> {
@@ -36,7 +37,7 @@ export function sweepHomeContainers(options: {
       endJoinedContainers({
         homeData,
         log: (line) => console.warn(`[environments] ${line}`),
-        signal: environments.quitting,
+        questions: environments.questions,
       }),
     )
     .catch((error: unknown) => console.warn("[environments] sweep failed:", error));

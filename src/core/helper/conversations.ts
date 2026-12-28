@@ -647,8 +647,9 @@ export async function startConversations(options: {
       // a frozen Claude client's kill rides its ticks.
       browsers?.closeAll();
       jobs.disposeAll();
-      environments?.dispose();
+      const asksEnded = environments?.dispose();
       await closing;
+      await asksEnded;
       ticker.stop();
     },
   };

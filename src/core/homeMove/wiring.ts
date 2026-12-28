@@ -90,7 +90,7 @@ async function quiesce(services: CoreServices, stopCopies: () => void): Promise<
   await services.leftovers.allSettled();
   // After the crew too, whose last callbacks may still keep an answer.
   await services.placed.answersWritten();
-  services.stopGitRoute();
+  await services.stopGitRoute();
 }
 
 /**

@@ -58,32 +58,86 @@ export type Output = { code: number; stdout: string; stderr: string };
 /** The environment the runtime's own program runs in; absent, this process's. */
 export type RuntimeEnv = () => NodeJS.ProcessEnv;
 
-function call(
+/** How long Podman may take to finish an answer once its question is to end. */
+const FINISH_MS = 5_000;
+/** How long the programs ended by force may take to be gone. */
+const GONE_MS = 1_000;
+
+/**
+ * The questions to runtimes that end together. Podman tests its store in the
+ * person's home as it answers, and ended by force there, whatever the signal,
+ * it can leave a folder without permissions that a plain delete cannot
+ * remove. So its question may finish for `finishMs` before it is ended.
+ */
+export class Questions {
+  readonly #finishMs: number;
+  readonly #open = new Set<{ answer: Promise<unknown>; quit: () => void }>();
+  #ended = false;
+
+  constructor(finishMs = FINISH_MS) {
+    this.#finishMs = finishMs;
+  }
+
+  get ended(): boolean {
+    return this.#ended;
+  }
+
+  refuseEnded(): void {
+    if (this.#ended) throw providerFailed("the questions to container runtimes have ended", false);
+  }
+
+  /** The program's answer, refused once the questions have ended. `kill` ends the program and what it started. */
+  async follow(answer: Promise<Output>, kill: () => void, finishes: boolean): Promise<Output> {
+    let late: NodeJS.Timeout | undefined;
+    const quit = () => {
+      if (finishes) late = setTimeout(kill, this.#finishMs);
+      else kill();
+    };
+    const open = { answer, quit };
+    this.#open.add(open);
+    try {
+      const output = await answer;
+      this.refuseEnded();
+      return output;
+    } finally {
+      clearTimeout(late);
+      this.#open.delete(open);
+    }
+  }
+
+  /** Ends every question and lets none start. Settles once their programs are gone, in bounded time. */
+  async end(): Promise<void> {
+    const first = !this.#ended;
+    this.#ended = true;
+    const open = [...this.#open];
+    if (first) for (const { quit } of open) quit();
+    let limit: NodeJS.Timeout | undefined;
+    await Promise.race([
+      Promise.allSettled(open.map(({ answer }) => answer)),
+      new Promise<void>((resolve) => {
+        limit = setTimeout(resolve, this.#finishMs + GONE_MS);
+      }),
+    ]);
+    clearTimeout(limit);
+  }
+}
+
+async function call(
   command: string,
   args: readonly string[],
   env?: RuntimeEnv,
-  signal?: AbortSignal,
+  questions?: Questions,
 ): Promise<Output> {
-  return new Promise((resolve, reject) => {
-    signal?.throwIfAborted();
-    // Podman asks other programs, such as dpkg-query, so what it started ends only with its group.
-    const ownGroup = signal !== undefined && process.platform !== "win32";
-    const child = spawn(command, args, {
-      stdio: ["ignore", "pipe", "pipe"],
-      windowsHide: true,
-      detached: ownGroup,
-      ...(env && { env: env() }),
-    });
-    const end = () => {
-      try {
-        if (ownGroup && child.pid) process.kill(-child.pid, "SIGKILL");
-        else child.kill("SIGKILL");
-      } catch {
-        // Every program of the group has ended.
-      }
-    };
-    signal?.addEventListener("abort", end, { once: true });
-    child.once("close", () => signal?.removeEventListener("abort", end));
+  questions?.refuseEnded();
+  // Podman asks other programs, such as dpkg-query, so what it started ends only with its group.
+  const ownGroup = questions !== undefined && process.platform !== "win32";
+  const child = spawn(command, args, {
+    stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true,
+    detached: ownGroup,
+    ...(env && { env: env() }),
+  });
+  const answer = new Promise<Output>((resolve, reject) => {
     let stdout = "";
     let stderr = "";
     child.stdout.setEncoding("utf8").on("data", (text) => (stdout += text));
@@ -91,6 +145,16 @@ function call(
     child.once("error", (error) => reject(providerFailed(`${command}: ${error.message}`, false)));
     child.once("close", (code) => resolve({ code: code ?? 1, stdout, stderr }));
   });
+  if (!questions) return answer;
+  const kill = () => {
+    try {
+      if (ownGroup && child.pid) process.kill(-child.pid, "SIGKILL");
+      else child.kill("SIGKILL");
+    } catch {
+      // Every program of the group has ended.
+    }
+  };
+  return questions.follow(answer, kill, command === "podman");
 }
 
 const lastLine = (text: string) => text.trim().split("\n").at(-1) ?? "";
@@ -102,30 +166,30 @@ const NO_IMAGE =
 abstract class CommandLine {
   abstract readonly name: RuntimeName;
   readonly #env: RuntimeEnv | undefined;
-  protected readonly quit: AbortSignal | undefined;
+  protected readonly questions: Questions | undefined;
 
-  constructor(env?: RuntimeEnv, signal?: AbortSignal) {
+  constructor(env?: RuntimeEnv, questions?: Questions) {
     this.#env = env;
-    this.quit = signal;
+    this.questions = questions;
   }
 
-  protected call(args: readonly string[], signal?: AbortSignal): Promise<Output> {
-    return call(this.name, args, this.#env, signal);
+  protected call(args: readonly string[], questions?: Questions): Promise<Output> {
+    return call(this.name, args, this.#env, questions);
   }
 
-  protected async must(args: readonly string[], signal?: AbortSignal): Promise<string> {
-    const { code, stdout, stderr } = await this.call(args, signal);
+  protected async must(args: readonly string[], questions?: Questions): Promise<string> {
+    const { code, stdout, stderr } = await this.call(args, questions);
     if (code !== 0) throw providerFailed(`${this.name} ${args[0]}: ${lastLine(stderr)}`, true);
     return stdout;
   }
 
-  /** A question that changes nothing, so the signal may end it part way. */
+  /** A question that changes no container, so it may end part way (`Questions`). */
   protected ask(args: readonly string[]): Promise<string> {
-    return this.must(args, this.quit);
+    return this.must(args, this.questions);
   }
 
-  protected async inspected<T>(name: string, signal?: AbortSignal): Promise<T | undefined> {
-    const { code, stdout, stderr } = await this.call(["inspect", name], signal);
+  protected async inspected<T>(name: string, questions?: Questions): Promise<T | undefined> {
+    const { code, stdout, stderr } = await this.call(["inspect", name], questions);
     if (code === 0) return (JSON.parse(stdout) as T[])[0];
     if (ABSENT.test(stderr)) return undefined;
     throw providerFailed(`${this.name} inspect: ${lastLine(stderr)}`, true);
@@ -186,8 +250,8 @@ abstract class Engine extends CommandLine {
     return this.createWith(["--memory-swap", `${container.memoryMiB}M`], container);
   }
 
-  async inspect(name: string, signal?: AbortSignal): Promise<Found | undefined> {
-    const found = await this.inspected<EngineContainer>(name, signal);
+  async inspect(name: string, questions?: Questions): Promise<Found | undefined> {
+    const found = await this.inspected<EngineContainer>(name, questions);
     if (!found) return undefined;
     const { Running: running, StartedAt: startedAt } = found.State;
     return {
@@ -206,7 +270,7 @@ abstract class Engine extends CommandLine {
       ids
         .split("\n")
         .filter(Boolean)
-        .map((id) => this.inspect(id, this.quit)),
+        .map((id) => this.inspect(id, this.questions)),
     );
     return found.filter((one) => one !== undefined);
   }
@@ -319,11 +383,11 @@ class AppleContainers extends CommandLine {
 }
 
 /**
- * `signal` ends the program answering `host` or `list`, and what that started,
+ * `questions` ends the program answering `host` or `list`, and what that started,
  * and no such program starts after it. Work on a container is left to finish.
  */
-export const RUNTIMES: Record<RuntimeName, (env?: RuntimeEnv, signal?: AbortSignal) => Runtime> = {
-  docker: (env, signal) => new Docker(env, signal),
-  podman: (env, signal) => new Podman(env, signal),
-  container: (env, signal) => new AppleContainers(env, signal),
+export const RUNTIMES: Record<RuntimeName, (env?: RuntimeEnv, questions?: Questions) => Runtime> = {
+  docker: (env, questions) => new Docker(env, questions),
+  podman: (env, questions) => new Podman(env, questions),
+  container: (env, questions) => new AppleContainers(env, questions),
 };
