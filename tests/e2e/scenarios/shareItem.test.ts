@@ -5,6 +5,7 @@ import { SYNC_CAP_MS } from "../../../src/core/jobs/jobManager";
 import type { ShareAnswer } from "../../../src/core/listings/shareCommand";
 import { renderWake } from "../../../src/core/orchestrator/wakes";
 import { backgroundJobReceipt } from "../../../src/core/pi/bashWords";
+import { renderPreviewText } from "../../../src/core/pi/panelTools";
 import { SHARE_COMMAND } from "../../../src/shared/listingShare";
 import { frameServedInput } from "../../../src/shared/servedFrame";
 import type { ScenarioAnswer } from "../mockProvider";
@@ -20,6 +21,7 @@ import { cardTitles, SHARE_ASKED, shareItem } from "./shareItem";
  * owns the share itself.
  */
 const FOLDER = "/tmp/infinitary-share-app-Xk2/workspace/panels/tokyo-clock";
+const COPY = "/tmp/infinitary-share-app-Xk2/worktree/tokyo-clock";
 const LIST = `${SHARE_COMMAND} list`;
 const STATUS = `${SHARE_COMMAND} status`;
 const LISTED: ShareAnswer = {
@@ -78,11 +80,41 @@ test("a share asked in words lists again once a list that became a background jo
 
 type Crewmate = ReturnType<typeof askedInWords>;
 
-/** The rest of the share once the list is read: the copy of the named folder, its draft and its card. */
+/** The rest of the share once the list is read: the copy of the named folder, its pictures, its draft and its card. */
 async function draftsTheCopy(crewmate: Crewmate) {
-  const command = commandOf(crewmate.next());
-  expect(command.split(" && ")[0]).toBe(`cp -R '${FOLDER}' ./tokyo-clock`);
-  expect(command).toContain(`${SHARE_COMMAND} draft --folder "$PWD/tokyo-clock"`);
+  const copied = commandOf(crewmate.next());
+  expect(copied.split(" && ")[0]).toBe(`cp -R '${FOLDER}' ./tokyo-clock`);
+  expect(copied).not.toContain(`${SHARE_COMMAND} draft`);
+  crewmate.result(`copied: ${COPY}`);
+  expect(crewmate.next()).toEqual({
+    calls: [
+      {
+        name: "capture_panel",
+        args: {
+          folder: COPY,
+          samples: `${COPY}.samples.json`,
+        },
+      },
+    ],
+  });
+  crewmate.result(
+    renderPreviewText({
+      ok: true,
+      cut: false,
+      unanswered: [],
+      images: (["dark", "light"] as const).map((theme) => ({
+        theme,
+        width: 640,
+        height: 360,
+        path: `${COPY}/preview-${theme}.png`,
+        data: "",
+        mimeType: "image/png",
+      })),
+    }),
+  );
+  expect(commandOf(crewmate.next())).toContain(
+    `${SHARE_COMMAND} draft --folder "$PWD/tokyo-clock"`,
+  );
   crewmate.result(
     await printed(
       ["draft", "--folder", FOLDER, "--name", "Tokyo", "--description", "Time", "--license", "MIT"],
