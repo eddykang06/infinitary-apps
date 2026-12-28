@@ -1154,7 +1154,7 @@ export type CrewSupervisorOptions = {
    */
   keptCardDraft?: (cardId: string) => import("@shared/putOff").KeptCardDraft | undefined;
   /** The drafts' one writer, for a card that ends while it holds what the captain has not sent (`EndedCards`). */
-  endedCardDrafts?: Pick<import("./cardDrafts").CardDrafts, "leaving" | "stay" | "ended">;
+  endedCardDrafts?: import("./cardDrafts").EndedDrafts;
   /**
    * A put-off card came back: what the captain left on it becomes the new
    * opening's draft, through the drafts' one writer (`CardDrafts.giveBack`).
