@@ -238,7 +238,9 @@ test("a card press is drawn before the link carries it, and is made once", async
       await expect(cardReply(page).field).toHaveValue("");
       link.release();
       await expect(thread.locator("[data-thread-sending]")).toHaveCount(0);
-      await expect(thread.getByText(WORDS, { exact: true })).toHaveCount(1);
+      await expect(
+        thread.locator('[data-thread-message="captain"]').filter({ hasText: WORDS }),
+      ).toHaveCount(1);
     });
   } finally {
     await close();
@@ -277,7 +279,7 @@ test("a press that was not made brings its card back with the words, and none is
       await expect(shownCard(page, DECISION)).toHaveCount(0);
       await inReach(page);
       await expect(shownCard(page, DECISION)).toHaveCount(0);
-      await expect(page.getByText(m.phoneJoinUnconfirmed(), { exact: true })).toHaveCount(0);
+      await expect(page.getByText(m.phoneJoinUnconfirmed())).toHaveCount(0);
       expect((await atHome(home)).decision).toBe("aside");
     });
 
