@@ -87,6 +87,8 @@ let gathering: { event: SentEvent; at: number }[] | null = null;
 let drawGathered: (sent: readonly { event: SentEvent; at: number }[]) => void = () => {};
 let readings = 0;
 let confirming = false;
+/** An answer was lost while a confirming read was out, which cannot speak for it. */
+let lostMeanwhile = false;
 let confirmAgain: ReturnType<typeof setTimeout> | undefined;
 
 /** Counts one reading as it is asked for (`Reading`). */
@@ -376,7 +378,11 @@ export function predictionSlice(
       advance({ kind: "heard", reading, overtaken: homeOf(get(), heard) }),
     confirmLost: () => {
       const lost = get().presses.filter((press) => press.state === "lost");
-      if (lost.length === 0 || confirming) return;
+      if (lost.length === 0) return;
+      if (confirming) {
+        lostMeanwhile = true;
+        return;
+      }
       confirming = true;
       clearTimeout(confirmAgain);
       const reads = [...new Set(replyCards(lost))].map((cardId) =>
@@ -385,6 +391,11 @@ export function predictionSlice(
       if (cardPressIds(lost) !== "") reads.push(readCardsAgain(get));
       void Promise.allSettled(reads).then(() => {
         confirming = false;
+        if (lostMeanwhile) {
+          lostMeanwhile = false;
+          get().confirmLost();
+          return;
+        }
         // Still out of reach, or behind an earlier press on the same card: asked again, so none waits for good.
         if (get().presses.some((press) => press.state === "lost"))
           confirmAgain = setTimeout(() => get().confirmLost(), PRESS_WAIT_MS);

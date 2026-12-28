@@ -45,6 +45,7 @@ function shown(home: { list?: Card[]; thread?: CardMessage[] } = {}) {
         act: held,
         close: held,
         minimize: held,
+        noteDone: held,
         reply: held,
         list: async () => home.list ?? cards,
         thread: async () => ({ cardId: "first", messages: home.thread ?? [] }),
@@ -136,6 +137,29 @@ describe("a press whose answer the connection lost", () => {
     expect(stackIds()).toEqual(["first", "second", "third"]);
     expect(state().cardActionErrors.first).toBe(m.phoneJoinUnconfirmed());
     expect(sent).toHaveBeenCalledTimes(1);
+  });
+
+  // The link asks about each press once it is back, so their answers are lost one after another.
+  it("brings back every press one drop lost, though the second is lost while the first is read about", async () => {
+    vi.useFakeTimers();
+    const { answers, cards } = shown();
+    const reads: ((cards: Card[]) => void)[] = [];
+    window.infinitary.cards.list = () => new Promise((resolve) => reads.push(resolve));
+    void state().pressNote("first");
+    void state().pressNote("second");
+    expect(stackIds()).toEqual(["third"]);
+    answers[0]?.reject(lostAnswer());
+    await settle();
+    answers[1]?.reject(lostAnswer());
+    await settle();
+    expect(reads).toHaveLength(1);
+    reads[0]?.(cards);
+    await settle();
+    expect(stackIds()).toEqual(["first", "third"]);
+    reads[1]?.(cards);
+    await settle();
+    expect(stackIds()).toEqual(["first", "second", "third"]);
+    expect(state().cardActionErrors.second).toBe(m.phoneJoinUnconfirmed());
   });
 
   it("puts a lost reply's words back ahead of what was typed since, and takes its line away", async () => {

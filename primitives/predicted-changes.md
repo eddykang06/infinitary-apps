@@ -43,8 +43,12 @@ A press is `sent`, then `accepted`, `refused` or `lost`:
   it goes at once,
   the card is back in its place with the words of the refusal,
   and in front unless the person has pressed something since.
-- **Lost**, when the connection went before the answer:
-  it stays drawn until a list asked for after that says whether it was done, or ends quietly when a list had shown it already.
+- **Lost**, when the connection went and the press's own answer never came:
+  at the drop,
+  or once the link is back for a reply, a button or a Got it,
+  since the link then asks what became of it (`docs/connection.md`, "A message whose answer was lost").
+  It stays drawn until a list asked for after that says whether it was done, or ends quietly when a list had shown it already.
+  One lost while such a list is being read gets the next, asked for as soon as that one is in.
   One that was not brings the card or the words back with "Could not confirm the change", and is never sent again.
 
 A list that shows the change, or a card that changed or left meanwhile, ends the press quietly.
@@ -100,6 +104,7 @@ Closing the window drops the ledger: the next one draws the lists as they are.
   every order of one or two presses on two cards,
   their answers,
   lists and one drop of the link,
+  with what the link asks once it is back,
   over the real ledger,
   and what the window says of each once all has landed.
 - [`../src/renderer/src/app/predictedCards.test.ts`](../src/renderer/src/app/predictedCards.test.ts): where a refused or unconfirmed press leaves its card and words.

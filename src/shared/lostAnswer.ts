@@ -1,9 +1,10 @@
 /**
  * The name of the error a change's sender gets when the connection went after
- * the change was sent and before its answer came: the first mate's computer may
- * have made the change. Every other rejection says nothing was changed. The
- * name is what crosses between a computer's programs, since an error's class
- * does not (primitives/predicted-changes.md).
+ * the change was sent and its own answer never came: the first mate's computer
+ * may have made the change, or has said since that it never arrived. The sender
+ * is not told which, so it reads what came of it. Every other rejection says
+ * nothing was changed. The name is what crosses between a computer's programs,
+ * since an error's class does not (primitives/predicted-changes.md).
  */
 export const LOST_ANSWER = "LostAnswerError";
 

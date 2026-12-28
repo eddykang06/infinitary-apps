@@ -19,13 +19,18 @@ import { card, resetShell, settle, throughDoor } from "./storeTestKit";
 // 5. Every press ends, and the window then draws what the home holds.
 // 6. Once all has landed, a press that was not made says why where it was made, and one that was
 //    made says nothing.
+// 7. A lost press the home never made ends with a list read once the link is back, never by
+//    waiting out the timer.
 //
 // Bounded check: every order of the steps below, on the window's real store, card actions, change
 // door and ledger, for every script of one or two moves over two cards, with at most one drop of
 // the link. The first mate's computer and the link are a stand-in that keeps what the real ones
 // promise (docs/connection.md): it takes requests in the order they were sent and may refuse any
 // change; its lists arrive in the order it sent them, a drop's included, since the link replays
-// them, and two that wait together may arrive as the newer one alone; an answer arrives before or after any list, or never once the link drops.
+// them, and two that wait together may arrive as the newer one alone; an answer arrives before or
+// after any list. A drop loses the answers under way, except those of a reply, a button and a Got
+// it: the link asks about each once it is back, and the window then hears the home's own answer,
+// or that the press never arrived, before or after each other and any list.
 // Not reached: three presses under way, two drops, the real socket, and an older list that a
 // reading overtook, which shows the card as it was until the lists behind it land, as before.
 // Rule 3 is not read while two presses share a place or the home revises the card, since what the
@@ -33,7 +38,8 @@ import { card, resetShell, settle, throughDoor } from "./storeTestKit";
 // with it, for the earlier of two presses on one place, nor for a lost press the home never made
 // when another shares its place or the home revises the card, which may end without words. A
 // refused press that shares its place is only held to say something, its reason or that it could
-// not be confirmed.
+// not be confirmed. Rule 7 is not read behind an accepted press on the same card that no list has
+// shown, which waits out its own time first.
 
 const MOVES = [
   "put a aside",
@@ -58,6 +64,8 @@ const PLACE: Record<Move, string> = {
   "put b aside": "b's place",
   "home revises a": "nowhere",
 };
+/** The moves whose request the link asks about after a drop (docs/connection.md, "A message whose answer was lost"). */
+const ASKED_ABOUT: readonly Move[] = ["got it on a", "choose on a", "reply on a"];
 const REFUSAL = "This card changed while you pressed.";
 const UNCONFIRMED = m.phoneJoinUnconfirmed();
 const WORDS = "Use the second workspace";
@@ -78,8 +86,13 @@ type Ask = {
   reject: (error: Error) => void;
 };
 
+/** The home's answer to a request, or that the request never reached it. */
+type Answer = { ask: Ask; no: boolean; value: unknown } | { ask: Ask; never: true };
+
 type Pressed = {
   move: Move;
+  /** The ledger's number for it. */
+  id?: number | undefined;
   sent: number;
   /** What came of it, as the window has heard. */
   heard?: "accepted" | "refused" | "lost";
@@ -118,7 +131,9 @@ class Home {
   private pressing: Pressed | undefined;
   private asks = 0;
   private readonly going: Ask[] = [];
-  private readonly answers: { ask: Ask; no: boolean; value: unknown }[] = [];
+  private readonly answers: Answer[] = [];
+  /** Answers to what the link asks once it is back. */
+  private unsure: Answer[] = [];
   private readonly lists: List[] = [];
 
   constructor(aside: boolean) {
@@ -152,7 +167,9 @@ class Home {
       if (one.heard === "refused" && PLACE[one.move] === PLACE[move]) one.past = true;
     this.pressed.push(pressed);
     this.pressing = pressed;
+    const before = state().presses.length;
     press(move);
+    pressed.id = state().presses[before]?.id;
     await settle();
     this.pressing = undefined;
   }
@@ -187,6 +204,18 @@ class Home {
   private hear(ask: Ask, heard: NonNullable<Pressed["heard"]>): void {
     if (ask.change) ask.change.of.heard = heard;
   }
+  private lose(ask: Ask): void {
+    const lost = new Error("The connection went mid-request.");
+    lost.name = LOST_ANSWER;
+    this.hear(ask, "lost");
+    ask.reject(lost);
+  }
+  /** Leaves nothing under way. */
+  async end(): Promise<void> {
+    await this.step({ do: "drop" });
+    for (const { ask } of this.unsure.splice(0)) this.lose(ask);
+    await settle();
+  }
   async step(step: Step): Promise<void> {
     if (step.do === "take" || step.do === "refuse") {
       const ask = this.going.shift();
@@ -208,7 +237,8 @@ class Home {
     } else if (step.do === "answer lands") {
       const at = this.answers.findIndex(({ ask }) => ask.id === step.ask);
       const [landed] = this.answers.splice(at, 1);
-      if (landed) {
+      if (landed && "never" in landed) this.lose(landed.ask);
+      else if (landed) {
         this.hear(landed.ask, landed.no ? "refused" : "accepted");
         if (!landed.no) landed.ask.resolve(landed.value);
         // The home words a refusal both ways: a choice's in its answer, any other's by an error.
@@ -219,17 +249,16 @@ class Home {
     } else if (step.do === "drop") {
       this.linked = false;
       this.dropped = true;
-      for (const ask of [
-        ...this.going.splice(0),
-        ...this.answers.splice(0).map((one) => one.ask),
-      ]) {
-        const lost = new Error("The connection went mid-request.");
-        lost.name = LOST_ANSWER;
-        this.hear(ask, "lost");
-        ask.reject(lost);
-      }
+      const waiting: Answer[] = [
+        ...this.answers.splice(0),
+        ...this.going.splice(0).map((ask) => ({ ask, never: true as const })),
+      ];
+      for (const one of waiting)
+        if (one.ask.change && ASKED_ABOUT.includes(one.ask.change.of.move)) this.unsure.push(one);
+        else this.lose(one.ask);
     } else if (step.do === "link back") {
       this.linked = true;
+      this.answers.push(...this.unsure.splice(0));
       state().confirmLost();
     }
     await settle();
@@ -402,6 +431,16 @@ async function run(script: readonly Move[], path: readonly Step[], reached: Reac
   const move = script[made];
   if (home.linked && move && canMake(move)) steps.push({ do: "move" });
   if (steps.length > 0) return { steps, home };
+  const { presses } = state();
+  const unmade = home.pressed.flatMap((one) => (one.heard === "lost" && !one.made ? [one.id] : []));
+  const late = presses.find(
+    (press, at) =>
+      unmade.includes(press.id) &&
+      !presses
+        .slice(0, at)
+        .some((ahead) => ahead.state === "accepted" && ahead.intent.card === press.intent.card),
+  );
+  if (late) wrong(`Lost, and left to the timer: ${JSON.stringify(late)}`);
   // Everything has landed: what still waits goes by itself, and the window then holds the home's own.
   for (let round = 0; round < 4 && state().presses.length > 0; round++) {
     await vi.advanceTimersByTimeAsync(PRESS_WAIT_MS);
@@ -418,7 +457,7 @@ async function run(script: readonly Move[], path: readonly Step[], reached: Reac
 
 /** Ends what a cut-short run left under way, so the next one starts clean. */
 async function finish(home: Home): Promise<void> {
-  await home.step({ do: "drop" });
+  await home.end();
   state().forgetCards();
   await settle();
   vi.clearAllTimers();

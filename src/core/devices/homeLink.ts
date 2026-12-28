@@ -186,9 +186,11 @@ export class HomeOutOfReachError extends Error {
 }
 
 /**
- * A request the home was sent whose answer never came, since the connection
- * went first: the home may have done it. A window keeps such a change shown
- * until it hears from the home again (primitives/predicted-changes.md).
+ * A request whose own answer never came, since the connection went first: the
+ * home may have done it, or, asked on the next connection, said it never
+ * arrived (docs/connection.md, "A message whose answer was lost"). A window
+ * keeps such a change shown until a list read since says which
+ * (primitives/predicted-changes.md).
  */
 export class LostAnswerError extends HomeOutOfReachError {
   constructor(message: string) {
