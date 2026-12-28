@@ -64,10 +64,10 @@ Each container app not installed or not running on the project's chosen computer
 The window asks `inf:computers:container-apps`, the home answers for itself or asks that computer (`containerAppsOf`), and Automatic or a computer that cannot say marks nothing.
 A mark refuses nothing: each start reads the app again.
 Quitting ends a container app's program that is still answering, and what it started, and no question starts after it (`TaskEnvironments.dispose`).
-Podman tests its store in the person's home as it answers and,
+On Linux, Podman tests its store in the person's home as it answers and,
 ended by force there,
 can leave a folder a plain delete cannot remove,
-so the quit gives it up to five seconds to finish and only then ends it (`Questions`).
+so the quit gives it up to ten seconds to finish and only then ends it (`Questions`).
 The personal workspace, a folder repair and a reader of unsafe data never have a container.
 
 ### What is inside and what stays out

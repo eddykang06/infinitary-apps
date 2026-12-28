@@ -58,16 +58,22 @@ export type Output = { code: number; stdout: string; stderr: string };
 /** The environment the runtime's own program runs in; absent, this process's. */
 export type RuntimeEnv = () => NodeJS.ProcessEnv;
 
-/** How long Podman may take to finish an answer once its question is to end. */
-const FINISH_MS = 5_000;
+/**
+ * How long Podman may take to finish an answer once its question is to end.
+ * Its first answer on a computer took up to six seconds, testing its store
+ * nearly all the while. What waits for a stopped run waits 15 seconds
+ * (`STOPPED_RUN_WAIT_MS`), so this and `GONE_MS` stay under that.
+ */
+const FINISH_MS = 10_000;
 /** How long the programs ended by force may take to be gone. */
 const GONE_MS = 1_000;
 
 /**
- * The questions to runtimes that end together. Podman tests its store in the
- * person's home as it answers, and ended by force there, whatever the signal,
- * it can leave a folder without permissions that a plain delete cannot
+ * The questions to runtimes that end together. On Linux, Podman tests its store
+ * in the person's home as it answers, and ended by force there, whatever the
+ * signal, it can leave a folder without permissions that a plain delete cannot
  * remove. So its question may finish for `finishMs` before it is ended.
+ * Elsewhere that store is inside Podman's own virtual machine.
  */
 export class Questions {
   readonly #finishMs: number;
@@ -154,7 +160,7 @@ async function call(
       // Every program of the group has ended.
     }
   };
-  return questions.follow(answer, kill, command === "podman");
+  return questions.follow(answer, kill, command === "podman" && process.platform === "linux");
 }
 
 const lastLine = (text: string) => text.trim().split("\n").at(-1) ?? "";

@@ -503,23 +503,27 @@ wait
 
   // Batch check run 52390354128: real Podman, killed while it tested its new store, left a folder
   // in the home that a plain delete could not remove. Podman takes that folder away itself.
-  it("lets podman take away what it made to test its store before the quit settles", async () => {
-    standIn("podman");
-    const trial = join(root, "overlay-compat");
-    const script = `#!/bin/sh
+  it.runIf(process.platform === "linux")(
+    "lets podman take away what it made to test its store before the quit settles",
+    async () => {
+      standIn("podman");
+      const trial = join(root, "overlay-compat");
+      const script = `#!/bin/sh
 mkdir -p "${trial}/work" && chmod 000 "${trial}/work"
 sleep 1
 chmod 700 "${trial}/work" && rm -r "${trial}"
 exec cat "${join(root, "bin", "info.txt")}"
 `;
-    writeFileSync(join(root, "bin", "podman"), script);
-    const own = profile(join(root, "data"), new Questions());
-    const fact = own.fact("podman");
-    await vi.waitFor(() => expect(existsSync(trial)).toBe(true), { timeout: 10_000 });
-    await own.dispose();
-    expect(existsSync(trial)).toBe(false);
-    expect((await fact).state).toBe("stopped");
-  }, 20_000);
+      writeFileSync(join(root, "bin", "podman"), script);
+      const own = profile(join(root, "data"), new Questions());
+      const fact = own.fact("podman");
+      await vi.waitFor(() => expect(existsSync(trial)).toBe(true), { timeout: 10_000 });
+      await own.dispose();
+      expect(existsSync(trial)).toBe(false);
+      expect((await fact).state).toBe("stopped");
+    },
+    20_000,
+  );
 
   // A question ended at quit reads as a runtime that stopped, which would send the sweep on to the
   // next one, and then to the containers of the work service this home took over.
