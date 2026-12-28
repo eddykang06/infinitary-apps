@@ -17,11 +17,6 @@ import { scratchDir } from "../helpers/scratchDirs";
  * kit holds the rest against real guests.
  */
 
-vi.mock("node:os", async (original) => ({
-  ...(await original<typeof import("node:os")>()),
-  arch: () => "arm64",
-}));
-
 const TART = `#!/bin/sh
 machines=$FAKE_TART/machines
 absent() { echo "the specified VM \\"$1\\" does not exist" >&2; exit 2; }
@@ -100,6 +95,7 @@ beforeEach(() => {
   vi.stubEnv("FAKE_TART", root);
   vi.stubEnv("PATH", `${join(root, "bin")}${delimiter}${process.env.PATH}`);
   vi.spyOn(process, "platform", "get").mockReturnValue("darwin");
+  vi.spyOn(process, "arch", "get").mockReturnValue("arm64");
   const records = join(root, "records");
   driver = new ContainerDriver(new Tart(records, OWNER), new FileLedger(records));
 });

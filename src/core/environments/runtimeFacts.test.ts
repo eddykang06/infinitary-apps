@@ -8,14 +8,8 @@ import { refuseUncontained, runtimeFact } from "./runtimeFacts";
 // INF-18976's goal: every computer reports "its runtimes as typed facts", a missing runtime
 // "refuses the start, says what passes", and Antigravity's crewmates are refused "by name".
 
-const computer = vi.hoisted(() => ({ platform: undefined as NodeJS.Platform | undefined }));
-vi.mock("../platform", async (original) => {
-  const actual = await original<typeof import("../platform")>();
-  return { ...actual, hostPlatform: () => computer.platform ?? actual.hostPlatform() };
-});
-
 afterEach(() => {
-  computer.platform = undefined;
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -55,7 +49,7 @@ describe("what a container runtime says of itself", () => {
     const tart = installed("tart");
     const answers = async () => ({});
     const on = (system: NodeJS.Platform, processor: string, path = tart) => {
-      computer.platform = system;
+      vi.spyOn(process, "platform", "get").mockReturnValue(system);
       return runtimeFact("tart-macos", answers, path, processor).then(({ state }) => state);
     };
     expect(await on("darwin", "arm64")).toBe("ready");

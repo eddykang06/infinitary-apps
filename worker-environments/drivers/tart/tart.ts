@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, openSync } from "node:fs";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { arch, availableParallelism, totalmem } from "node:os";
+import { availableParallelism, totalmem } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { type Platform, providerFailed, refused } from "../../lib/protocol.ts";
@@ -161,7 +161,7 @@ export class Tart implements Runtime {
   }
 
   async host(): Promise<RuntimeHost> {
-    if (process.platform !== "darwin" || arch() !== "arm64")
+    if (process.platform !== "darwin" || process.arch !== "arm64")
       throw providerFailed("Tart needs a Mac with Apple silicon", false);
     const pauses = await this.#pauses();
     return {
