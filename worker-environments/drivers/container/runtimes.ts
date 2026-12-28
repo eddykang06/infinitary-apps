@@ -58,13 +58,32 @@ export type Output = { code: number; stdout: string; stderr: string };
 /** The environment the runtime's own program runs in; absent, this process's. */
 export type RuntimeEnv = () => NodeJS.ProcessEnv;
 
-function call(command: string, args: readonly string[], env?: RuntimeEnv): Promise<Output> {
+function call(
+  command: string,
+  args: readonly string[],
+  env?: RuntimeEnv,
+  signal?: AbortSignal,
+): Promise<Output> {
   return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
+    // Podman asks other programs, such as dpkg-query, so what it started ends only with its group.
+    const ownGroup = signal !== undefined && process.platform !== "win32";
     const child = spawn(command, args, {
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
+      detached: ownGroup,
       ...(env && { env: env() }),
     });
+    const end = () => {
+      try {
+        if (ownGroup && child.pid) process.kill(-child.pid, "SIGKILL");
+        else child.kill("SIGKILL");
+      } catch {
+        // Every program of the group has ended.
+      }
+    };
+    signal?.addEventListener("abort", end, { once: true });
+    child.once("close", () => signal?.removeEventListener("abort", end));
     let stdout = "";
     let stderr = "";
     child.stdout.setEncoding("utf8").on("data", (text) => (stdout += text));
@@ -83,13 +102,15 @@ const NO_IMAGE =
 abstract class CommandLine {
   abstract readonly name: RuntimeName;
   readonly #env: RuntimeEnv | undefined;
+  readonly #signal: AbortSignal | undefined;
 
-  constructor(env?: RuntimeEnv) {
+  constructor(env?: RuntimeEnv, signal?: AbortSignal) {
     this.#env = env;
+    this.#signal = signal;
   }
 
   protected call(args: readonly string[]): Promise<Output> {
-    return call(this.name, args, this.#env);
+    return call(this.name, args, this.#env, this.#signal);
   }
 
   protected async must(args: readonly string[]): Promise<string> {
@@ -294,8 +315,9 @@ class AppleContainers extends CommandLine {
   }
 }
 
-export const RUNTIMES: Record<RuntimeName, (env?: RuntimeEnv) => Runtime> = {
-  docker: (env) => new Docker(env),
-  podman: (env) => new Podman(env),
-  container: (env) => new AppleContainers(env),
+/** `signal` ends the runtime's program, and what that started, at whatever it is doing. */
+export const RUNTIMES: Record<RuntimeName, (env?: RuntimeEnv, signal?: AbortSignal) => Runtime> = {
+  docker: (env, signal) => new Docker(env, signal),
+  podman: (env, signal) => new Podman(env, signal),
+  container: (env, signal) => new AppleContainers(env, signal),
 };

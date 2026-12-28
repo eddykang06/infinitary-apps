@@ -28,7 +28,7 @@ import type { DriverHost, HostSpec } from "./driverHost";
 import { gitCarrier } from "./gitCarrier";
 import { projectBase } from "./projectBase";
 import { RELAY_MISSING, RelayInside } from "./relayInside";
-import { runtimeFact } from "./runtimeFacts";
+import { endRuntimeQuestions, runtimeFact } from "./runtimeFacts";
 
 /** What the app keeps of a task's container, beside its other files and outside every folder shared with it. */
 type Kept = { runtime: ContainerRuntime; id: string; spec: HostSpec };
@@ -131,12 +131,19 @@ export class TaskEnvironments {
     this.#execScript = join(options.scriptsDir, "drivers", "container", "exec.sh");
   }
 
-  #newHost(runtime: ContainerRuntime): DriverHost {
+  #newHost(runtime: ContainerRuntime, signal?: AbortSignal): DriverHost {
     const { stateDir, owner, log, hostOf } = this.#options;
     const execScript = this.#execScript;
     return (
       hostOf?.(runtime) ??
-      containerHost({ runtime, stateDir, execScript, owner, ...(log ? { log } : {}) })
+      containerHost({
+        runtime,
+        stateDir,
+        execScript,
+        owner,
+        ...(log ? { log } : {}),
+        ...(signal ? { signal } : {}),
+      })
     );
   }
 
@@ -152,7 +159,7 @@ export class TaskEnvironments {
   /** What a runtime here says of itself now (`runtimeFact`). */
   fact(runtime: ContainerRuntime): Promise<RuntimeFact> {
     // A driver's own start is kept by its host, so a runtime that did not answer is asked anew.
-    return runtimeFact(runtime, () => this.#newHost(runtime).facts());
+    return runtimeFact(runtime, (signal) => this.#newHost(runtime, signal).facts());
   }
 
   #inTurn<T>(taskId: string, work: () => Promise<T>): Promise<T> {
@@ -446,8 +453,9 @@ export class TaskEnvironments {
     return unanswered;
   }
 
-  /** Lets every relay go when the app quits. Containers stay, for their tasks to find again. */
+  /** Lets every relay and every question to a runtime go when the app quits. Containers stay, for their tasks to find again. */
   dispose(): void {
+    endRuntimeQuestions();
     for (const taskId of new Set([...this.#live.keys(), ...this.#rooms.keys()]))
       this.#letGo(taskId);
   }

@@ -11,10 +11,23 @@ import { onSearchPath } from "../userBin";
 /** How long a runtime's own program may take to say how it is before it counts as not answering. */
 export const FACT_MS = 10_000;
 
-/** What a container runtime of this computer says of itself now. Podman's first answer in a home makes its store there. */
+/** Each question whose program still runs here, a late one included. */
+const asking = new Set<AbortController>();
+
+/** Ends every runtime's program still answering, and what it started, as the app quits. */
+export function endRuntimeQuestions(): void {
+  for (const question of asking) question.abort();
+}
+
+/**
+ * What a container runtime of this computer says of itself now. Podman's first
+ * answer in a home makes its store there, so a late one is left to finish: ended
+ * each time, it would never be ready. Only `endRuntimeQuestions` ends it.
+ */
 export async function runtimeFact(
   runtime: ContainerRuntime,
-  ask: () => Promise<unknown> = () => RUNTIMES[runtime](() => hostEnv()).host(),
+  ask: (signal: AbortSignal) => Promise<unknown> = (signal) =>
+    RUNTIMES[runtime](() => hostEnv(), signal).host(),
   env: NodeJS.ProcessEnv = hostEnv(),
 ): Promise<RuntimeFact> {
   if (hostPlatform() === "win32") return { runtime, state: "unsupported" };
@@ -23,11 +36,15 @@ export async function runtimeFact(
   const late = new Promise<"stopped">((resolve) => {
     limit = setTimeout(() => resolve("stopped"), FACT_MS);
   });
+  const question = new AbortController();
+  asking.add(question);
   const state = await Promise.race([
-    ask().then(
-      () => "ready" as const,
-      () => "stopped" as const,
-    ),
+    ask(question.signal)
+      .finally(() => asking.delete(question))
+      .then(
+        () => "ready" as const,
+        () => "stopped" as const,
+      ),
     late,
   ]);
   clearTimeout(limit);

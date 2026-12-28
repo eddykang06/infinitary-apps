@@ -13,6 +13,8 @@ export type ContainerHostOptions = {
   execScript: string;
   owner: string;
   log?: (line: string) => void;
+  /** Ends what the runtime's program is doing (`RUNTIMES`). */
+  signal?: AbortSignal;
 };
 
 /** A driver's serve face without its process: the same methods, called here. */
@@ -36,7 +38,7 @@ export function inProcess(driver: ContainerDriver): Connection {
 export function containerHost(options: ContainerHostOptions): DriverHost {
   const folder = ledgerFolder(options.runtime, { WORKENV_DRIVER_STATE: options.stateDir });
   const driver = new ContainerDriver(
-    RUNTIMES[options.runtime](() => hostEnv()),
+    RUNTIMES[options.runtime](() => hostEnv(), options.signal),
     new FileLedger(folder),
   );
   return new DriverHost({

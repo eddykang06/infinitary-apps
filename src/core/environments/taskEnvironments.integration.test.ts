@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
   chmodSync,
@@ -14,7 +14,7 @@ import { type AddressInfo, connect } from "node:net";
 import { join, relative, resolve } from "node:path";
 import { text } from "node:stream/consumers";
 import type { LoadDemand } from "@shared/load";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   containersHere,
   freePort,
@@ -32,6 +32,7 @@ import { inProcess } from "./containerDriver";
 import { DriverHost } from "./driverHost";
 import { gitCarrier } from "./gitCarrier";
 import { RelayInside } from "./relayInside";
+import { runtimeFact } from "./runtimeFacts";
 import { TaskEnvironments, type TaskEnvironmentsOptions } from "./taskEnvironments";
 
 /**
@@ -69,12 +70,19 @@ beforeEach(async () => {
 
 afterEach(async () => {
   for (const one of opened) one.dispose();
+  vi.unstubAllEnvs();
   configureGitRoute(undefined);
   endpoint.closeAllConnections();
   await new Promise((done) => endpoint.close(done));
 });
 
 const RUNTIME = RUNTIME_HERE;
+
+/** Whether a program runs: a zombie has ended, and only waits for its parent to read it. */
+function alive(pid: number): boolean {
+  const { stdout } = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" });
+  return stdout.trim() !== "" && !stdout.trim().startsWith("Z");
+}
 
 const hostOf = (stateDir: string, owner: string) => here.hostOf(stateDir, owner);
 
@@ -425,6 +433,43 @@ const QUIET = {
     memoryPressure: "normal",
   },
 } as const;
+
+describe.skipIf(process.platform === "win32")("a question to a runtime at quit", () => {
+  // Batch check run 52226029920: the app quit and left `podman info`, and the `dpkg-query` it had
+  // started, running.
+  it("ends the runtime's program and what that started, on every way it is asked", async () => {
+    const bin = join(root, "bin");
+    const pids = join(root, "pids");
+    mkdirSync(bin);
+    // As podman does for its version: it starts another program and waits for it before it answers.
+    writeFileSync(join(bin, "podman"), `#!/bin/sh\nsleep 60 &\necho "$$ $!" >>"${pids}"\nwait\n`);
+    chmodSync(join(bin, "podman"), 0o755);
+    vi.stubEnv("PATH", `${bin}:${process.env.PATH ?? ""}`);
+    const own = computerEnvironments({
+      dataDir: join(root, "data"),
+      resourcesDir: root,
+      folderOf: (taskId) => join(root, "data", taskId),
+      runsInside: () => true,
+      log: () => {},
+    });
+    const running = () =>
+      existsSync(pids)
+        ? readFileSync(pids, "utf8")
+            .split(/\s+/)
+            .filter((pid) => pid && alive(Number(pid)))
+        : [];
+    // Settings on the home asks through the containers; a placement and a work computer ask directly.
+    const facts = [own.fact("podman"), runtimeFact("podman")];
+    try {
+      await vi.waitFor(() => expect(running()).toHaveLength(4), { timeout: 10_000 });
+      own.dispose();
+      await vi.waitFor(() => expect(running()).toEqual([]), { timeout: 5_000 });
+      expect((await Promise.all(facts)).map(({ state }) => state)).toEqual(["stopped", "stopped"]);
+    } finally {
+      for (const pid of running()) process.kill(Number(pid), "SIGKILL");
+    }
+  }, 20_000);
+});
 
 describe.skipIf(process.platform === "win32")("a container's git", () => {
   it("reaches the endpoint with the task's key added outside, whatever a command inside sends", async () => {
