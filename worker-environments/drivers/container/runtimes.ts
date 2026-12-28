@@ -60,7 +60,7 @@ export type RuntimeEnv = () => NodeJS.ProcessEnv;
 
 /**
  * How long Podman may take to finish an answer once its question is to end.
- * Its first answer on a computer took up to six seconds, testing its store
+ * Its first answer on a computer took up to eight seconds, testing its store
  * nearly all the while. What waits for a stopped run waits 15 seconds
  * (`STOPPED_RUN_WAIT_MS`), so this and `GONE_MS` stay under that.
  */
