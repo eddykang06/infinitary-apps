@@ -74,13 +74,15 @@ const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() 
 /**
  * Holds the card's leaving move at its start, from the first frame that draws
  * it: played, a slow computer finishes it before the test can press the body.
+ * The entry is found by its role alone, since the last card's layer changes its
+ * mark to `data-card-layer-leaving` as it empties.
  */
 function holdLeaving() {
   const held = new Set<Animation>();
   let holding = true;
   const look = () => {
     if (!holding) return;
-    const entry = document.querySelector('[data-card-layer] [data-stage-entry="outgoing"]');
+    const entry = document.querySelector('[data-stage-entry="outgoing"]');
     for (const move of entry?.getAnimations() ?? []) {
       if (held.has(move)) continue;
       move.pause();
