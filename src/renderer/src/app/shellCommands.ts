@@ -829,6 +829,11 @@ export function openUsageConnection(): void {
   );
 }
 
+/** Settings → Projects, where a cloud provider's key is kept on each project that runs there. */
+export function openProjects(): void {
+  openSettingsAt("projects", "[data-settings-section='projects'] button");
+}
+
 /** Settings → Intelligence at the Web search list's first added service, from a kept key on Secrets. */
 export function openWebSearchServices(): void {
   openSettingsAt("subscriptions", "[data-web-search-remove], [data-web-search-add]");
