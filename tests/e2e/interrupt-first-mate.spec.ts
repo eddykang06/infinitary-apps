@@ -1,12 +1,11 @@
 import { expect, test } from "@playwright/test";
 import * as m from "../../src/shared/i18n/messages.generated";
-import { waitForFirstmateIdle } from "./crew";
 import { mateBubble, yourBubble } from "./lastTurn";
 import { type LaunchedApp, launchApp } from "./launch";
 import { promptInput } from "./prompt";
 import {
   AFTER_HANG_LINE,
-  HANGS_ONCE_MARKER,
+  HANGS_ONCE_WORDS,
   HUNG_TASK_TITLE,
   hangsOnce,
 } from "./scenarios/interruptFirstmate";
@@ -34,8 +33,7 @@ test("a turn that hangs is ended from the message box, and Try again has the mes
   const interrupt = page.locator("[data-interrupt-firstmate]");
   await expect(interrupt).toHaveCount(0);
 
-  const words = `${HANGS_ONCE_MARKER} what is left on the release branch?`;
-  await promptInput(page).fill(words);
+  await promptInput(page).fill(HANGS_ONCE_WORDS);
   await promptInput(page).press("Enter");
   await expect.poll(() => mockProvider?.heldThreadAnswers(), { timeout: 30_000 }).toBe(1);
 
@@ -43,9 +41,9 @@ test("a turn that hangs is ended from the message box, and Try again has the mes
   await promptInput(page).fill("and the docs");
   await expect(interrupt).toHaveAccessibleName(m.shellInterruptFirstmate());
   await interrupt.click();
-  await waitForFirstmateIdle(page);
-  await expect(interrupt).toHaveCount(0);
-  await expect(yourBubble(page)).toContainText(words);
+  // The button goes as the turn ends; the draft keeps the first mate listening, never idle.
+  await expect(interrupt).toHaveCount(0, { timeout: 30_000 });
+  await expect(yourBubble(page)).toContainText(HANGS_ONCE_WORDS);
   await expect(mateBubble(page)).toHaveText(m.shellLastTurnInterrupted());
   await expect(promptInput(page)).toHaveValue("and the docs");
   await expect(promptInput(page)).toBeFocused();
@@ -55,7 +53,7 @@ test("a turn that hangs is ended from the message box, and Try again has the mes
 
   await page.getByRole("button", { name: m.shellTryAgain(), exact: true }).click();
   await expect(mateBubble(page)).toHaveText(AFTER_HANG_LINE, { timeout: 30_000 });
-  await waitForFirstmateIdle(page);
+  await expect(interrupt).toHaveCount(0);
   const { tasks } = await page.evaluate(() => window.infinitary.tasks.board());
   expect(tasks.map((task) => task.title)).not.toContain(HUNG_TASK_TITLE);
 });

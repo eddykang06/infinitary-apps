@@ -12,6 +12,7 @@ import {
   type PastedText,
   typingSlashCommand,
 } from "@shared/composer";
+import { currentDirection } from "@shared/i18n/current";
 import * as m from "@shared/i18n/messages.generated";
 import { cutText } from "@shared/textCut";
 import type React from "react";
@@ -649,7 +650,7 @@ export function VoiceInput({
   const onCall = call?.face != null;
   // The Call button stands where Submit does, while there is nothing to send.
   const startCall = !onCall && !foot && !disabled && !sendable ? call?.onCall : null;
-  const rightToLeft = document.documentElement.dir === "rtl";
+  const rightToLeft = currentDirection() === "rtl";
   const column = SEND_SIZE + ROW_GAP;
   // The text keeps the clear width at every height, so no line re-wraps when
   // the controls move down to the foot row. Empty beside Add files (the send
