@@ -5,7 +5,6 @@ import {
   type CloudLimits,
   type CloudProject,
   LEASE_MINUTES,
-  MOST_LIMIT_USD,
 } from "@shared/cloudSandboxes";
 import { formatUsd } from "@shared/costLimit";
 import * as m from "@shared/i18n/messages.generated";
@@ -406,5 +405,5 @@ function LeaseSelect({
 /** A typed amount the home takes as a limit, or null. */
 function usdOf(draft: string): number | null {
   const usd = Number(draft);
-  return Number.isFinite(usd) && usd > 0 && usd <= MOST_LIMIT_USD ? usd : null;
+  return Number.isFinite(usd) && usd > 0 ? usd : null;
 }

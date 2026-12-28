@@ -162766,8 +162766,7 @@
         "properties": {
           "limitUsd": {
             "type": "number",
-            "exclusiveMinimum": 0,
-            "maximum": 10000
+            "exclusiveMinimum": 0
           },
           "leaseMinutes": {
             "anyOf": [
@@ -162824,8 +162823,7 @@
             "properties": {
               "limitUsd": {
                 "type": "number",
-                "exclusiveMinimum": 0,
-                "maximum": 10000
+                "exclusiveMinimum": 0
               },
               "leaseMinutes": {
                 "anyOf": [
@@ -162867,8 +162865,7 @@
         "properties": {
           "limitUsd": {
             "type": "number",
-            "exclusiveMinimum": 0,
-            "maximum": 10000
+            "exclusiveMinimum": 0
           },
           "leaseMinutes": {
             "anyOf": [

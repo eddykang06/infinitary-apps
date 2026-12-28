@@ -11,11 +11,10 @@ import { cloudProviderSchema } from "./runsIn";
 export const LEASE_MINUTES = [15, 30, 60] as const;
 export const DEFAULT_LEASE_MINUTES = 30;
 export const DEFAULT_LIMIT_USD = 10;
-export const MOST_LIMIT_USD = 10_000;
 
 export const cloudLimitsSchema = z.object({
   /** The most a project's machines may cost in one calendar month, in US dollars. */
-  limitUsd: z.number().positive().max(MOST_LIMIT_USD),
+  limitUsd: z.number().positive(),
   /** How long a machine runs on after the crewmate last worked in it. */
   leaseMinutes: z.union(LEASE_MINUTES.map((minutes) => z.literal(minutes))),
 });

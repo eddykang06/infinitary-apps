@@ -419,6 +419,13 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
       way: "the task asks on its card; the captain allows more, lifts it, or changes it in Settings",
     },
   },
+  "src/shared/cloudSandboxes.ts": {
+    // It stands filled in on the form whose button is the person's yes (docs/worker-environments.md, "What a person allows").
+    DEFAULT_LIMIT_USD: {
+      rests: "consent",
+      way: "the person sets another amount as they allow the provider, or later in the project's settings",
+    },
+  },
   "src/shared/feedback.ts": {
     FEEDBACK_LINK_MAX: outside(
       "GitHub refuses longer addresses; the earliest steps go first, then the words are cut with a line saying so",

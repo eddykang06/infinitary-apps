@@ -264,6 +264,7 @@ export async function giveInside(
   names: readonly string[],
 ): Promise<void> {
   if (names.length === 0) return;
+  // i18n-exempt: git's own words
   const at = await git(cwd, ["for-each-ref", "--format=%(objectname) %(refname)", ...names]);
   // One that has stopped is started for what is new to it, and once.
   if (copy.home && given.get(copy.id) === at) return;

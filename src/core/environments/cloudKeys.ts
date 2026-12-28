@@ -87,6 +87,7 @@ export function cloudKeys(deps: CloudKeysDeps): CloudKeys {
     withKey: (provider) => async (use, refused) => {
       const name = RUNTIME_NAMES[provider];
       const ref = store.refOf(provider);
+      // i18n-exempt: a command's own failure, which its crewmate reads in English
       if (!ref) throw providerFailed(`${name} has no key in Settings`, false);
       type Answer = Awaited<ReturnType<typeof use>>;
       let came: { answer: Answer } | { error: unknown } | undefined;
@@ -111,6 +112,7 @@ export function cloudKeys(deps: CloudKeysDeps): CloudKeys {
       } finally {
         waiting.delete(call);
       }
+      // i18n-exempt: a command's own failure, which its crewmate reads in English
       if (!came) throw providerFailed(`${name}'s key could not be read from Secrets`, true);
       if ("error" in came) throw came.error;
       // An answer that says nothing of the key leaves its mark as it is.
