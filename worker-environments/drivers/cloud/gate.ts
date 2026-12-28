@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtempSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -35,20 +36,21 @@ function requestIn(body: string): { id: string; words: string[]; values: Record<
  * its input, output, errors and end are one request each.
  */
 export class ExecGate {
-  readonly #driver: CloudDriver;
+  /** The socket's path for `exec.sh`, which answers once the gate is open. */
+  readonly path: string;
+  readonly #folder: string;
+  readonly #driver: Pick<CloudDriver, "exec">;
   readonly #commands = new Map<string, Command>();
   #server: Server | undefined;
-  #folder: string | undefined;
 
-  constructor(driver: CloudDriver) {
+  constructor(driver: Pick<CloudDriver, "exec">) {
     this.#driver = driver;
+    // A socket's path has room for about a hundred characters.
+    this.#folder = mkdtempSync(join(tmpdir(), "we-gate-"));
+    this.path = join(this.#folder, "gate");
   }
 
-  /** Opens it, and gives the socket's path for `exec.sh`. */
-  async open(): Promise<string> {
-    // A socket's path has room for about a hundred characters.
-    this.#folder = await mkdtemp(join(tmpdir(), "we-gate-"));
-    const path = join(this.#folder, "gate");
+  async open(): Promise<void> {
     // A command's input and output stay open for as long as it runs.
     const server = createServer({ requestTimeout: 0 }, (request, response) => {
       this.#answer(request, response).catch(() => response.destroy());
@@ -56,16 +58,15 @@ export class ExecGate {
     this.#server = server;
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
-      server.listen(path, resolve);
+      server.listen(this.path, resolve);
     });
-    return path;
   }
 
   async close(): Promise<void> {
     await Promise.all([...this.#commands.values()].map((command) => command.stop()));
     this.#server?.closeAllConnections();
     this.#server?.close();
-    if (this.#folder) await rm(this.#folder, { recursive: true, force: true });
+    await rm(this.#folder, { recursive: true, force: true });
   }
 
   async #answer(request: IncomingMessage, response: ServerResponse): Promise<void> {

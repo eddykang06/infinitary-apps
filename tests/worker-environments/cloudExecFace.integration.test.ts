@@ -65,7 +65,8 @@ async function face(refusal?: Error) {
   };
   const gate = new ExecGate({ exec } as CloudDriver);
   over.push(() => gate.close());
-  const socket = await gate.open();
+  await gate.open();
+  const socket = gate.path;
   const run = (args: string[], env: Record<string, string> = {}): ChildProcess => {
     const script = resolve("worker-environments/drivers/cloud/exec.sh");
     const child = spawn("/bin/sh", [script, socket, "exec", ...args], {

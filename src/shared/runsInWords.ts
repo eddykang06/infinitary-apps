@@ -1,5 +1,5 @@
 import * as m from "./i18n/messages.generated";
-import { containerRuntimeSchema, RUNTIME_NAMES, type RuntimeFact } from "./runsIn";
+import { environmentKindSchema, RUNTIME_NAMES, type RuntimeFact } from "./runsIn";
 
 /**
  * A project's Runs in, as its row and its change card name it. A saved name
@@ -8,7 +8,7 @@ import { containerRuntimeSchema, RUNTIME_NAMES, type RuntimeFact } from "./runsI
  */
 export function runsInLabel(value: string | null | undefined): string {
   if (value == null) return m.settingsProjectsRunsInWorkingCopy();
-  const known = containerRuntimeSchema.safeParse(value);
+  const known = environmentKindSchema.safeParse(value);
   return known.success ? RUNTIME_NAMES[known.data] : value;
 }
 

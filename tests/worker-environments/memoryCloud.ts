@@ -15,6 +15,25 @@ export class MemoryCloud extends MemoryComputer {
   readonly machines = new Map<string, Machine>();
   /** Every machine ever made, which is what a provider bills for. */
   bought = 0;
+  /** Each time given to a machine, in the order asked, and refused when it throws. */
+  granting: (seconds: number) => void = () => {};
+
+  /** With a clock its machines stop as their leases end. */
+  constructor(private readonly now?: () => number) {
+    super();
+  }
+
+  #lease(machine: Machine, seconds: number): void {
+    this.granting(seconds);
+    machine.leases++;
+    if (this.now) machine.endsAt = new Date(this.now() + seconds * 1000).toISOString();
+  }
+
+  #at(handle: string): Machine | undefined {
+    const one = this.machines.get(handle);
+    if (one?.endsAt && this.now && Date.parse(one.endsAt) <= this.now()) one.running = false;
+    return one;
+  }
 
   /** One driver process's provider. `step` runs before each operation and again before its answer arrives. */
   provider(
@@ -25,11 +44,16 @@ export class MemoryCloud extends MemoryComputer {
     const saw = (did: "create" | "start" | "remove" | "run", handle: string) =>
       this.events.push({ by, did, handle });
     const running = (handle: string): Machine => {
-      const one = this.machines.get(handle);
+      const one = this.#at(handle);
       if (!one?.running) throw providerFailed("not running", true);
       return one;
     };
-    const found = ({ handle, tags, running }: Machine): Found => ({ handle, tags, running });
+    const found = ({ handle, tags, running, endsAt }: Machine): Found => ({
+      handle,
+      tags,
+      running,
+      ...(endsAt && { endsAt }),
+    });
     return {
       name: "e2b",
       title: "Memory",
@@ -40,12 +64,14 @@ export class MemoryCloud extends MemoryComputer {
       longestLeaseSeconds: 3600,
       size: () => ({ cpus: 2, memoryMiB: 4096 }),
       price: () => ({ hour: 1, afterLease: 0 }),
-      create: async ({ key, tags }: NewMachine) => {
+      create: async ({ key, tags, leaseSeconds }: NewMachine) => {
         await step();
         let one = [...this.machines.values()].find((machine) => machine.key === key);
         if (!one) {
-          const handle = `m${++this.bought}`;
-          one = { handle, key, tags, running: true, leases: 1 };
+          const handle = `m${this.bought + 1}`;
+          one = { handle, key, tags, running: true, leases: 0 };
+          this.#lease(one, leaseSeconds);
+          this.bought++;
           this.machines.set(handle, one);
           saw("create", handle);
         }
@@ -55,7 +81,7 @@ export class MemoryCloud extends MemoryComputer {
       },
       inspect: async (handle) => {
         await step();
-        const one = this.machines.get(handle);
+        const one = this.#at(handle);
         return one && found(one);
       },
       list: async (tag, value) => {
@@ -66,17 +92,17 @@ export class MemoryCloud extends MemoryComputer {
         await step();
         if (this.machines.delete(handle)) saw("remove", handle);
       },
-      start: async (handle) => {
+      start: async (handle, seconds) => {
         await step();
-        const one = this.machines.get(handle);
+        const one = this.#at(handle);
         if (!one) throw providerFailed("no such machine", false);
+        this.#lease(one, seconds);
         one.running = true;
-        one.leases++;
         saw("start", handle);
       },
-      renew: async (handle) => {
+      renew: async (handle, seconds) => {
         await step();
-        running(handle).leases++;
+        this.#lease(running(handle), seconds);
       },
       open: async (handle): Promise<Stream> => {
         await step();

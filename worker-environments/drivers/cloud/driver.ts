@@ -335,15 +335,19 @@ export class CloudDriver {
     return { found, facts };
   }
 
-  /** Starts a stopped environment again with its files, and its lease anew. A running one is left as it is. */
-  async start(id: string, owner: string): Promise<Environment> {
+  /**
+   * Starts a stopped environment again with its files, and its lease anew. A running one is left as it is.
+   * An orchestrator that calls this in its own process may give another lease than the one asked at create.
+   */
+  async start(id: string, owner: string, seconds?: number): Promise<Environment> {
     const { found, facts } = await this.#owned(id, owner);
     const { state } = await this.get(id);
     if (state === "ready") return this.get(id);
     if (state !== "stopped") throw refused("id", "this environment was never ready");
+    const lease = seconds ?? facts.leaseSeconds;
     try {
-      await this.provider.start(found.handle, facts.leaseSeconds);
-      await this.#keepLease(id, found.handle, facts.leaseSeconds);
+      await this.provider.start(found.handle, lease);
+      await this.#keepLease(id, found.handle, lease);
       await this.#firstCommand(found.handle, facts.workspace.path);
     } catch (error) {
       await this.#refuseDestroyed(id);
@@ -352,13 +356,14 @@ export class CloudDriver {
     return this.get(id);
   }
 
-  async renew(id: string, owner: string): Promise<Environment> {
+  async renew(id: string, owner: string, seconds?: number): Promise<Environment> {
     const { found, facts } = await this.#owned(id, owner);
     if ((await this.get(id)).state === "stopped") {
       throw refused("id", "this environment has stopped");
     }
-    await this.provider.renew(found.handle, facts.leaseSeconds);
-    await this.#keepLease(id, found.handle, facts.leaseSeconds);
+    const lease = seconds ?? facts.leaseSeconds;
+    await this.provider.renew(found.handle, lease);
+    await this.#keepLease(id, found.handle, lease);
     return this.get(id);
   }
 

@@ -44,8 +44,9 @@ if (face === "serve") {
   process.exit();
 } else if (face === "exec") {
   const gate = new ExecGate(driver);
+  await gate.open();
   const script = fileURLToPath(new URL("exec.sh", import.meta.url));
-  const child = spawn("sh", [script, await gate.open(), face, ...rest], { env, stdio: "inherit" });
+  const child = spawn("sh", [script, gate.path, face, ...rest], { env, stdio: "inherit" });
   for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) {
     process.on(signal, () => child.kill(signal));
   }
