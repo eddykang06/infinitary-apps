@@ -1177,7 +1177,17 @@ The empty reply field shows Go to the card's reply at its far end until it has f
 A panel's own page shows its commands' keys from `PanelProps.keys` the same ways: the task board's empty Find shows Find on task board's key at its far end until it has focus or words, its Backlog, Done · 7d and Dropped show Show the backlog's, Show done tasks' and Show dropped tasks' inside them after their counts, and a tile's ⋯ names Move the selected task's in its label (`RowMenu`'s `keys`).
 Each names the key in `aria-keyshortcuts` and hides the drawn key from the accessible name.
 A menu's row shows its command's key at its far end the same way (`RowMenu`'s `keys`): the card menu's Find in this card (`cards.find`) and Share… (`cards.share`).
-A key the app holds fixed shows the same way (`fixedKeys`): Esc on Close the viewer, Back from Settings, Restore card (when Maximize or restore card has no key of its own), Abandon a recording, a model's Close in Settings → Intelligence, Close search and Close the project row; ← and → on Previous picture and Next picture; Enter on the message box's Submit; and Ctrl+W on Close window where the app draws its own window buttons.
+A key the app holds fixed shows the same way (`fixedKeys`):
+Esc on Close the viewer,
+Back from Settings,
+Restore card (when Maximize or restore card has no key of its own),
+Abandon a recording,
+a model's Close in Settings → Intelligence,
+Close search and Close the project row;
+← and → on Previous picture and Next picture;
+Enter on the message box's Submit;
+⌃C on its Interrupt (Ctrl+C away from a Mac);
+and Ctrl+W on Close window where the app draws its own window buttons.
 Settings → Appearance's Size row writes the keys Make everything larger and Make everything smaller have now (`sizeKeysWords`).
 The app menu shows the size keys, Check for Updates…'s, Settings…'s, Keyboard Settings…'s and What’s New's keys through `menuAccelerator`.
 Every hint reads the installed map, the same keys the window resolves.

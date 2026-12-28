@@ -648,6 +648,8 @@ Thread messages render with `white-space: pre-wrap`, so a multi-line reply keeps
   its key,
   the quiet line and Try again),
   `tests/browser/card-overlay-interrupt.test.tsx` (the same in the overlay's box),
+  `tests/e2e/interrupt-first-mate.spec.ts` (a turn that hangs is ended,
+  then Try again has the message answered),
   `tests/e2e/take-back.spec.ts` (the revert icon,
   Up then Enter,
   the command and the conversation's marks,

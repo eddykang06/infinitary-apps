@@ -171,6 +171,7 @@ export const DESKTOP_SUITES = [
   "integrations-google.spec.ts",
   "integrations-group-rules.spec.ts",
   "integrations-x.spec.ts",
+  "interrupt-first-mate.spec.ts",
   "join-by-address.spec.ts",
   "join-set-up.spec.ts",
   "keep-going-on-credits.spec.ts",
