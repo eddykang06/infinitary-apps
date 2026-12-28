@@ -690,6 +690,7 @@ export class CrewSupervisor {
       ...(this.mergeDirections
         ? {
             recheckMergeDecision: this.mergeDirections.recheck.bind(this.mergeDirections),
+            askMergeAgain: this.mergeDirections.askAgain.bind(this.mergeDirections),
             approvalsRead: this.mergeDirections.approvalsRead.bind(this.mergeDirections),
             directionsHeard: this.mergeDirections.heard.bind(this.mergeDirections),
           }
