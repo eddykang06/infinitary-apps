@@ -45,7 +45,7 @@ export function NameRows({ names, draw = plain, mono = false, scroll = false }: 
         listStyle: "none",
         overflowWrap: "anywhere",
         ...(mono ? { fontFamily: "var(--font-mono)", fontSize: "var(--text-xs)" } : {}),
-        ...(scroll ? { maxBlockSize: 160, overflowY: "auto", scrollbarWidth: "thin" } : {}),
+        ...(scroll ? { maxBlockSize: 160, overflowY: "auto" } : {}),
       }}
     >
       {names.map((name, index) => (
