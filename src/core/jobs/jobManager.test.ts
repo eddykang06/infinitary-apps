@@ -99,17 +99,16 @@ describe("JobManager (R2: the exit is the wake)", () => {
   });
 
   it("names the command as its owner wrote it, whatever its shell runs for it", async () => {
-    const { jobs } = manager();
-    const outcome = await jobs.run({
+    const { jobs, exits } = manager();
+    await jobs.run({
       ownerId: "t1",
       command: "make",
-      script: "cd / && pwd; sleep 60",
+      script: "cd / && pwd",
       cwd: "/tmp",
       background: true,
     });
-    expect(outcome.kind).toBe("job");
-    expect(jobs.runningOutputs("t1").map((each) => each.command)).toEqual(["make"]);
-    jobs.disposeAll();
+    await vi.waitFor(() => expect(exits).toHaveLength(1));
+    expect(exits[0]).toMatchObject({ command: "make", tail: "/" });
   });
 
   it("on Windows with no Git Bash, answers that Git for Windows is needed and never runs the Linux subsystem's bash", async () => {

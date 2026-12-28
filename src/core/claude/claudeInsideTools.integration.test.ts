@@ -142,7 +142,7 @@ async function crewmate(options: { inside: boolean; stops?: (action: GateAction)
   const store = new SessionRecordStore(crewmateSessionsDir(paths, "task-1"));
   stores.push(store);
   const ends: string[] = [];
-  const jobs = new JobManager({ onExit: ({ output }) => ends.push(output), belowUi: false });
+  const jobs = new JobManager({ onExit: ({ tail }) => ends.push(tail), belowUi: false });
   managers.push(jobs);
   const asked: GateAction[] = [];
   const actionGate = async (action: GateAction): Promise<GateVerdict> => {
