@@ -14,8 +14,9 @@ import { openSize, openWindow } from "./window";
  * a card's choice acknowledges at the first frame, before its answer, in the
  * place it was pressed - the row does not shift, a second press in the same
  * tick and a press on the body's own action send nothing more - and a
- * refusal says why and gives the choices back. Receipt alone lets the card
- * go. The answer is held as the test chooses, not on a timer, and a refusal
+ * refusal says why and gives the choices back. The press itself draws the
+ * card leaving (primitives/predicted-changes.md), so the row is read with that
+ * move held at its start. The answer is held as the test chooses, not on a timer, and a refusal
  * reaches the window as Electron hands it a handler's rejection, wrapped in
  * the remote method's name. One window with the first mate's card, in the
  * dark theme a fresh home opens on.
@@ -110,6 +111,15 @@ test("pending card actions acknowledge at the first frame without shifting the r
   choose.click();
   choose.click(); // Same-tick click, before React paints.
   await nextFrame();
+  // On a slow computer the card would be gone before the readings below end.
+  const leaving =
+    document.querySelector('[data-card-layer] [data-stage-entry="outgoing"]')?.getAnimations() ??
+    [];
+  expect(leaving).toHaveLength(1);
+  for (const move of leaving) {
+    move.pause();
+    move.currentTime = 0;
+  }
   expect({ disabled: choose.disabled, busy: choose.getAttribute("aria-busy") }).toEqual({
     disabled: true,
     busy: "true",
@@ -130,6 +140,7 @@ test("pending card actions acknowledge at the first frame without shifting the r
   );
   await expect.poll(() => act.calls).toBe(1);
 
+  for (const move of leaving) move.play();
   act.reply(true);
   const alert = page.getByRole("alert");
   await expect.element(alert).toBeVisible();
@@ -138,12 +149,11 @@ test("pending card actions acknowledge at the first frame without shifting the r
   await expect.element(footerAction(CHOOSE)).toBeEnabled();
   await expect.element(footerAction(WAIT)).toBeEnabled();
 
-  // Retrying an unaccepted request works. Receipt alone closes it, with no
-  // cards push from the core.
+  // Retrying an unaccepted request works, with no cards push from the core.
   await userEvent.click(footerAction(CHOOSE));
   await expect.poll(() => act.calls).toBe(2);
   act.reply();
-  // The core still holds the card in its list: the stage let it go.
+  // The core still holds the card in its list: the window draws it gone.
   await expect
     .poll(() => page.getByRole("region", { name: CHOOSE_TITLE, exact: true }).query())
     .toBeNull();

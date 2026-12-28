@@ -105,6 +105,17 @@ const inReach = (page: Page) =>
     timeout: 30_000,
   });
 
+/**
+ * How often the window's link came back after a drop. A short drop leaves the
+ * window reading "live" throughout, though a press made before the link is back
+ * is refused.
+ */
+const timesBack = (page: Page) =>
+  page.evaluate(async () => {
+    const mac = await window.infinitary.devices.thisMac();
+    return mac.role === "view" ? (mac.linkBack ?? 0) : 0;
+  });
+
 /** The three seeded cards stand on the stage in the order they came. */
 async function expectOrder(page: Page): Promise<void> {
   for (const [index, { title }] of CARDS.entries()) {
@@ -274,9 +285,11 @@ test("a press that was not made brings its card back with the words, and none is
       link.hold("from the home");
       await cardLeave(page).click();
       await expect.poll(async () => (await atHome(home)).decision).toBe("aside");
+      const back = await timesBack(page);
       link.cut();
       link.release();
       await expect(shownCard(page, DECISION)).toHaveCount(0);
+      await expect.poll(() => timesBack(page), { timeout: 30_000 }).toBeGreaterThan(back);
       await inReach(page);
       await expect(shownCard(page, DECISION)).toHaveCount(0);
       await expect(page.getByText(m.phoneJoinUnconfirmed())).toHaveCount(0);
