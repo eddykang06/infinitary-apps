@@ -519,9 +519,10 @@ wait
       });
       await vi.waitFor(() => expect(running()).toHaveLength(2), { timeout: 10_000 });
       own.dispose();
+      // Before the sweep is awaited: a question left running holds the sweep until it ends by itself.
+      await vi.waitFor(() => expect(running()).toEqual([]), { timeout: 5_000 });
       await swept;
       expect((await runtimeFactUntil(own.quitting)("podman")).state).toBe("stopped");
-      await vi.waitFor(() => expect(running()).toEqual([]), { timeout: 5_000 });
       expect(asked()).toEqual(SWEEP.slice(0, at + 1));
     },
     20_000,
