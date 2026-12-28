@@ -19,6 +19,12 @@ export type ChildEnv = () => NodeJS.ProcessEnv;
 
 /** What `ssh` itself ends with when its connection failed, though a command can end with it too. */
 const SSH_LOST = 255;
+/**
+ * A provider's word for a machine or its host becomes a word of `ssh`'s and a
+ * file's name here. One that starts with a dash would be an option, which can
+ * name a program to run on this computer.
+ */
+const PLAIN = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/;
 /** An unused connection ends by itself, so that nothing holds a machine awake. */
 const IDLE_SECONDS = 60;
 
@@ -88,6 +94,9 @@ export class Ssh {
   }
 
   async open(machine: string, address: SshAddress, script: string): Promise<Stream> {
+    if (![machine, address.host].every((word) => PLAIN.test(word)) || !isPort(address.port)) {
+      throw providerFailed("the provider gave an address that is none", false);
+    }
     await this.publicKey();
     const known = join(this.#folder, `known-${machine}`);
     if (address.hostKey) await writeFile(known, `${machine} ${address.hostKey}\n`, { mode: 0o600 });
@@ -137,9 +146,12 @@ export class Ssh {
 
   /** A machine that starts again can have another host key, and one that is gone needs none. */
   async forget(machine: string): Promise<void> {
+    if (!PLAIN.test(machine)) return;
     await rm(join(this.#folder, `known-${machine}`), { force: true });
   }
 }
+
+const isPort = (port: number) => Number.isInteger(port) && port > 0 && port < 65_536;
 
 function endOf(child: ChildProcess): Promise<number> {
   return new Promise((resolve, reject) => {

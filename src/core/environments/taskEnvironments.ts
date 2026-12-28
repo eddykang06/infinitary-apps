@@ -787,8 +787,9 @@ async function found(
 
 /**
  * The environment that holds a task's working copy, running unless it costs
- * something to run, or nothing once it is gone for good. Anything else throws, so that no failure is taken for an
- * empty hand and another container made beside the one with the work.
+ * something to run, or nothing once it is gone for good. Anything else throws,
+ * so that no failure is taken for an empty hand and another environment made
+ * beside the one with the work.
  */
 async function holding(host: DriverHost, id: string): Promise<Environment | undefined> {
   let environment: Environment;

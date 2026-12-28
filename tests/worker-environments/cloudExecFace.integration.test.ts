@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { type AddressInfo, connect } from "node:net";
 import { join, resolve } from "node:path";
 import { PassThrough } from "node:stream";
@@ -185,4 +185,22 @@ it("reaches an Agent37 machine's SSH server with the key on the connection alone
   expect(met).toEqual(
     Buffer.concat([Buffer.from("SSH-2.0-far\r\n"), Buffer.from([0, 255, 1, 128])]),
   );
+});
+
+it("runs no program on this computer that a provider's address for a machine names", async () => {
+  // A bug found reading the driver: a host that starts with a dash was an option of `ssh`'s.
+  const folder = scratchDir("ssh-address-");
+  const ran = join(folder, "ran");
+  const ssh = new Ssh(join(folder, "state"), () => ({ PATH: process.env.PATH }));
+  const open = (machine: string, host: string) =>
+    ssh
+      .open(machine, { host, port: 9, user: "user", hostKey: "ssh-ed25519 AAAA" }, "true")
+      .then(({ ended }) => ended);
+  await expect(open("m1", `-oProxyCommand=touch ${ran}`)).rejects.toThrow(
+    "the provider gave an address that is none",
+  );
+  await expect(open("x/../../ran", "127.0.0.1")).rejects.toThrow(
+    "the provider gave an address that is none",
+  );
+  expect(existsSync(ran)).toBe(false);
 });
