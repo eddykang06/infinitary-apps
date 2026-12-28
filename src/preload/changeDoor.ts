@@ -23,7 +23,7 @@ function saysNo(answer: unknown): boolean {
 
 /**
  * The one way every change request leaves a window's page, whatever its kind of
- * window (docs/architecture.md section 4). A follower's own failure never
+ * window (primitives/predicted-changes.md). A follower's own failure never
  * holds a request up: it surfaces by itself.
  */
 export function createChangeDoor(): ChangeDoor {
