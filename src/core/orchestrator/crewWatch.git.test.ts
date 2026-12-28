@@ -467,17 +467,25 @@ describe("closed task worktrees always go, work saved first (real git)", {
   it.each([
     {
       builds: "takes its branch",
+      closes: "just before the start",
+      shape: (key: string) => ({ branch_from: key }),
+      startsAt: ({ cwd }: { cwd: string; brief: string }) => git(cwd, ["rev-parse", "HEAD"]),
+    },
+    {
+      builds: "takes its branch",
+      closes: "while the start is under way",
       shape: (key: string) => ({ branch_from: key }),
       startsAt: ({ cwd }: { cwd: string; brief: string }) => git(cwd, ["rev-parse", "HEAD"]),
     },
     {
       builds: "brings its work together with another task's",
+      closes: "just before the start",
       shape: (key: string) => ({ merge_from: [key, "gauge"] }),
       startsAt: async ({ brief }: { cwd: string; brief: string }) => brief,
     },
   ])(
-    "a task that $builds starts only once the task just closed has its edits saved",
-    async ({ shape, startsAt }) => {
+    "a task that $builds starts only once the task closed $closes has its edits saved",
+    async ({ closes, shape, startsAt }) => {
       const harness = await commissionReal();
       const { supervisor, tasks, crewmate, taskId, cwd, repoDir, realWorkspace } = harness;
       if (!realWorkspace) throw new Error("The harness has no real workspace.");
@@ -498,11 +506,21 @@ describe("closed task worktrees always go, work saved first (real git)", {
       });
       const created = vi.spyOn(realWorkspace, "createTaskWorktree");
       const waited = vi.spyOn(supervisor.settling.closing, "workspaceRetired");
-      await supervisor.settling.closing.closeTask(taskId, {
-        status: "done",
-        reason: "finished",
-        actor: "firstmate",
-      });
+      const close = () =>
+        supervisor.settling.closing.closeTask(taskId, {
+          status: "done",
+          reason: "finished",
+          actor: "firstmate",
+        });
+      if (closes === "just before the start") await close();
+      else {
+        // The start asks for the repository once it has looked for copies to wait for.
+        const repository = realWorkspace.ensureDefaultRepo.bind(realWorkspace);
+        vi.spyOn(realWorkspace, "ensureDefaultRepo").mockImplementationOnce(async () => {
+          await close();
+          return repository();
+        });
+      }
 
       const started = supervisor.starts.startQueuedNow(next.key);
       await vi.waitFor(

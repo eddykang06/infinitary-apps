@@ -859,6 +859,8 @@ export class CrewStarts {
         spec.attachments ?? [],
         spec.messageFiles ?? [],
       );
+      // The brief names each source's work, and one can have closed since this start began.
+      await this.sourcesPutAway(taskId);
       minted = await this.core.briefs.mintBrief(
         taskId,
         typeof brief === "string" ? brief : brief(),

@@ -604,14 +604,13 @@ export class CrewBrief {
         if (!sha)
           throw new Error(`${named.key}'s work names no commit here, so it cannot be combined.`);
         await this.giveHere(record, sha);
-        // A part closed here whose copy is still being retired names its
-        // branch; one with no commit past where this task starts saves
-        // nothing when it retires, so it is left out as it will be then.
+        // A part whose copy could not go names its branch still; one with no
+        // commit past where this task starts brings nothing in.
         if (record.worktreeDir && (await isAncestor(record.worktreeDir, sha, "HEAD"))) {
           leftOut.push({ task: source.task, why: "nothing-saved" });
           continue;
         }
-        // The commit, not the branch: a retire here deletes the branch once its work is saved.
+        // The commit, not the branch: the branch goes once the app's next start has saved a copy that stayed.
         sources.push({ ...named, ref: sha });
         continue;
       }

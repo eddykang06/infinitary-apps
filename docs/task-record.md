@@ -605,7 +605,8 @@ A task running on another computer carries its result home on the report order; 
 `branch_from` names, by key, the task whose last commit a task's working copy starts at: that task's branch head while its working copy is present on this Mac, else the kept ref its work was saved on.
 A close saves the work,
 deletes the branch and only then records the copy as removed,
-so a start that finds the branch gone waits for that close to finish and reads the record again (`sourceCommitHere`,
+so a start waits for a close still putting that copy away before it reads where the work is,
+even one that began after the start did (`sourceCommitHere`,
 `src/core/orchestrator/sourceCommit.ts`).
 The host checks it when it is named and again when the task starts, and refuses as tool text an unknown task, the task itself, a task in another project, a working copy on another computer that is still open or running, or a task with neither a branch nor saved work (`handOffShape` in `workShape.ts`).
 A step filed behind work with no working copy yet, open or just claimed for its start while its copy is made, may name it; work running with no working copy, such as a personal-workspace task, is refused; a start that then finds nothing to branch from fails in those words.
@@ -1008,6 +1009,8 @@ saving its work and removing the copy can take minutes on a busy computer.
   A start names every copy whose work it could not save in one feed line of its own, so that task's line stays off the feed then.
 - **Work that builds on it waits.**
   A start whose task branches from, combines, continues or retries a closed task waits until that task's copy has gone or stayed (`CrewStarts.sourcesPutAway`), so it finds the saved work.
+  It looks again before it takes that work or its brief names it,
+  since the task can close while the start is under way.
 - **A quit forgets nothing.**
   The record names the copy until it is gone, and the next start saves and removes each one left (`TaskClosing.retireLeftCopies`).
   A first mate's move and a reset wait for the copies still going.

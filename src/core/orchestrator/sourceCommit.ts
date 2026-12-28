@@ -9,12 +9,13 @@ export type SourceCommit = { task: TaskRecord; ref: string; sha: string | null }
 /**
  * The commit another task's work is at here, for a start that builds on it.
  * A closed task's retire saves its work on the kept ref, deletes the branch
- * and only then records the copy as removed (`retireClosedCopy`), so in
- * between the record still names a branch that is gone. A read that finds it
- * gone waits for that retire (`retired`) and reads the record again, which
- * then names the kept ref, or refuses since nothing was saved. A ref that
- * still names no commit, such as a branch deleted by hand, has no `sha`.
- * Whatever takes time after this uses the `sha`: the branch can go meanwhile.
+ * and only then records the copy as removed (`retireClosedCopy`). Until then
+ * the record names a branch that lacks the uncommitted edits, or one that is
+ * gone, so a retire under way is waited for first (`retired`): the source can
+ * have closed since the start began. The record read after it names the kept
+ * ref, or refuses since nothing was saved. A ref that names no commit, such
+ * as a branch deleted by hand, has no `sha`. Whatever takes time after this
+ * uses the `sha`: the branch can go meanwhile.
  */
 export async function sourceCommitHere(
   tasks: TaskService,
@@ -23,12 +24,12 @@ export async function sourceCommitHere(
   source: Omit<SourceCommit, "sha">,
   asking: Pick<TaskRecord, "id" | "repoId">,
 ): Promise<SourceCommit | { refused: string }> {
-  const sha = await commitAt(repoDir, source.ref);
-  if (sha) return { ...source, sha };
   await retired(source.task.id);
-  const after = branchFromSource(tasks, source.task.id, asking.repoId, asking.id);
-  if ("refused" in after) return after;
-  return { ...after, sha: await commitAt(repoDir, after.ref) };
+  const now = branchFromSource(tasks, source.task.id, asking.repoId, asking.id);
+  if ("refused" in now) return now;
+  // A copy that stays keeps the ref asked about, which can be another branch its crewmate committed on.
+  const ref = now.task.workspaceState === "present" ? source.ref : now.ref;
+  return { task: now.task, ref, sha: await commitAt(repoDir, ref) };
 }
 
 /** A branch is read as one, since git reads a bare name as a tag first. */

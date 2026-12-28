@@ -35,12 +35,21 @@ import type { TaskEvent } from "../storage/taskEventStore";
 import { legacyStateOf, seedTask } from "../tasks/seedTask";
 import { TaskProtocol } from "../tasks/taskProtocol";
 import { queryTasks } from "../tasks/taskQuery";
+import type { KeptWork } from "../workspace/workspaceRefs";
 import { buildRowShape } from "./buildRows";
 import { READER_DATA_LABEL, readerReport } from "./readerData";
 import { renderSideEffectSection } from "./sideEffectBrief";
 import { renderWake } from "./wakes";
 
 fakeCrewTimersEachTest();
+
+/** What a closed task's copy held, one commit and an edit, as its save reports it. */
+const savedWork = (taskId: string): KeptWork => ({
+  ref: `refs/infinitary/kept/${taskId}`,
+  sha: "5e1f0c2a9b7d4e3f8a6c1b2d0e9f7a5b3c4d6e8f",
+  dirty: true,
+  unlandedCommits: 1,
+});
 
 describe("the task graph (R1)", () => {
   it("queues work behind an at-time gate and dispatches it when the sweep clears it", async () => {
@@ -1540,6 +1549,46 @@ describe("the task graph (R1)", () => {
     saving.resolve({ outcome: "removed", kept: null });
     await started;
     await vi.waitFor(() => expect(workspace.createTaskWorktree).toHaveBeenCalledOnce());
+  });
+
+  // Same intent: the task it rests on can close once the start has already looked for copies to wait for.
+  it("a brief names the saved work of the task it rests on when that one closes while the start is under way", async () => {
+    const crewmate = fakeCrewmate();
+    const { supervisor, tasks, workspace } = setup(crewmate);
+    seedTask(tasks, {
+      id: "meter",
+      title: "Correct the meter",
+      status: "idle",
+      worktreeDir: "/w/meter",
+      branch: "fm/task-meter",
+      outcome: "The meter reads on time.",
+    });
+    const next = supervisor.intake.plan({
+      title: "Relabel the dial",
+      intent: intentOf("relabel the dial"),
+      shape: { basis: "meter" },
+    });
+    const saving = deferred<{ outcome: "removed"; kept: KeptWork }>();
+    vi.mocked(workspace.retireTaskWorktree).mockReturnValueOnce(saving.promise);
+    const make = vi.mocked(workspace.createTaskWorktree).getMockImplementation();
+    if (!make) throw new Error("The harness makes no working copy.");
+    vi.mocked(workspace.createTaskWorktree).mockImplementationOnce(async (...asked) => {
+      await supervisor.settling.settle.settleTask("meter", "discard", true);
+      return make(...asked);
+    });
+
+    const started = supervisor.starts.startQueuedNow(next.key);
+    await vi.waitFor(() => expect(workspace.retireTaskWorktree).toHaveBeenCalledOnce());
+    await tick();
+    expect(crewmate.promptCalls).toEqual([]);
+
+    saving.resolve({ outcome: "removed", kept: savedWork("meter") });
+    await started;
+    await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(1));
+    expect(crewmate.promptCalls[0]).toContain(
+      "its work is saved in the repository at refs/infinitary/kept/meter",
+    );
+    expect(crewmate.promptCalls[0]).not.toContain("fm/task-meter");
   });
 
   // Same intent: the retry names the ref its earlier attempt's work is saved on.
