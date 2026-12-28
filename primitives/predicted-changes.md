@@ -24,7 +24,7 @@ Do not queue a press for later: out of reach, it is refused where it is made, in
 - The table: `CHANGE_PRESSES`, `NOT_YET_MOVED` and `unclassedChanges` in [`../src/shared/changePresses.ts`](../src/shared/changePresses.ts), keyed by the contract's change channels.
 - What a card press draws and what shows it was done: `foldCards` and `cardEvidence` in [`../src/shared/intents.ts`](../src/shared/intents.ts), which the phones replay from the same fixture.
 - The door:
-  `changeDoor` in [`../src/preload/changeDoor.ts`](../src/preload/changeDoor.ts),
+  `createChangeDoor` in [`../src/preload/changeDoor.ts`](../src/preload/changeDoor.ts),
   which `createApi` puts under every request the desktop window and the browser page make,
   and which tells the page of each change before it leaves and once it is answered (`changes.follow`).
 - The ledger: `stepLedger`, `drawnCards` and `drawnThread` in [`../src/renderer/src/app/pressLedger.ts`](../src/renderer/src/app/pressLedger.ts), pure.

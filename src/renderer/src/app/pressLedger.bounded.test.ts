@@ -30,7 +30,10 @@ import { card, resetShell, settle, throughDoor } from "./storeTestKit";
 // reading overtook, which shows the card as it was until the lists behind it land, as before.
 // Rule 3 is not read while two presses share a place or the home revises the card, since what the
 // window shows may then be the other's; rule 6 is not read for a card that went, whose words go
-// with it, nor for the earlier of two presses on one place.
+// with it, for the earlier of two presses on one place, nor for a lost press the home never made
+// when another shares its place or the home revises the card, which may end without words. A
+// refused press that shares its place is only held to say something, its reason or that it could
+// not be confirmed.
 
 const MOVES = [
   "put a aside",
@@ -375,7 +378,8 @@ async function run(script: readonly Move[], path: readonly Step[], reached: Reac
       if (!beside.some((other) => failed(other) && !other.past)) {
         if (words !== undefined) wrong(`${one.move} was made, and says ${words}`);
       } else if (one.heard === "refused") {
-        if (words !== REFUSAL && words !== UNCONFIRMED) wrong(`${one.move} says ${words}, refused`);
+        const may = beside.length === 1 ? [REFUSAL] : [REFUSAL, UNCONFIRMED];
+        if (!may.includes(words ?? "")) wrong(`${one.move} says ${words}, refused`);
       } else if (failed(one) && beside.length === 1 && !script.includes("home revises a")) {
         if (words !== UNCONFIRMED) wrong(`${one.move} says ${words}, never made`);
       }
