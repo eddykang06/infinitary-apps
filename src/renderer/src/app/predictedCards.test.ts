@@ -25,7 +25,7 @@ const merge = (id: string): Card =>
     title: `Merge ${id}`,
     lifecycleId: `life-${id}`,
     offerId: `offer-${id}`,
-    corner: { label: "Put aside", operation: "aside" },
+    corner: { icon: "minus", label: "Put aside", restWords: "Put aside", operation: "aside" },
     actions: DECIDE,
   });
 const lostAnswer = () => Object.assign(new Error("The connection went."), { name: LOST_ANSWER });
@@ -167,7 +167,7 @@ describe("a press whose answer the connection lost", () => {
     expect(state().replyDrafts.first).toBeUndefined();
     expect(state().replyErrors.first).toBeUndefined();
 
-    const aside = { ...(cards[0] as Card), minimized: true };
+    const aside: Card = { ...(cards[0] as Card), minimized: true };
     state().applyCards([aside]);
     state().bringBackEveryCard();
     state().applyCards([{ ...aside, minimized: undefined }]);

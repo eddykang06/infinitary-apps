@@ -104,7 +104,7 @@ function firstCards(aside: boolean): Card[] {
       lifecycleId: `life-${id}`,
       offerId: `offer-${id}-1`,
       currentUpdateId: `update-${id}-1`,
-      corner: { label: "Put aside", operation: "aside" },
+      corner: { icon: "minus", label: "Put aside", restWords: "Put aside", operation: "aside" },
       actions: [{ id: "go", label: "Go", default: true }],
     });
   return [aside ? { ...on("a"), minimized: true } : on("a"), on("b")];

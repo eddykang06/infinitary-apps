@@ -22,7 +22,7 @@ import { launchApp } from "./launch";
 import { encodePng } from "./pictureFixtures";
 import { pastePictures, promptInput } from "./prompt";
 import { readSavedData } from "./savedData";
-import { cardReply, shownCard, shownEntry } from "./stack";
+import { cardLeave, cardReply, shownCard, shownEntry } from "./stack";
 import { focusOn, pressKey } from "./windowKeys";
 
 /**
