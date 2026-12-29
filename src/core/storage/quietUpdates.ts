@@ -8,7 +8,8 @@ type Released = { id: string; seq: number; offer_id: string | null };
  * Which released updates of a card are quiet (INF-11335, docs/card-threads.md
  * "A quiet revision"): an update whose decision asks what the update released
  * just before it on its lifecycle asked (`asksTheSame`), with nothing but the
- * app's own lines written in the thread between them. It only reads
+ * app's own lines written in the thread between them and the card on the
+ * stage throughout: one back from its critique is new again. It only reads
  * `card_observations`, whose one writer is `CardStore`.
  */
 export class QuietUpdates {
@@ -32,23 +33,11 @@ export class QuietUpdates {
     );
   }
 
-  /**
-   * `read`, by a sighting since the card last came back to the stage. A plan
-   * card back from its critique asks what it asked, so it reads as read at
-   * once, while its return is still news to a phone or a paired browser.
-   */
-  readSinceReturn(cardId: string, lifecycleId: string, updateId: string): boolean {
-    const left = this.leftStage(cardId, lifecycleId);
-    return this.through(cardId, lifecycleId, updateId, left).some((id) =>
-      this.seen(cardId, lifecycleId, id),
-    );
-  }
-
-  /** The updates a sighting reads this one through: the quiet run it ends, newest first, of those released after position `after`. */
-  through(cardId: string, lifecycleId: string, updateId: string, after = 0): string[] {
+  /** The updates a sighting reads this one through: the quiet run it ends, newest first. */
+  through(cardId: string, lifecycleId: string, updateId: string): string[] {
     const update = this.released(cardId, lifecycleId, updateId);
     if (!update) return [updateId];
-    const from = Math.max(this.start(cardId, lifecycleId, update), after);
+    const from = this.start(cardId, lifecycleId, update);
     const rows = prepared(
       this.db,
       // i18n-exempt: SQL, never shown
@@ -71,7 +60,7 @@ export class QuietUpdates {
       last !== undefined &&
       was !== undefined &&
       asksTheSame(was, version) &&
-      !this.linesBetween(cardId, last.seq, Number.MAX_SAFE_INTEGER)
+      !this.newsBetween(cardId, last, Number.MAX_SAFE_INTEGER)
     );
   }
 
@@ -95,7 +84,7 @@ export class QuietUpdates {
 
   private quietPair(cardId: string, before: Released, after: Released): boolean {
     if (!before.offer_id || !after.offer_id) return false;
-    if (this.linesBetween(cardId, before.seq, after.seq)) return false;
+    if (this.newsBetween(cardId, before, after.seq)) return false;
     const was = this.offerOf(cardId, before.offer_id);
     const now = this.offerOf(cardId, after.offer_id);
     return was !== undefined && now !== undefined && asksTheSame(was, now);
@@ -123,39 +112,23 @@ export class QuietUpdates {
   }
 
   /**
-   * Where the version the stage showed last began to wait, which takes the
-   * card off it; a newer version waits beside the one shown. 0 when none did.
+   * Whether anyone but the app wrote in the card's thread after `shown` and
+   * before position `to`, or `shown` itself began to wait, as when its card
+   * is sent away for a critique. A newer write waits under an offer of its
+   * own, beside the version that stays shown.
    */
-  private leftStage(cardId: string, lifecycleId: string): number {
-    const row = prepared(
-      this.db,
-      // i18n-exempt: SQL, never shown
-      `SELECT gone.seq FROM card_observations gone
-        WHERE gone.card_id = ? AND gone.lifecycle_id = ? AND gone.kind = 'availability'
-          AND json_extract(gone.payload_json, '$.state') = 'waiting'
-          AND gone.offer_id = (
-            SELECT shown.offer_id FROM card_observations shown
-              WHERE shown.card_id = gone.card_id AND shown.lifecycle_id = gone.lifecycle_id
-                AND shown.kind = 'availability'
-                AND json_extract(shown.payload_json, '$.state') = 'available'
-                AND shown.seq < gone.seq
-              ORDER BY shown.seq DESC LIMIT 1)
-        ORDER BY gone.seq DESC LIMIT 1`,
-    ).get(cardId, lifecycleId) as { seq: number } | undefined;
-    return row?.seq ?? 0;
-  }
-
-  /** Whether anyone but the app wrote in the card's thread between two positions. */
-  private linesBetween(cardId: string, from: number, to: number): boolean {
+  private newsBetween(cardId: string, shown: Released, to: number): boolean {
     return (
       prepared(
         this.db,
         // i18n-exempt: SQL, never shown
         `SELECT 1 FROM card_observations
-          WHERE card_id = ? AND kind = 'message_ref' AND seq > ? AND seq < ?
-            AND json_extract(payload_json, '$.who') <> 'host'
+          WHERE card_id = ? AND seq > ? AND seq < ?
+            AND ((kind = 'message_ref' AND json_extract(payload_json, '$.who') <> 'host')
+              OR (kind = 'availability' AND offer_id = ?
+                AND json_extract(payload_json, '$.state') = 'waiting'))
           LIMIT 1`,
-      ).get(cardId, from, to) !== undefined
+      ).get(cardId, shown.seq, to, shown.offer_id) !== undefined
     );
   }
 }

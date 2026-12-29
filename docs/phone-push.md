@@ -72,10 +72,8 @@ The phone apps need no change for this: their alerts come from these pushes, and
   When the last word that someone is there ends, it sends each held moment as its own push, oldest first, in its card's words at that time; a card held as new and then answered keeps its place as its newer moment.
   It drops a held moment whose card was seen,
   ended or left the stage,
-  the test a withdrawal uses (`withdrawable`);
+  the same test a withdrawal uses (`withdrawable`);
   an ended card standing in for a closing note keeps its moment until it is read or closed.
-  A card back from its critique or its advice, asking what it asked, reads as seen through the sighting from before it left (`docs/card-threads.md`, "A quiet revision"),
-  so for its notice only a sighting since it came back counts (`QuietUpdates.readSinceReturn`).
   It asks that of the stack as it stands (`EndedCards.stack`) each time a moment goes, never of the last broadcast:
   a read reaches the broadcast up to 60 ms later,
   and a person can leave right after reading.

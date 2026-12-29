@@ -13,11 +13,11 @@ import { SomeoneHere } from "./someoneHere";
  * The rule (INF-20630, from docs/phone-push.md, "When the computer sends"): once a card's newest
  * version was read, no phone and no paired browser is sent a notification for it, in whatever order
  * its stack is broadcast, it is read and revised, people leave and come back, and a post its service
- * refused is tried again. A card back unchanged from its critique is news again until it is read
- * once more (docs/delivery-rigor.md, "Critiquing a plan"). Every order of the events below runs
- * through the real notifier, hold, presence reading and both senders. The stack, whether a card was
- * read since it came back (`cardEvidence.quiet.test.ts` checks the record's answer), what the two
- * services answer and the wait before a later try are the test's own.
+ * refused is tried again. A card back from its critique is news again until it is read once more
+ * (docs/delivery-rigor.md, "Critiquing a plan"). Every order of the events below runs through the
+ * real notifier, hold, presence reading and both senders. The stack and its read marks
+ * (`cardEvidence.quiet.test.ts` checks the record's own), what the two services answer and the wait
+ * before a later try are the test's own.
  */
 
 const EVENTS = ["broadcast", "broadcast", "read", "left", "answer", "later"] as const;
@@ -180,7 +180,6 @@ describe("a card that was read", () => {
             },
           },
           stack: () => stack,
-          readSinceReturn: () => read,
           every: () => () => {},
         });
         notifier.observe([]);
@@ -199,13 +198,13 @@ describe("a card that was read", () => {
             read = false;
             change({ currentUpdateSeen: false });
           },
-          // Read, sent to its critique and back asking the same, so its earlier read still counts for its window.
+          // Read, sent to its critique and back unread.
           critiqued: () => {
             change({ currentUpdateSeen: true, awaiting: "close-out" });
             notifier.observe(stack);
             read = false;
             sinceReturn = new Set();
-            change({ awaiting: undefined });
+            change({ awaiting: undefined, currentUpdateSeen: false });
           },
           left: () => someoneHere.own(false),
           "came back": () => someoneHere.own(true),

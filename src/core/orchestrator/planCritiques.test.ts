@@ -305,10 +305,10 @@ describe("Critique on a ready plan card", () => {
     expect(heard().at(-1)).toContain("only what it filed needs you");
   });
 
-  // INF-20630's review: a return that asks what the card asked reads as read through the sighting from before the
-  // press, so a rule that skips read cards skipped it too, while docs/delivery-rigor.md, "Critiquing a plan", has it
-  // come back "with the phones' notice".
-  describe("tells a paired phone and a paired browser it is back unchanged", () => {
+  // INF-20630's review: a return that asks what the card asked read as read through the sighting from before the
+  // press, so no phone or browser heard of it, or a phone's notice was withdrawn as it landed. docs/delivery-rigor.md,
+  // "Critiquing a plan", has it come back "unread, as an arrival with the phones' notice".
+  describe("comes back unread though nothing on it changed, and tells a paired phone and a paired browser", () => {
     const RELAY = "https://relay.test/v1/push";
     const SERVICE: BrowserPushSubscription = {
       endpoint: "https://fcm.googleapis.com/fcm/send/harbour",
@@ -320,10 +320,16 @@ describe("Critique on a ready plan card", () => {
     afterEach(() => vi.unstubAllGlobals());
 
     /** The plan card, read and sent to its critique, with one phone and one browser paired and someone at a computer. */
-    async function awayOnceRead() {
+    async function awayOnceRead(beforePress?: (h: Awaited<ReturnType<typeof planned>>) => unknown) {
       const posts: string[] = [];
       vi.stubGlobal("fetch", async (url: string) => {
-        posts.push(url === RELAY ? "phone" : url === SERVICE.endpoint ? "browser" : url);
+        posts.push(
+          url === RELAY
+            ? "phone"
+            : url === SERVICE.endpoint
+              ? "browser"
+              : (url.split("/").at(-1) ?? url),
+        );
         return new Response(null, { status: 204 });
       });
       const h = await planned();
@@ -332,6 +338,7 @@ describe("Critique on a ready plan card", () => {
         environment: "production" as const,
         grant: `1797811200.${"A".repeat(43)}`,
         key: randomBytes(32).toString("base64url"),
+        withdrawals: true as const,
       };
       const keys = newVapidKeys();
       const { notifier, someoneHere } = startHomeNotifier({
@@ -376,6 +383,7 @@ describe("Critique on a ready plan card", () => {
       await settled();
       see();
       await settled();
+      await beforePress?.(h);
       h.press();
       await briefed(h.critic);
       await settled();
@@ -385,16 +393,21 @@ describe("Critique on a ready plan card", () => {
         await endTurn(h.planner, h.taskId, "The critique found nothing.");
         await settled();
         expect(stacked(h.shown())).toBe(true);
+        expect(h.shown()?.currentUpdateSeen).toBe(false);
       };
-      return { posts, back, see, leave: () => someoneHere.own(false) };
+      return { posts, back, see, settled, leave: () => someoneHere.own(false) };
     }
 
-    it("at once when nobody is at a computer", async () => {
-      const { posts, back, leave } = await awayOnceRead();
+    it("at once when nobody is at a computer, and the phone keeps its notice until the card is seen", async () => {
+      const { posts, back, see, settled, leave } = await awayOnceRead();
       leave();
       expect(posts).toEqual([]);
       await back();
+      await settled();
       expect(posts.sort()).toEqual(["browser", "phone"]);
+      see();
+      await settled();
+      expect(posts).toEqual(["browser", "phone", "withdraw"]);
     });
 
     it("as the last person leaves without seeing it", async () => {
@@ -402,6 +415,17 @@ describe("Critique on a ready plan card", () => {
       await back();
       expect(posts).toEqual([]);
       leave();
+      expect(posts.sort()).toEqual(["browser", "phone"]);
+    });
+
+    it("when the press came while the planner's newer version, asking the same, still waited", async () => {
+      const { posts, back, leave } = await awayOnceRead(async (h) => {
+        await h.specs[0]?.onCard?.({ ...PLAN, width: "wide" } as never);
+        // The planner's turn has not ended, so the stage still shows the version that was read.
+        expect(h.shown()).toMatchObject({ width: "regular", currentUpdateSeen: true });
+      });
+      leave();
+      await back();
       expect(posts.sort()).toEqual(["browser", "phone"]);
     });
 

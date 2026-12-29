@@ -121,7 +121,6 @@ describe("a removed browser", () => {
           relay: "https://push.getinfinitary.com/v1/push",
           browsers,
           stack: () => cards,
-          readSinceReturn: () => true,
           every: () => () => {},
         });
         notifier.observe([]);

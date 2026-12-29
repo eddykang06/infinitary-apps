@@ -27,7 +27,7 @@ export class PhoneHold {
       stack: () => readonly Card[];
       /** The card's words for `kind` now (`noticeFor`). */
       words: (card: Card, kind: CardNotice["kind"]) => CardNotice;
-      /** Whether a card needs no notice any more: read since it last came to the stage, or off it. */
+      /** Whether a phone no longer needs a card's notice (`withdrawable`). */
       done: (card: Card | undefined) => boolean;
     },
   ) {}

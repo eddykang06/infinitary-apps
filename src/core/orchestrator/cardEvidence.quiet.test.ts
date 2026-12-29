@@ -1,7 +1,6 @@
 import type { CardAction } from "@shared/cards";
 import { describe, expect, it } from "vitest";
 import { setup } from "../../../tests/helpers/cardServiceHarness";
-import type { CardStore } from "../storage/cardStore";
 import type { CardService } from "./cardService";
 
 /**
@@ -13,9 +12,8 @@ import type { CardService } from "./cardService";
  * left the decision's title, question, choices and subject as they were with
  * nobody but the app writing in the thread between; and a card put aside
  * stays aside only through such revisions, while its author writing it again
- * unchanged brings it back. A card sent to its critique and back reads as it
- * did before, while a notice of its return counts only a read since then
- * (INF-20630; docs/phone-push.md, "When the computer sends").
+ * unchanged brings it back. A card sent to its critique comes back unread
+ * (docs/delivery-rigor.md, "Critiquing a plan"; INF-20630).
  */
 
 const STEPS = 4;
@@ -45,36 +43,34 @@ const merge = { id: "merge-anyway", label: "Merge with the finding" };
  * since the current update. The captain sees no card they put aside, and the
  * close-out after the author's line releases that line as an update of its
  * own (docs/card-evidence.md), which the line before it keeps from being
- * quiet. A write that changes nothing makes no update. `since` is whether the
- * card was read since it last came back from a critique.
+ * quiet. A write that changes nothing makes no update.
  */
-type Expected = { read: boolean; since: boolean; aside: boolean; lines: boolean };
+type Expected = { read: boolean; aside: boolean; lines: boolean };
 
 function expected(state: Expected, event: Event): Expected {
   switch (event) {
     case "recheck":
       return {
         read: state.read && !state.lines,
-        since: state.since && !state.lines,
         aside: state.aside && !state.lines,
         lines: false,
       };
     case "choices":
     case "question":
     case "ask":
-      return { read: false, since: false, aside: false, lines: false };
+      return { read: false, aside: false, lines: false };
     case "line":
       return { ...state, aside: false, lines: true };
     case "see":
-      return state.aside ? state : { ...state, read: true, since: true };
+      return state.aside ? state : { ...state, read: true };
     case "aside":
       return { ...state, aside: true };
     case "end":
-      return state.lines ? { read: false, since: false, aside: false, lines: false } : state;
+      return state.lines ? { read: false, aside: false, lines: false } : state;
     case "raise":
       return { ...state, aside: false };
     case "critique":
-      return { read: state.read && !state.lines, since: false, aside: false, lines: false };
+      return { read: false, aside: false, lines: false };
   }
 }
 
@@ -82,17 +78,17 @@ function run(events: readonly Event[]): void {
   // Each order gets its own in-memory database. Left open, the 10,000 of them
   // hold native memory the garbage collector does not count, enough to end a
   // CI runner's machine.
-  const { make, db, cardStore } = setup();
+  const { make, db } = setup();
   const cards = make();
   try {
-    check(cards, cardStore, events);
+    check(cards, events);
   } finally {
     cards.dispose();
     db.close();
   }
 }
 
-function check(cards: CardService, store: CardStore, events: readonly Event[]): void {
+function check(cards: CardService, events: readonly Event[]): void {
   let round = 0;
   let version = 0;
   let legend = "What should happen with the finding?";
@@ -122,7 +118,7 @@ function check(cards: CardService, store: CardStore, events: readonly Event[]): 
       currentUpdateId: card.currentUpdateId,
     };
   };
-  let state: Expected = { read: false, since: false, aside: false, lines: false };
+  let state: Expected = { read: false, aside: false, lines: false };
   for (const [step, event] of events.entries()) {
     round += 1;
     if (event === "recheck") write();
@@ -150,9 +146,6 @@ function check(cards: CardService, store: CardStore, events: readonly Event[]): 
     const card = head();
     const at = `${events.slice(0, step + 1).join(", ")}`;
     expect(card.currentUpdateSeen, at).toBe(state.read);
-    expect(store.quiet.readSinceReturn(id, card.lifecycleId, card.currentUpdateId), at).toBe(
-      state.since,
-    );
     expect(card.minimized === true, at).toBe(state.aside);
   }
 }
