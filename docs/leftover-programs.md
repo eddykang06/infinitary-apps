@@ -215,6 +215,8 @@ The placed spec's `keeps` grants the command's `keep` there: the home sends true
 Every close order the home sends goes through that one sender: the close of a closed task, the close before a task's working copy there is retired after it moved off that computer (`PlacedCopies.retireMoved`), and the close of a leftover a computer holds for a task the home no longer records there (`PlacedCopies.retireLeftover`).
 The same holders are left alone there: the computer's own run and what it started, a group another task still open there declared, a program running before the task started, and a shared machine.
 A leftover close after the task's record was purged carries no start time, so there every program holding the task's folders is ended, a shared machine excepted.
+It also says `keeps: "keep"`, as for any task the home has no record of, so its kept jobs keep running there, listed under that computer for good: as the record of kept jobs says, retention's purge of a task removes none of them.
+The home takes that close's answer once per close order while it runs, its feed lines and kept jobs alike, though the leftover rule asks the close again at every contact while the task's folder there stays, so a job the person removed or forgot is not listed again.
 A computer without the change gets neither, and its tasks keep today's close.
 
 ## A first mate's move
@@ -314,6 +316,7 @@ and a copy hands it to another copy only when that one lists it too:
 a computer from before would take the old home's jobs for its own on a takeover,
 and run their Check and Remove there.
 A computer that takes up the change later gets the record at its next hello.
+A takeover that brings in a newer copy from a computer from before takes the record of kept jobs from its own copy instead.
 
 An old home that never returns stays listed under its name, out of reach:
 Check reads that it cannot reach that computer,

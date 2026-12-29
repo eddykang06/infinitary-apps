@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
-import { mkdir, open, readdir, readFile } from "node:fs/promises";
+import { access, mkdir, open, readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { HOME_MOVE_MANIFEST, type HomeMoveManifest } from "@shared/homeMove";
 import {
@@ -22,7 +22,7 @@ import { z } from "zod";
 import { writePrivate } from "../devices/identity";
 import { handedOver, readNames } from "../devices/pairingNames";
 import { type FolderWatcher, watchFolder } from "../folderWatch";
-import { hashFile } from "../homeMove/record";
+import { hashFile, KEPT_JOBS_RECORD } from "../homeMove/record";
 import { privateCopyApart } from "../storage/privateCopyApart";
 import { readStandbyHome, readStandbyState, STANDBY_COPY, STANDBY_DIR } from "./keeper";
 import { takeOverKept } from "./takeOverKept";
@@ -222,7 +222,8 @@ export type TakeOverHereOptions = {
    * one is brought in first; absent, this copy is taken as it is.
    */
   copies?: {
-    inReach: () => { deviceId: string; name: string; gathers: boolean }[];
+    /** `keepsJobs`: its copy lists `standby-kept-jobs`, so it was sent the record of kept jobs. */
+    inReach: () => { deviceId: string; name: string; gathers: boolean; keepsJobs?: boolean }[];
     ask: (deviceId: string, channel: CopyOrderChannel, args: unknown[]) => Promise<unknown>;
   };
   /** The first mate started here: this computer's own work dials it from now on. */
@@ -345,6 +346,21 @@ export class TakeOverHere {
       signal.throwIfAborted();
       let paths = brought ? brought.paths : await layCopy(ownCopy, files);
       const at = (path: string) => join(files, ...path.split("/"));
+      // A copy on a computer from before was never sent the record of kept
+      // jobs, so the one this copy holds stands in for it.
+      if (newer && !newer.keepsJobs && !paths.includes(KEPT_JOBS_RECORD)) {
+        const here = join(ownCopy, ...KEPT_JOBS_RECORD.split("/"));
+        if (
+          await access(here).then(
+            () => true,
+            () => false,
+          )
+        ) {
+          await mkdir(dirname(at(KEPT_JOBS_RECORD)), { recursive: true, mode: 0o700 });
+          await privateCopyApart(here, at(KEPT_JOBS_RECORD));
+          paths.push(KEPT_JOBS_RECORD);
+        }
+      }
       // The new home keeps no copy of itself, and names the old one's way back a copy to keep.
       const wayBack = await wayBackOf(at(RETURNING_RECORD));
       keepCopiesBut(at(STANDBYS_RECORD), own.deviceId, wayBack);
@@ -439,10 +455,16 @@ export class TakeOverHere {
   private async newest(
     own: Where,
     claim: number,
-  ): Promise<{ deviceId: string; name: string; where: Where } | null> {
+  ): Promise<{ deviceId: string; name: string; where: Where; keepsJobs?: boolean } | null> {
     const copies = this.options.copies;
     if (!copies) return null;
-    let newest: { deviceId: string; name: string; where: Where; gathers: boolean } | null = null;
+    let newest: {
+      deviceId: string;
+      name: string;
+      where: Where;
+      gathers: boolean;
+      keepsJobs?: boolean;
+    } | null = null;
     for (const other of copies.inReach()) {
       let where: z.infer<(typeof copyOrders)[typeof COPY_WHERE_ORDER]["response"]>;
       try {

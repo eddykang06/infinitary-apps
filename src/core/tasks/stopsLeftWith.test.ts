@@ -195,6 +195,21 @@ describe("what a task registered on a home taken over from", () => {
     ]);
   });
 
+  it("takes the answer for a task this home never recorded once, though its close is asked again at every contact", async () => {
+    const here = world({ inReach: true });
+    await here.closes.closeThere(WAY_BACK, "t-started-after-the-copy");
+    const [job] = here.keptRunning.list().jobs;
+    if (!job) throw new Error("the job is not listed");
+    here.keptRunning.forget(job.id);
+
+    // Its folder there stays, so the leftover rule asks the same close again.
+    await here.closes.closeThere(WAY_BACK, "t-started-after-the-copy");
+    await here.closes.closeThere(WAY_BACK, "t-started-after-the-copy");
+    expect(here.closeAsks).toHaveLength(3);
+    expect(here.keptRunning.list().jobs).toEqual([]);
+    expect(here.unrecorded).toHaveLength(1);
+  });
+
   it("an old home that kept no way back has its keeps named but listed nowhere", async () => {
     const here = world({ inReach: false });
     await writeStopsLeftWith(here.folder, [here.leftWith(null)]);

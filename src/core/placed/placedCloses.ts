@@ -57,6 +57,8 @@ export type PlacedClosesOptions = {
 export class PlacedCloses {
   /** Close orders whose report is already noted on their task's timeline in this run, by computer and order. */
   private readonly leftoversNoted = new Set<string>();
+  /** The answers taken for tasks with no record here, so a job the person removed or forgot stays gone. */
+  private readonly unrecordedTaken = new Set<string>();
 
   constructor(private readonly options: PlacedClosesOptions) {}
 
@@ -180,8 +182,12 @@ export class PlacedCloses {
     // swept, and an order asked again is answered as it was asked first, so
     // only a keeping close it has now leaves them kept for good. The rest
     // wait for the task's own close, which decides them now if it came.
-    const kept = report?.kept ?? [];
     const now = this.options.tasks.get(task);
+    // The leftover rule asks a task with no record again at every contact
+    // while its folder there stays, and each answer is the first one again.
+    const takenBefore = unrecorded && now === undefined && this.unrecordedTaken.has(noted);
+    if (unrecorded && now === undefined) this.unrecordedTaken.add(noted);
+    const kept = takenBefore ? [] : (report?.kept ?? []);
     const closedNow = now !== undefined && TaskService.isClosed(now);
     // Kept for good with no record here: no close of it is ever coming.
     const untilClose =
@@ -202,7 +208,13 @@ export class PlacedCloses {
           `could not record the kept jobs of ${task}: ${caught instanceof Error ? caught.message : String(caught)}`,
         );
       }
-    if (unrecorded && now === undefined && report && (report.stops.length || kept.length))
+    if (
+      unrecorded &&
+      now === undefined &&
+      !takenBefore &&
+      report &&
+      (report.stops.length || kept.length)
+    )
       this.options.unrecorded?.(deviceId, task, report);
     if (open && report && toldToCrewmate(report))
       this.options.leftComputer?.(task, deviceId, report, orderId);

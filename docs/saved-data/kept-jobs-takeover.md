@@ -9,6 +9,7 @@ from the home or from another copy,
 since that computer would take the old home's jobs for its own on a takeover;
 once it lists the change,
 its next hello brings the record in.
+A takeover that brings in a newer copy from such a computer lays this computer's own `kept/jobs.json` in its place (`TakeOverHere.run`).
 A takeover rewrites the files it lays out from the copy, never the copy itself (docs/leftover-programs.md,
 "A takeover"):
 

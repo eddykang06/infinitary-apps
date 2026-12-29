@@ -6,9 +6,11 @@ import { englishOf } from "@shared/i18n/said";
 import type { TaskStopsFile } from "@shared/leftoverPrograms";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { createKeyIdentity } from "../devices/identity";
 import { readKeptJobs } from "../tasks/keptJobs";
 import { readStopsLeftWith } from "../tasks/stopsLeftWith";
 import { STANDBY_COPY, STANDBY_DIR } from "./keeper";
+import { StandbyPeers } from "./peers";
 import { readTakeOverAnswer, TakeOverHere, writeTakeOverAsk } from "./takeOver";
 import { forgetKeptLeftOut, KEPT_LEFT_OUT, keptLeftOutToTell } from "./takeOverKept";
 
@@ -97,10 +99,54 @@ function keptCopy(wayBack: boolean) {
       copies: [],
     })}\n`,
   );
-  return { workDir, copy };
+  return { workDir, copy, stream };
 }
 
-async function takeOver(workDir: string): Promise<string> {
+/**
+ * Another computer in reach whose copy is one change ahead and holds no
+ * record of kept jobs, as a computer from before keeps it.
+ */
+function newerCopyWithoutJobs(stream: string, keepsJobs: boolean) {
+  const workDir = scratchDir("infinitary-take-over-kept-newer-");
+  const copy = join(workDir, STANDBY_DIR, STANDBY_COPY);
+  const put = (path: string, text: string) => {
+    const file = join(copy, ...path.split("/"));
+    mkdirSync(join(file, ".."), { recursive: true });
+    writeFileSync(file, text);
+  };
+  put("firstmate.db", "");
+  put("crewmates/t1/transcript.jsonl", '{"line":1}\n{"line":2}\n');
+  put("devices/returning.json", `${JSON.stringify({ version: 1, deviceId: WAY_BACK })}\n`);
+  writeFileSync(
+    join(workDir, STANDBY_DIR, "state.json"),
+    `${JSON.stringify({ version: 1, stream, seq: 4, at: Date.now() })}\n`,
+  );
+  const identity = createKeyIdentity("Firstmate device");
+  const peers = new StandbyPeers({
+    workDir,
+    own: { deviceId: THIRD, key: identity.key, cert: identity.cert },
+    hosts: () => [],
+    port: 0,
+    homeNumber: () => 1,
+    log: () => {},
+  });
+  onTestFinished(() => peers.stop());
+  return {
+    inReach: () => [{ deviceId: THIRD, name: "Mac Studio", gathers: true, keepsJobs }],
+    // As over the link: the order and its answer cross as JSON.
+    ask: async (
+      _deviceId: string,
+      channel: Parameters<StandbyPeers["answerCopy"]>[0],
+      args: unknown[],
+    ) =>
+      JSON.parse(JSON.stringify(await peers.answerCopy(channel, JSON.parse(JSON.stringify(args))))),
+  };
+}
+
+async function takeOver(
+  workDir: string,
+  copies?: ConstructorParameters<typeof TakeOverHere>[0]["copies"],
+): Promise<string> {
   const filesDir = scratchDir("infinitary-take-over-kept-files-");
   const here = new TakeOverHere({
     workDir,
@@ -111,6 +157,7 @@ async function takeOver(workDir: string): Promise<string> {
     filesOf: (move) => join(filesDir, move, "files"),
     arrive: async () => ({ addresses: ["192.168.1.20:7443"] }),
     started: () => {},
+    copies,
     log: () => {},
     lookMs: 20,
   });
@@ -175,6 +222,33 @@ describe("a takeover from a kept copy", () => {
     // The copy itself stays as it was.
     expect(existsSync(join(copy, "crewmates", "t1", "stops.json"))).toBe(true);
     expect(readKeptJobs(join(copy, "kept", "jobs.json"))[0]?.computer).toBeNull();
+  });
+
+  it("lists the old home's jobs from this copy when it brings in a newer copy from a computer from before", async () => {
+    const { workDir, stream } = keptCopy(false);
+    const files = await takeOver(workDir, newerCopyWithoutJobs(stream, false));
+
+    expect(readFileSync(join(files, "crewmates", "t1", "transcript.jsonl"), "utf8")).toContain(
+      '"line":2',
+    );
+    expect(
+      readKeptJobs(join(files, "kept", "jobs.json")).map((each) => [each.label, each.computer]),
+    ).toEqual([
+      ["nightly database dump", WAY_BACK],
+      ["weekly report email", OWN],
+      ["photo sync", THIRD],
+    ]);
+    const manifest = JSON.parse(readFileSync(join(files, HOME_MOVE_MANIFEST), "utf8")) as {
+      files: { path: string }[];
+    };
+    expect(manifest.files.map((each) => each.path)).toContain("kept/jobs.json");
+  });
+
+  it("takes a newer copy that lists the change as it is, with no record of kept jobs when it holds none", async () => {
+    const { workDir, stream } = keptCopy(false);
+    const files = await takeOver(workDir, newerCopyWithoutJobs(stream, true));
+
+    expect(existsSync(join(files, "kept", "jobs.json"))).toBe(false);
   });
 
   it("leaves out the jobs of an old home that kept no way back, and Activity names them once", async () => {

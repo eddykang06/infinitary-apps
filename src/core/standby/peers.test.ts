@@ -416,7 +416,7 @@ describe("copies that reach each other", () => {
     await fullCopy(studio, files, 9);
     await inReach(mini, studio);
     expect(mini.peers.inReach()).toEqual([
-      { deviceId: studio.deviceId, name: "Mac Studio", gathers: true },
+      { deviceId: studio.deviceId, name: "Mac Studio", gathers: true, keepsJobs: true },
     ]);
 
     // The last file takes long to hash: the first ask answers with the files hashed before it.
