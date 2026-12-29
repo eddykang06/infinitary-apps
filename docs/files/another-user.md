@@ -60,4 +60,4 @@ A container that shares the home's own `/tmp` counts as another user there.
 - `src/core/files/sameDisk.windows.integration.test.ts`:
   on a real Windows, that folder readable by every account of the PC, listed and removed.
 - `src/core/placed/placedOutside.test.ts`, "for a task whose computer the home asks where it runs":
-  the real command in a crewmate's shell on a computer that lists the folder, one that has nothing there and one that does not answer.
+  the real command in a crewmate's shell on a computer that lists the folder, one that has nothing there and one whose answer says neither.

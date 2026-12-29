@@ -524,24 +524,28 @@ describe("the files command between this Mac and a computer that runs work", () 
     expect(readdirSync(join(at.dataDir, "file-reach"))).toEqual([]);
   });
 
-  // docs/files/another-user.md, "How the home knows": the folder listed, nothing there, and no answer.
+  // docs/files/another-user.md, "How the home knows": the folder listed, nothing there, and an answer that says neither.
   describe("for a task whose computer the home asks where it runs", () => {
     const PRIVATE =
       "is in a private folder - Desktop, Documents, Library or ~/.ssh - which the files command never copies for another user on the same computer.";
-    const NO_ANSWER =
-      "Nothing was read: the computer where your first mate lives could not check with Mac mini where this task runs (This computer is stopping). Ask again, and if it stays so, report what you need with needs_firstmate.";
+    const NEITHER =
+      "Nothing was read: the computer where your first mate lives could not check with";
     /** Every computer here is on one disk, so what another one does not have is taken away before it looks. */
     const notThere = () => {
       const left = placeLocalityChallenge();
       left.dispose();
       return left;
     };
+    /** Its file in the folder's place, which no computer lists. */
+    const notFolder = () => {
+      const left = placeLocalityChallenge();
+      return { ...left, folder: left.path };
+    };
 
     it.each([
       {
         where: "as another user on this Mac",
-        shared: undefined,
-        silent: false,
+        leave: placeLocalityChallenge,
         names: "MacBook Pro",
         letter: PRIVATE,
         clips: "copied:",
@@ -549,36 +553,37 @@ describe("the files command between this Mac and a computer that runs work", () 
       },
       {
         where: "on a computer of its own",
-        shared: notThere,
-        silent: false,
+        leave: notThere,
         names: "MacBook Pro",
         letter: "copied:",
         clips: "copied:",
         readHere: true,
       },
       {
-        where: "on a computer that does not answer",
-        shared: undefined,
-        silent: true,
-        names: NO_ANSWER,
-        letter: NO_ANSWER,
-        clips: NO_ANSWER,
+        where: "on a computer that does not say which",
+        leave: notFolder,
+        names: NEITHER,
+        letter: NEITHER,
+        clips: NEITHER,
         readHere: false,
       },
     ])("reads this Mac's files $where as far as that task may", async (is) => {
+      let looks = 0;
       const { at, home, homeFolder } = await withFiles({
         unlisted: true,
-        ...(is.shared ? { shared: is.shared } : {}),
+        shared: () => {
+          looks += 1;
+          return is.leave();
+        },
       });
       writeFileSync(join(homeFolder, "Projects", "clips.csv"), "clip,length\nintro,12\n");
       writeFileSync(join(homeFolder, "Documents", "letter.txt"), "dear");
-      if (is.silent) at.refuseWorkOrders("This computer is stopping.", "inf:files:list");
       const [computers, letter, clips] = await runThere(at, "t-where", [
         FILES_COMMAND,
         `${FILES_COMMAND} get home:~/Documents/letter.txt`,
         `${FILES_COMMAND} get home:~/Projects/clips.csv`,
       ]);
-      expect(at.ordered).toContain("inf:files:list");
+      expect(looks).toBe(3);
       expect(computers?.output).toContain(is.names);
       expect(letter?.output).toContain(is.letter);
       expect(clips?.output).toContain(is.clips);
