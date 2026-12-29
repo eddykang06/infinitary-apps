@@ -129,7 +129,7 @@ describe("the task board's moves", () => {
     const many = task({ ...blocked, blockedBy: ["FI3-3", "FI3-4", "FI3-5", "FI3-6", "FI3-7"] });
     expect(move(many, "working")).toEqual({
       kind: "refused",
-      text: "FI3-3, FI3-4, FI3-5 and 2 more must finish first. The dependency stays.",
+      text: "FI3-3, FI3-4, FI3-5 and 2 more must finish first. The dependencies stay.",
     });
   });
 
