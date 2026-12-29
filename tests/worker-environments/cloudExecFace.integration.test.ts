@@ -257,9 +257,24 @@ function keeping() {
   const root = scratchDir("lease-inside-");
   const [file, bin, noted] = [join(root, "lease"), join(root, "bin"), join(root, "keeper")];
   mkdirSync(bin);
-  const setsid = `#!/bin/sh\necho $$ >'${noted}'\nexec "$@"\n`;
-  writeFileSync(join(bin, "setsid"), setsid, { mode: 0o755 });
-  over.push(() => process.kill(Number(readFileSync(noted, "utf8")), "SIGKILL"));
+  // The keeper shows its variables too, so that a renewal finds it and starts no other.
+  const setsid = [
+    "#!/bin/sh",
+    `mkdir -p '${root}'/proc/$$`,
+    `echo "WORKENV_KEEPER=$WORKENV_KEEPER" >'${root}'/proc/$$/environ`,
+    `echo $$ >>'${noted}'`,
+    'exec "$@"',
+    "",
+  ];
+  writeFileSync(join(bin, "setsid"), setsid.join("\n"), { mode: 0o755 });
+  const keepers = () =>
+    existsSync(noted) ? readFileSync(noted, "utf8").trim().split("\n").map(Number) : [];
+  over.push(async () => {
+    for (const keeper of keepers()) {
+      process.kill(keeper, "SIGKILL");
+      await vi.waitFor(() => expect(() => process.kill(keeper, 0)).toThrow("ESRCH"), 10_000);
+    }
+  });
   const { provider } = here(
     (script) =>
       script
@@ -269,7 +284,7 @@ function keeping() {
         .replaceAll("/etc/hosts", join(root, "hosts")),
     { ...process.env, PATH: `${bin}:${process.env.PATH}` },
   );
-  return { root, file, noted, provider };
+  return { root, file, keepers, provider };
 }
 
 describe.skipIf(process.platform === "win32")("a command inside a machine", () => {
@@ -303,7 +318,7 @@ describe.skipIf(process.platform === "win32")("a command inside a machine", () =
   // Found in review: with its file gone, the program that keeps a lease inside held the machine awake for ever.
   it("ends its commands at the lease's end, whatever a command did to the lease's file", async () => {
     const machine = (spoil: ((file: string) => void) | undefined, seconds: number) => {
-      const { root, file, noted, provider } = keeping();
+      const { root, file, keepers, provider } = keeping();
       const command = spawn("sleep", ["60"]);
       over.push(() => command.kill("SIGKILL"));
       const about = join(root, "proc", String(command.pid));
@@ -314,7 +329,7 @@ describe.skipIf(process.platform === "win32")("a command inside a machine", () =
       });
       const kept = keepLeaseInside(provider, "m1", seconds).then(async ({ code }) => {
         expect(code).toBe(0);
-        await vi.waitFor(() => expect(readFileSync(noted, "utf8")).toMatch(/\d\n/), 10_000);
+        await vi.waitFor(() => expect(keepers()).toHaveLength(1), 10_000);
         spoil?.(file);
       });
       return { command, ended, kept };
@@ -335,7 +350,7 @@ describe.skipIf(process.platform === "win32")("a command inside a machine", () =
 
   // Found in review: a crewmate read the end of its machine's lease as its own command killed.
   it("tells a command and a setup step the lease's end ended as the environment's end, and one killed before as its own code", async () => {
-    const { root, provider } = keeping();
+    const { root, keepers, provider } = keeping();
     const cloud = new MemoryCloud();
     const driver = new CloudDriver(
       { ...cloud.provider("alone", undefined, "environment"), open: provider.open },
@@ -358,6 +373,7 @@ describe.skipIf(process.platform === "win32")("a command inside a machine", () =
     };
 
     await driver.create("task-1", spec);
+    await vi.waitFor(() => expect(keepers()).toHaveLength(1), 10_000);
     const killed = await driver.exec("task-1", ["/bin/sh", "-c", "kill -KILL $$"]);
     expect(await killed.ended).toBe(137);
     const running = await driver.exec("task-1", ["/bin/sh", "-c", waits("command")]);
@@ -370,6 +386,8 @@ describe.skipIf(process.platform === "win32")("a command inside a machine", () =
     await begun("setup");
     await driver.renew("task-2", "mine", 1);
     await expect(creating).rejects.toMatchObject(stopped);
+    // One served both creates and both renewals.
+    expect(keepers()).toHaveLength(1);
   }, 20_000);
 });
 const lost = Promise.reject(new LostOrOwn());
