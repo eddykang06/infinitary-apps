@@ -213,12 +213,19 @@ export class GitHubWatchReads {
   /**
    * The finished runs of `ids`, each with the jobs its REST list gives
    * (docs/forge.md, "Reading many runs together"). A run still going, and one
-   * GitHub does not answer whole, is not in the answer.
+   * GitHub does not answer whole, is not in the answer. A rate limit ends no
+   * run already answered: GraphQL and REST have an hour each, so either's
+   * refusal leaves only the runs that needed it to the REST reads.
    */
   async finished(
     ids: readonly number[],
   ): Promise<Map<number, { run: WorkflowRun; jobs: JobJson[] }>> {
     const read = new Map<number, { run: WorkflowRun; jobs: JobJson[] }>();
+    let limit: unknown;
+    const factsRead = async (id: number) => {
+      if (limit) throw limit;
+      return this.options.run(id);
+    };
     for (const some of chunks(ids, WATCHED_RUNS_A_REQUEST)) {
       const asked = some.map(
         (id, at) =>
@@ -227,11 +234,15 @@ export class GitHubWatchReads {
       );
       const answer = await this.ask<Record<string, FinishedNode>>(
         `query { ${COST} ${asked.join(" ")} }`,
-      );
+      ).catch(() => undefined);
       for (let from = 0; from < some.length; from += FACTS_AT_ONCE)
         await Promise.all(
           some.slice(from, from + FACTS_AT_ONCE).map(async (id, at) => {
-            const run = await this.finishedOf(id, answer?.[`i${from + at}`] ?? null);
+            const node = answer?.[`i${from + at}`] ?? null;
+            const run = await this.finishedOf(id, node, factsRead).catch((caught: unknown) => {
+              limit = caught;
+              return undefined;
+            });
             if (run) read.set(id, run);
           }),
         );
@@ -327,7 +338,11 @@ export class GitHubWatchReads {
     return `resource(url: ${JSON.stringify(`${this.options.page}/actions/runs/${id}`)})`;
   }
 
-  private async finishedOf(id: number, node: FinishedNode) {
+  private async finishedOf(
+    id: number,
+    node: FinishedNode,
+    factsRead: (id: number) => Promise<WorkflowRun>,
+  ) {
     const suite = node?.checkSuite;
     const attempt = node?.runAttempt;
     if (node?.databaseId !== id || !attempt || suite?.status !== "COMPLETED") return undefined;
@@ -341,7 +356,7 @@ export class GitHubWatchReads {
     if (suite.every?.totalCount !== checks.length * attempt) return undefined;
     const steps = new Map(failed.map((job) => [job?.databaseId, wholeSteps(job?.steps)]));
     const facts = await unlessRefused(() =>
-      this.options.facts.runOf(this.options.page, id, attempt, () => this.options.run(id)),
+      this.options.facts.runOf(this.options.page, id, attempt, () => factsRead(id)),
     );
     if (!facts) return undefined;
     const jobs: JobJson[] = [];

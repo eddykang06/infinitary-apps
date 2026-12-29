@@ -42,6 +42,8 @@ export type WatchedRunFixture = {
   started: string;
   updated: string;
   jobs: WatchedJob[];
+  /** Jobs of the attempt before a rerun, which GitHub still answers by their own number. */
+  earlier?: WatchedJob[];
   /** The open pull request GitHub links the run to; none for a pushed branch's own run. */
   pull?: number;
   /** GraphQL answers null for it, as for an item it left out. */
@@ -207,6 +209,10 @@ export function watchedGitHub(
       for (const run of runs())
         for (const job of run.jobs)
           if (job.id === Number(single[1]) && !job.notAJob) return restJob(run, job);
+      for (const run of runs())
+        for (const job of run.earlier ?? [])
+          if (job.id === Number(single[1]))
+            return restJob({ ...run, attempt: run.attempt - 1 }, job);
       return undefined;
     }
     if (at === "/actions/runs") {

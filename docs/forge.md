@@ -4410,7 +4410,6 @@ GraphQL has an hourly limit of its own, so a round with nothing to say spends al
 - **What GraphQL cannot say as REST does** is read by REST once for each attempt and kept while the app runs (`GitHubWatchFacts`):
   a run's name where its workflow sets `run-name`,
   when a rerun started,
-  a finished run's jobs ("Reading many runs together" below),
   and the workflow runs listed at a version,
   read again when a run,
   an attempt or a linked pull request there changes.
@@ -4466,10 +4465,11 @@ word for word as its single read does.
   a check that is no Actions job,
   or attempts that list different numbers of jobs,
   since GitHub does not say whether it leaves out one of two jobs that share a name.
-  A refused request leaves every run to those reads.
+  A refused request, for GraphQL's own rate limit too, leaves every run to those reads.
 - **A run that cannot be read** says why in its own place and the others still answer.
-  Once GitHub refuses for its rate limit,
-  no further run is asked for.
+  Once GitHub refuses a REST read for its rate limit,
+  no further run is asked for by REST,
+  and the runs already answered stay in the answer.
 - **Too long to answer**:
   the answer stops before the run that would pass 400,000 characters (`MANY_RUNS_MAX_CHARS`) and names the runs left out,
   which start and end no watch.
@@ -4481,8 +4481,11 @@ word for word as its single read does.
   A job is known only under the run whose own list named it and only to the sign-in that read it,
   so a job asked for under another run still takes the ordinary reads and their refusal.
   A passing job's steps are read for its whole run in one GraphQL request at the first log.
-  Any write to the project's workflows through the app forgets its known runs;
-  a rerun started elsewhere goes unseen for up to that hour,
+  A write through the app that names a run or one of its jobs,
+  such as a rerun,
+  forgets that run;
+  starting a workflow or cancelling another run forgets nothing.
+  A rerun started elsewhere goes unseen for up to that hour,
   and the log of a job already listed is still that job's own.
 - **Other hosts**:
   GitLab and Bitbucket read the same list one run at a time,

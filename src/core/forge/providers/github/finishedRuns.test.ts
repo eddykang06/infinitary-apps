@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { WorkflowRun } from "../../workflows";
-import { FINISHED_RUN_KNOWN_MS, FinishedRuns, type ListedJob } from "./finishedRuns";
+import { FinishedRuns, type ListedJob } from "./finishedRuns";
 
 /**
  * INF-18531's approved plan, part read-together: a log costs its download
@@ -41,7 +41,7 @@ function known(options: { now?: () => number; maxItems?: number } = {}) {
 it("knows a finished run's job for an hour after its run was read, however its list came later", () => {
   let now = 0;
   const runs = known({ now: () => now });
-  now = FINISHED_RUN_KNOWN_MS;
+  now = 60 * 60_000;
   runs.listed(READER, 51, [job(51)]);
   expect(runs.job(READER, 51, 510)?.run.id).toBe(51);
   now += 1;
@@ -54,7 +54,15 @@ it.each<[string, (runs: FinishedRuns) => void]>([
     (runs) => runs.heard(READER, run(51, { status: "in_progress", conclusion: null })),
   ],
   ["is in another attempt", (runs) => runs.heard(READER, run(51, { attempt: 2 }))],
-  ["was written to", (runs) => runs.forget("https://github.com/acme/meter")],
+  [
+    "was named by a write",
+    (runs) => {
+      runs.forget("https://github.com/acme/meter", { runId: 5 });
+      runs.forget("https://github.com/acme/other", { runId: 51 });
+      expect(runs.job(READER, 51, 510)).toBeDefined();
+      runs.forget("https://github.com/acme/meter", { runId: 51 });
+    },
+  ],
 ])("forgets a run's jobs once it %s", (_, change) => {
   const runs = known();
   expect(runs.job(READER, 51, 510)).toBeDefined();

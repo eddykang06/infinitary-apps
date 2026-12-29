@@ -20,7 +20,8 @@ import type { Forge } from "../../forge";
  * answer whole falls back to the REST reads". Its rule: every run in a read
  * of several is answered exactly as its own single read answers it, whatever
  * GitHub leaves out. Every pair of the shapes below, in both orders, is read
- * by the real reader with its batched request answered and with it refused.
+ * by the real reader with its batched request answered, failed, and refused
+ * for GraphQL's own rate limit.
  */
 const HEAD = "1fe170f8670d1c5b8f4c2f0f1d4c9a6be2d50a11";
 const ended = "2026-12-25T21:19:22Z";
@@ -117,12 +118,29 @@ function sections(answer: string, ids: readonly number[]): string[] {
   );
 }
 
+const LIMITED = { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1766698000" };
+/** How GitHub may turn down the batched request whole; GraphQL says its limit in a 200. */
+const REFUSALS: Record<string, (() => Response) | undefined> = {
+  no: undefined,
+  "a failure": () => new Response("Bad Gateway", { status: 502 }),
+  "its rate limit": () =>
+    Response.json(
+      { errors: [{ type: "RATE_LIMITED", message: "API rate limit exceeded for user ID 1." }] },
+      { headers: LIMITED },
+    ),
+};
+const restLimited = () =>
+  Response.json(
+    { message: "API rate limit exceeded for user ID 1." },
+    { status: 403, headers: LIMITED },
+  );
+
 describe("several runs read together", () => {
   it("answer each run as its own read does, over every pair of shapes and a refused request", async () => {
     let tried = 0;
     for (const first of NAMES)
       for (const second of NAMES)
-        for (const refused of [false, true]) {
+        for (const [how, refused] of Object.entries(REFUSALS)) {
           const ids = [FIRST, SECOND];
           const shapes = [SHAPES[first], SHAPES[second]] as (typeof SHAPES)[string][];
           const runs = shapes.flatMap((shape, i) => shape.run(ids[i] as number));
@@ -130,8 +148,8 @@ describe("several runs read together", () => {
           const alone = watchedGitHub(() => runs);
           if (refused)
             together.control.refuse = (_method, path) =>
-              path === "/graphql" ? new Response("Bad Gateway", { status: 502 }) : undefined;
-          const which = `${first}, ${second}, refused: ${refused}`;
+              path === "/graphql" ? refused() : undefined;
+          const which = `${first}, ${second}, refused: ${how}`;
 
           const answer = await workflowReader(() => together.forge)({ runId: ids });
           const single = workflowReader(() => alone.forge);
@@ -149,7 +167,7 @@ describe("several runs read together", () => {
           );
           tried++;
         }
-    expect(tried).toBe(288);
+    expect(tried).toBe(432);
   });
 
   it.each([
@@ -191,21 +209,28 @@ describe("several runs read together", () => {
   it("stop at GitHub's rate limit, naming its words for each run it could not read", async () => {
     const runs = Array.from({ length: 12 }, (_, at) => finished(FIRST + at, { leftOut: true }));
     const { forge, requests, control } = watchedGitHub(() => runs);
-    control.refuse = (method) =>
-      method === "GET"
-        ? Response.json(
-            { message: "API rate limit exceeded for user ID 1." },
-            {
-              status: 403,
-              headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1766698000" },
-            },
-          )
-        : undefined;
+    control.refuse = (method) => (method === "GET" ? restLimited() : undefined);
     const ids = runs.map(({ id }) => id);
     const answer = await workflowReader(() => forge)({ runId: ids });
     for (const section of sections(answer, ids)) expect(section).toMatch(/rate limit/i);
     // Five runs at once were already asked for when the first refusal came.
     expect(requests.filter(({ method }) => method === "GET")).toHaveLength(5);
+  });
+
+  it("keep each run read before GitHub's rate limit, giving the others its words", async () => {
+    const runs = Array.from({ length: 50 }, (_, at) => finished(FIRST + at));
+    const { forge, requests, control } = watchedGitHub(() => runs);
+    let left = 4;
+    control.refuse = (method) => (method === "GET" && left-- <= 0 ? restLimited() : undefined);
+    const ids = runs.map(({ id }) => id);
+    const shown = sections(await workflowReader(() => forge)({ runId: ids }), ids);
+    const single = workflowReader(() => watchedGitHub(() => runs).forge);
+    expect(shown.slice(0, 4)).toEqual(
+      await Promise.all(ids.slice(0, 4).map((id) => single({ runId: id }))),
+    );
+    for (const section of shown.slice(4)) expect(section).toMatch(/rate limit/i);
+    // Ten facts were asked for at once when the first refusal came, then five runs alone.
+    expect(requests.filter(({ method }) => method === "GET")).toHaveLength(15);
   });
 
   it("name the runs past the answer's length and keep the watch on each", async () => {
@@ -271,10 +296,12 @@ describe("a log of a finished job already listed", () => {
   const OTHER_SIGN_IN = "github.com 7310442 1";
   const EVENTS = ["read together", "read alone", "other reads", "log", "other's log", "rerun"];
 
+  /** The ordinary reads' answers, each read once: the project's state is the same after as many reruns. */
+  const ordinary = new Map<string, Promise<string>>();
+
   function world() {
     let runs = [finished(FIRST), finished(SECOND)];
     const github = watchedGitHub(() => runs);
-    const cold = () => watchedGitHub(() => runs).forge;
     // The home sets the stamp on the client itself; these readers take turns with one client.
     const as = (signIn: string) => {
       (github.forge as Forge).signInStamp = () => signIn;
@@ -284,7 +311,13 @@ describe("a log of a finished job already listed", () => {
       github,
       mine: workflowReader(() => as(SIGN_IN)),
       others: workflowReader(() => as(OTHER_SIGN_IN)),
-      cold: () => workflowReader(cold),
+      cold: (asked: { runId: number; jobId: number }) => {
+        const key = [runs[0]?.attempt, asked.runId, asked.jobId].join();
+        const read =
+          ordinary.get(key) ?? workflowReader(() => watchedGitHub(() => runs).forge)(asked);
+        ordinary.set(key, read);
+        return read;
+      },
       rerun: async () => {
         await github.forge.api.call("POST", `/repos/acme/meter/actions/runs/${FIRST}/rerun`);
         // A rerun lists every job again under a new number.
@@ -293,11 +326,13 @@ describe("a log of a finished job already listed", () => {
           finished(FIRST, {
             attempt,
             jobs: [job(FIRST * 100 + attempt, "linux-checks", failure)],
+            earlier: runs[0]?.jobs,
           }),
           finished(SECOND),
         ];
       },
       jobNow: () => runs[0]?.jobs[0]?.id as number,
+      jobBefore: () => (runs[0]?.earlier ?? runs[0]?.jobs)?.[0]?.id as number,
     };
   }
 
@@ -314,15 +349,33 @@ describe("a log of a finished job already listed", () => {
         else if (event === "rerun") await w.rerun();
         else {
           const read = event === "log" ? w.mine : w.others;
-          const asked = { runId: FIRST, jobId: w.jobNow() };
-          expect(await read(asked), order.join(", ")).toBe(await w.cold()(asked));
+          // The job listed before a rerun goes first: any read of the newer one hears of the rerun.
+          for (const jobId of new Set([w.jobBefore(), w.jobNow()])) {
+            const asked = { runId: FIRST, jobId };
+            expect(await read(asked), order.join(", ")).toBe(await w.cold(asked));
+          }
         }
       }
       const foreign = { runId: SECOND, jobId: w.jobNow() };
       const refused = await w.mine(foreign);
-      expect(refused, order.join(", ")).toBe(await w.cold()(foreign));
+      expect(refused, order.join(", ")).toBe(await w.cold(foreign));
       expect(refused).toContain("The job belongs to a different workflow run.");
     }
+  });
+
+  // Past a rerun the run is read again, which GitHub does not count while unchanged, then the job.
+  it.each([
+    ["starting a workflow", "/workflows/ci.yml/dispatches", 1],
+    ["cancelling another run", `/runs/${SECOND}/cancel`, 1],
+    ["rerunning its run's failed jobs", `/runs/${FIRST}/rerun-failed-jobs`, 2],
+    ["rerunning another of its jobs", `/jobs/${FIRST * 10 + 1}/rerun`, 2],
+  ])("after %s takes as many calls as it must", async (_, path, calls) => {
+    const { github, mine } = world();
+    await mine({ runId: [FIRST, SECOND] });
+    await github.forge.api.call("POST", `/repos/acme/meter/actions${path}`);
+    github.requests.length = 0;
+    await mine({ runId: FIRST, jobId: FIRST * 10 + 2 });
+    expect(github.requests.filter(({ counted }) => counted)).toHaveLength(calls);
   });
 
   it("costs its download alone, for this sign-in only", async () => {

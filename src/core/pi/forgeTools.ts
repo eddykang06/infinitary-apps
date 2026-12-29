@@ -541,7 +541,7 @@ export const READ_WORKFLOW_TOOL = crewmateTool({
   label: "Read workflow evidence",
   description: [
     "Read project CI evidence via the app's sign-in. runId alone reads name, state, version, link, attempt and latest-attempt jobs/failures.",
-    "Reading several finished runs? Give their ids together, up to 50 in one call: they take one request where each alone takes two, and each answers as it would alone. A job's log takes one runId.",
+    "Reading several finished runs? List them first, as below, then give their ids together, up to 50 in one call: that takes one request, where each alone takes two. A run not listed or read before costs one more. Each answers as it would alone. A job's log takes one runId.",
     "A short read watches a running run (up to 3h, 5 runs/task), waking on first failure and completion; end your turn, never sleep or loop (already-read results send no wake).",
     "jobId with save true saves the job's whole log as a text file in your evidence folder: search it there rather than paging.",
     "jobId alone reads run/version, steps and numbered log lines from 1-based offset (default 1), up to limit and 20,000 chars (nextOffset continues; offset/limit need jobId). Logs >8 MiB are refused.",

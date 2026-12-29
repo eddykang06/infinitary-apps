@@ -7,7 +7,8 @@ import { type RunJson, type RunsTogether, runOf } from "./workflows";
  * What the project's own GitHub calls tell of its workflow runs
  * (docs/forge.md, "Reading many runs together"): a list of runs names each as
  * its own read does, so reading those runs next costs no REST call, and a
- * write to its workflows ends what was known of every finished run.
+ * write naming a run or a job, such as its rerun, ends what was known of that
+ * run.
  */
 export class GitHubRunCalls implements RunsTogether {
   constructor(
@@ -64,10 +65,19 @@ export class GitHubRunCalls implements RunsTogether {
     }
   }
 
-  /** A write to the project's workflows, answered or not, may have set any finished run going again. */
+  /**
+   * A write naming a run or a job, answered or not, may have set that run
+   * going again. Starting a workflow or cancelling another run changes no
+   * finished run.
+   */
   wrote(method: string, path: string): void {
-    if (method !== "GET" && method !== "HEAD" && this.workflowPath(path) !== undefined)
-      this.finished.forget(this.page());
+    if (method === "GET" || method === "HEAD") return;
+    const named = /^\/(runs|jobs)\/(\d+)(?:[/?]|$)/.exec(
+      decodeURIComponent(this.workflowPath(path) ?? ""),
+    );
+    if (!named) return;
+    const id = Number(named[2]);
+    this.finished.forget(this.page(), named[1] === "runs" ? { runId: id } : { jobId: id });
   }
 
   private heardList(method: string, path: string, answer: ForgeApiResponse): void {

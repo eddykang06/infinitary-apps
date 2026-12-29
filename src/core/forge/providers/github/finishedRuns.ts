@@ -4,7 +4,7 @@ import type { WorkflowJob, WorkflowRun } from "../../workflows";
 export type ListedJob = Omit<WorkflowJob, "steps"> & { steps?: WorkflowJob["steps"] };
 
 /** How long a finished run stands as read: a rerun made outside the app would go unseen for that long. */
-export const FINISHED_RUN_KNOWN_MS = 60 * 60_000;
+const FINISHED_RUN_KNOWN_MS = 60 * 60_000;
 /** The runs, jobs and steps kept together, at some 200 bytes each; past it the runs read longest ago go. */
 export const FINISHED_RUNS_MAX_ITEMS = 100_000;
 
@@ -62,9 +62,12 @@ export class FinishedRuns {
     return [...(this.known.get(keyOf(reader, runId))?.jobs.values() ?? [])];
   }
 
-  /** A write to the project's workflows went out: any of its runs may be going again. */
-  forget(project: string): void {
-    for (const key of this.known.keys()) if (key.includes(`\n${project}\n`)) this.drop(key);
+  /** Drops one run of the project, named by its number or by a job's in its list, for every sign-in. */
+  forget(project: string, named: { runId: number } | { jobId: number }): void {
+    for (const [key, { run, jobs }] of this.known) {
+      const its = "runId" in named ? run.id === named.runId : jobs.has(named.jobId);
+      if (its && key.endsWith(keyOf(`\n${project}`, run.id))) this.drop(key);
+    }
   }
 
   private now(): number {
