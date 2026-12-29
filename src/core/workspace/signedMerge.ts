@@ -11,6 +11,27 @@ export const SIGNING_WAIT_MS = 60_000;
 /** As much of git's own error as the task's record keeps. */
 const SIGNER_WORDS = 600;
 
+/**
+ * Whether `dir`'s git is set to sign its commits, by the person's own
+ * `commit.gpgsign` there. Exits 1 when nothing sets it; any other failure
+ * is no answer and throws.
+ */
+export async function signsCommits(dir: string): Promise<boolean> {
+  const asked = await git(dir, ["config", "--type=bool", "--get", "commit.gpgsign"], {
+    ownSigning: true,
+  }).catch((caught: unknown) => {
+    if ((caught as { code?: unknown }).code === 1) return "false";
+    throw caught;
+  });
+  return asked === "true";
+}
+
+/** Whether a git that asked the signer failed because the time limit ended it, and what it said. */
+export function signingFailure(caught: unknown): { unanswered: boolean; signer: string } {
+  const { killed, stderr } = caught as { killed?: unknown; stderr?: unknown };
+  return { unanswered: killed === true, signer: String(stderr || caught) };
+}
+
 /** The project signs its commits and this merge could not be signed, so nothing was merged. */
 export class MergeNotSigned extends SaidError {
   override readonly name = "MergeNotSigned";
@@ -42,15 +63,9 @@ export class MergeSigner {
     private readonly waitMs = SIGNING_WAIT_MS,
   ) {}
 
-  /** Exits 1 when nothing sets it; any other failure is no answer, so it refuses the merge. */
-  async signs(): Promise<boolean> {
-    const asked = await git(this.repoDir, ["config", "--type=bool", "--get", "commit.gpgsign"], {
-      ownSigning: true,
-    }).catch((caught: unknown) => {
-      if ((caught as { code?: unknown }).code === 1) return "false";
-      throw caught;
-    });
-    return asked === "true";
+  /** A failure to read the setting is no answer, so it refuses the merge. */
+  signs(): Promise<boolean> {
+    return signsCommits(this.repoDir);
   }
 
   /** A merge of `parents` holding `tree`, signed, that no branch names yet. */
@@ -70,8 +85,8 @@ export class MergeSigner {
     try {
       return await git(this.repoDir, args, { timeoutMs: this.waitMs });
     } catch (caught) {
-      const { killed, stderr } = caught as { killed?: unknown; stderr?: unknown };
-      throw new MergeNotSigned(killed === true, String(stderr || caught));
+      const { unanswered, signer } = signingFailure(caught);
+      throw new MergeNotSigned(unanswered, signer);
     }
   }
 }

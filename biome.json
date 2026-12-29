@@ -904,6 +904,7 @@
         "!src/core/workspace/takeBackCopy.bounded.test.ts",
         "!src/core/workspace/localLandRefused.bounded.test.ts",
         "!src/core/workspace/localLandSigning.bounded.test.ts",
+        "!src/core/workspace/firstCommitSigning.bounded.test.ts",
         "!src/core/workspace/detachedReviewCopy.bounded.test.ts",
         "!src/core/workspace/folderFollow.bounded.test.ts",
         "!src/core/dispatcher/projectFolder.integration.test.ts",

@@ -110,6 +110,7 @@ import { taskRowChannels } from "./tasks/taskRowChannels";
 import { dispatcherHomeUpdates } from "./update/homeUpdateWiring";
 import { createUpdateHold } from "./update/updateHold";
 import { homeViewWindows, pickerAt, type ViewWindows } from "./viewWindows";
+import { firstCommitNotSignedLine } from "./workspace/firstCommit";
 import { projectPageFile } from "./workspace/projectPage";
 
 /**
@@ -486,6 +487,11 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
         const result = await setupWithAccount(services, spec);
         if (result.repo.kind === "personal")
           throw new Error("Your personal workspace is already managed and cannot be added here.");
+        if (result.firstCommitNotSigned)
+          services.broadcastEvent({
+            type: "firstmate_note",
+            ...firstCommitNotSignedLine(result.repo.name, result.firstCommitNotSigned),
+          });
         if (result.created) {
           await services.projectContributions.discover(result.repo.id).catch((error: unknown) => {
             services.broadcastEvent({

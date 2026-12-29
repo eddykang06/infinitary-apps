@@ -31,9 +31,10 @@ import { runGitProcess } from "./gitProcess";
 import { gitStarts } from "./gitStarts";
 
 /**
- * The one identity the app commits under for itself (a fresh fleet init, the
- * personal workspace's managed files) and for the batch's scratch commits:
- * never a user's, never a global config write. The address is plain, with no
+ * The one identity the app commits under for itself (a new project's first
+ * commit that the person's git does not sign, the personal workspace's
+ * managed files) and for the batch's scratch commits: never a user's, never
+ * a global config write. The address is plain, with no
  * account on any forge behind it, so where a project lives links these
  * commits to nobody.
  */
@@ -642,7 +643,8 @@ async function startGit(
   // A push carries a key for itself alone; any other command fetches with the key every child carries.
   const key = gitOperationKey(operationRefs(args), args.join(" ").slice(0, 120));
   // Worktree/commit plumbing must not stall on user hooks or signing (a local
-  // merge signs by asking for it, under its own time limit: `signedMerge.ts`),
+  // merge and a new project's first commit sign by asking for it, under their
+  // own time limit: `signedMerge.ts`, `firstCommit.ts`),
   // and a host the app signs in to answers only through its git endpoint (`hostEnv.ts`).
   const parameters = [
     ...(options.ownSigning ? [] : ["'commit.gpgsign=false'"]),
