@@ -100,17 +100,23 @@ test("a card's own body says why its press was refused after the card had left, 
   await userEvent.click(field());
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => reply.calls).toBe(2);
+  const reads = bridge.requests("inf:cards:list").length;
   reply.take();
-  await expect.poll(() => field().value).toBe("");
+  // The window reads its cards again once a reply has its answer, so a refusal would show by now.
+  await expect.poll(() => bridge.requests("inf:cards:list").length).toBeGreaterThan(reads);
+  expect(field().value).toBe("");
   expect(alerts()).toEqual([]);
 
   // Section: the next card comes forward, and the refused one still returns with the same body.
   const [first] = home["inf:cards:list"] as Card[];
   if (!first) throw new Error("The seeded home has no card");
-  bridge.push("inf:cards", [
-    first,
-    { ...first, id: "next", title: NEXT, body: "<p>Two crews can go.</p>" },
-  ]);
+  const next = { ...first, id: "next", title: NEXT, body: "<p>Two crews can go.</p>" };
+  /** What the home holds from here on: a list read again must answer as the push did. */
+  const homeHolds = (cards: Card[]) => {
+    bridge.answer("inf:cards:list", cards);
+    bridge.push("inf:cards", cards);
+  };
+  homeHolds([first, next]);
   await expect.element(page.getByRole("button", { name: "Next card", exact: true })).toBeVisible();
   await stageAtRest();
   await pressInBody();
@@ -126,8 +132,6 @@ test("a card's own body says why its press was refused after the card had left, 
   await pressInBody();
   await expect.poll(() => act.calls).toBe(3);
   act.take();
-  bridge.push("inf:cards", [
-    { ...first, id: "next", title: NEXT, body: "<p>Two crews can go.</p>" },
-  ]);
+  homeHolds([next]);
   await expect.poll(() => document.querySelector('[data-stage-entry-id="same-body"]')).toBeNull();
 });
