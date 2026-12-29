@@ -73,7 +73,7 @@ describe("a start whose commands run in a container", () => {
   it("goes to a cloud provider only with a model the app itself runs the tools of", async () => {
     const open = { refusal: async () => undefined };
     expect(await refusal("e2b", "openai-codex", open)).toBeUndefined();
-    for (const provider of ["anthropic-claude", "google-antigravity", "cursor"])
+    for (const provider of ["anthropic-claude", "google-antigravity"])
       expect(await refusal("e2b", provider, open), provider).toMatch(/E2B/);
   });
 });

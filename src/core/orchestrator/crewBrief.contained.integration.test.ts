@@ -16,7 +16,7 @@ it("puts the saved work a contained task's brief names in the task's own clone",
   const crewmate = fakeCrewmate();
   const { db, repos, supervisor, tasks, workspace } = setup(crewmate, {
     environments: {
-      fact: async (runtime) => ({ runtime, state: "ready" }),
+      refusal: async () => undefined,
       open: async ({ runtime }) => ({
         runtime,
         enter: "/app/environments/enter/task",
@@ -43,12 +43,13 @@ it("puts the saved work a contained task's brief names in the task's own clone",
     return { taskId, cwd, branch, repoDir: dir };
   });
 
-  const { taskId } = await supervisor.intake.commission({
+  const { taskId, started } = await supervisor.intake.commission({
     title: "Chart the tides",
     intent: intentOf("chart the tides"),
     repoId: "tides",
     shape: { basis: "gauge" },
   });
+  await started;
   await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(1));
   expect(crewmate.promptCalls[0]).toContain(saved.ref);
   expect(await git(tasks.get(taskId)?.worktreeDir ?? "", ["rev-parse", saved.ref])).toBe(saved.sha);

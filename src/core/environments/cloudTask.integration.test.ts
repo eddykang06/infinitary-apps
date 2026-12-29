@@ -46,11 +46,13 @@ let opened: TaskEnvironments[];
 let hooks: MachineHooks;
 /** The key the app holds. */
 let key: string;
+let projectOfTask: string;
 
 beforeEach(async () => {
   root = join(realpathSync(scratchDir("cloud-task-")), "a folder");
   opened = [];
   key = KEY;
+  projectOfTask = REPO;
   mkdirSync(join(root, "scripts/drivers"), { recursive: true });
   // The folder of a used provider, by which a sweep knows to ask it.
   mkdirSync(join(root, "state/e2b"), { recursive: true });
@@ -59,7 +61,7 @@ beforeEach(async () => {
   address = await standIn.open(join(root, "ssh"));
   db = openInMemoryDatabase();
   spending = new CloudSpendingStore(db);
-  spending.setTerms(REPO, { limitUsd: 10, leaseMinutes: 15 }, "e2b");
+  spending.setTerms(REPO, { limitUsd: 10, leaseMinutes: 15, allow: "e2b" });
   writeFileSync(join(root, "key"), "the-tasks-key\n");
   gitRouteHere(await freePort(), join(root, "key"));
 });
@@ -124,7 +126,7 @@ function environments(): TaskEnvironments {
           owner: "this-app",
           withKey: (use) => use(key),
           spending,
-          repoOf: () => REPO,
+          repoOf: () => projectOfTask,
           hooks: given,
           address,
         });
@@ -210,6 +212,18 @@ describe.skipIf(process.platform === "win32")("a task at a cloud provider", () =
     await next.close(TASK);
     expect(machineStarts()).toEqual([]);
     expect(standIn.machines.size).toBe(0);
+  });
+
+  // INF-18980's goal: "The app asks once per project before that project's code first leaves the computer."
+  it("asks the provider for nothing before the project's own yes, though another project has one", async () => {
+    const { task } = await project();
+    projectOfTask = "another-project";
+    await expect(environments().open(task)).rejects.toThrow(/E2B/);
+    expect(standIn.calls).toEqual([]);
+    expect(standIn.machines.size).toBe(0);
+    spending.setTerms(projectOfTask, { allow: "e2b" });
+    await environments().open(task);
+    expect(standIn.machines.size).toBe(1);
   });
 
   it("starts again with the crewmate's next command, whose work is brought home before the close destroys it", async () => {

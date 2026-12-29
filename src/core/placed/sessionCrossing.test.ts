@@ -163,3 +163,9 @@ it("sends a task's container to a computer that lists project-runs-in, and refus
     expect.objectContaining({ name: "ComputerBehindError", change: "project-runs-in" }),
   );
 });
+
+// INF-18980's goal, "Each provider's key is kept in Secrets": no other computer is given one.
+it("opens no conversation elsewhere for a task that runs at a cloud provider", () => {
+  const cloud = { ...BASE, runsIn: "boat" } as HeldSpec;
+  expect(() => askedSpec("pi", cloud, THERE)).toThrow(/run at boat\.dev/);
+});
