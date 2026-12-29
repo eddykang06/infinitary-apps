@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdtempSync } from "node:fs";
-import { rm } from "node:fs/promises";
+import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -63,10 +62,11 @@ export class ExecGate {
   }
 
   async close(): Promise<void> {
+    // First, while the app that quits still runs: nothing after an await is sure to.
+    rmSync(this.#folder, { recursive: true, force: true });
     await Promise.all([...this.#commands.values()].map((command) => command.stop()));
     this.#server?.closeAllConnections();
     this.#server?.close();
-    await rm(this.#folder, { recursive: true, force: true });
   }
 
   async #answer(request: IncomingMessage, response: ServerResponse): Promise<void> {

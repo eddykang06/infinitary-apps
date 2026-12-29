@@ -84,41 +84,42 @@ export function cloudKeys(deps: CloudKeysDeps): CloudKeys {
       // A forget refused now leaves the entry unnamed: Secrets forgets it when it next opens.
       if (ref) await secrets.forgetHidden(ref).catch(() => false);
     },
-    withKey: (provider) => async (use, refused) => {
-      const name = RUNTIME_NAMES[provider];
-      const ref = store.refOf(provider);
-      // i18n-exempt: a command's own failure, which its crewmate reads in English
-      if (!ref) throw providerFailed(`${name} has no key in Settings`, false);
-      type Answer = Awaited<ReturnType<typeof use>>;
-      let came: { answer: Answer } | { error: unknown } | undefined;
-      const call = randomUUID();
-      waiting.set(call, {
-        provider,
-        ref,
-        apply: async (key) => {
-          came = await use(key).then(
-            (answer) => ({ answer }),
-            (error: unknown) => ({ error }),
-          );
-        },
-      });
-      try {
-        await secrets.use({
-          id: call,
-          reason: m.settingsCloudUseReason({ provider: name }),
-          broker: CLOUD_BROKER,
-          input: { call },
+    withKey:
+      (provider) =>
+      async <T>(use: (key: string) => Promise<T>, refused?: (answer: T) => boolean) => {
+        const name = RUNTIME_NAMES[provider];
+        const ref = store.refOf(provider);
+        // i18n-exempt: a command's own failure, which its crewmate reads in English
+        if (!ref) throw providerFailed(`${name} has no key in Settings`, false);
+        let came: { answer: T } | { error: unknown } | undefined;
+        const call = randomUUID();
+        waiting.set(call, {
+          provider,
+          ref,
+          apply: async (key) => {
+            came = await use(key).then(
+              (answer) => ({ answer }),
+              (error: unknown) => ({ error }),
+            );
+          },
         });
-      } finally {
-        waiting.delete(call);
-      }
-      // i18n-exempt: a command's own failure, which its crewmate reads in English
-      if (!came) throw providerFailed(`${name}'s key could not be read from Secrets`, true);
-      if ("error" in came) throw came.error;
-      // An answer that says nothing of the key leaves its mark as it is.
-      if (refused) store.mark(ref, refused(came.answer));
-      return came.answer;
-    },
+        try {
+          await secrets.use({
+            id: call,
+            reason: m.settingsCloudUseReason({ provider: name }),
+            broker: CLOUD_BROKER,
+            input: { call },
+          });
+        } finally {
+          waiting.delete(call);
+        }
+        // i18n-exempt: a command's own failure, which its crewmate reads in English
+        if (!came) throw providerFailed(`${name}'s key could not be read from Secrets`, true);
+        if ("error" in came) throw came.error;
+        // An answer that says nothing of the key leaves its mark as it is.
+        if (refused) store.mark(ref, refused(came.answer));
+        return came.answer;
+      },
   };
 }
 
