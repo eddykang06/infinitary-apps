@@ -12,7 +12,7 @@ import {
 } from "@shared/runsIn";
 import { containerAppMark, runsInLabel } from "@shared/runsInWords";
 import type { DeviceSignIns } from "@shared/signIns";
-import { useEffect, useState } from "react";
+import { type KeyboardEventHandler, useEffect, useState } from "react";
 
 /**
  * The one computer whose container apps a project's Runs in marks: null is
@@ -53,16 +53,26 @@ export function ProjectRunsIn({
   repo,
   computers,
   cloud,
+  onKeyDown,
   onChoose,
 }: {
   repo: RepoView;
   computers: readonly DeviceSignIns[] | null;
   /** Whether the first mate's computer offers cloud providers. */
   cloud: boolean;
+  onKeyDown?: KeyboardEventHandler | undefined;
   onChoose: (runsIn: RunsIn) => void;
 }) {
   const apps = useContainerApps(markedComputer(repo, computers));
-  return <RunsInControl repo={repo} apps={apps} cloud={cloud} onChoose={onChoose} />;
+  return (
+    <RunsInControl
+      repo={repo}
+      apps={apps}
+      cloud={cloud}
+      onKeyDown={onKeyDown}
+      onChoose={onChoose}
+    />
+  );
 }
 
 /**
@@ -76,11 +86,13 @@ export function RunsInControl({
   repo,
   apps,
   cloud,
+  onKeyDown,
   onChoose,
 }: {
   repo: Pick<RepoView, "runsIn">;
   apps: readonly RuntimeFact[] | null;
   cloud: boolean;
+  onKeyDown?: KeyboardEventHandler | undefined;
   onChoose: (runsIn: RunsIn) => void;
 }) {
   const chosen = repo.runsIn ?? null;
@@ -96,6 +108,7 @@ export function RunsInControl({
       className="fm-runs-on"
       data-runs-in=""
       value={chosen ?? ""}
+      onKeyDown={onKeyDown}
       onChange={(event) => onChoose(runsInSchema.parse(event.target.value || null))}
     >
       <option value="">{runsInLabel(null)}</option>

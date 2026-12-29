@@ -69,7 +69,6 @@ test("a crewmate works at a cloud provider after one yes, and its machine is gon
       await runsIn.pressSequentially("E2B");
       await page.keyboard.press("Enter");
       const key = settings.getByLabel(m.settingsCloudKeyField(E2B));
-      await expect(key).toBeFocused();
       await typeInto(key, KEY);
       await pressKey(key, "Enter");
       await expect(runsIn).toHaveValue("e2b");

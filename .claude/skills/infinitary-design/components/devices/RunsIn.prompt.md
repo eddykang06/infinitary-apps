@@ -27,7 +27,9 @@ One sentence says what the yes covers: "This project’s code goes to E2B, which
 Under it stand "E2B API key" while no working key is kept, "Monthly limit in US dollars", filled with 10, and "Stops after", filled with "30 minutes without work".
 "Allow E2B" is the one filled button, disabled until a key it needs is typed, with Cancel beside it.
 A limit that is not an amount above 0 saves nothing and says so under its field, here and in the row that takes its place.
-Focus lands on the key, Enter allows, Escape or Cancel puts the old choice back, and focus returns to the select.
+Focus stays on the select, since on Linux and Windows each key there is already a choice and the next one may be on its way; Tab goes on to the key.
+Enter allows, Escape or Cancel puts the old choice back, and focus returns to the select.
+A refused key says so under its field.
 A provider the first mate chose shows the same form without Cancel, since it is already the project's choice and waits for the yes.
 A project allowed there before is asked nothing again while the key works.
 

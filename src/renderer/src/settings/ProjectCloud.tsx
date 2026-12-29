@@ -11,7 +11,7 @@ import * as m from "@shared/i18n/messages.generated";
 import type { RepoView } from "@shared/repos";
 import { type CloudProvider, isCloudProvider, RUNTIME_NAMES, type RunsIn } from "@shared/runsIn";
 import type { DeviceSignIns } from "@shared/signIns";
-import { useCallback, useEffect, useId, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useId, useState } from "react";
 import { Button, Input, SecretField } from "../design";
 import { useHereAs } from "../devices/useFirstMatePlace";
 import { typedBudgetUsd } from "./BudgetSheet";
@@ -71,6 +71,17 @@ export function RunsInRows({
   // A provider the first mate chose waits for the person's yes the same way.
   const waiting = asking ?? (saved && cloud && !ready(cloud, saved) ? saved : null);
   const focusAfter = useFocusAfter(() => document.body, [asking, cloud]);
+  const leave = () => {
+    setAsking(null);
+    focusAfter("[data-runs-in]");
+  };
+  const closeOnEscape = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || !asking) return;
+    // The settings window closes on Escape too; here it only closes the form.
+    event.preventDefault();
+    event.stopPropagation();
+    leave();
+  };
   return (
     <>
       <PolicyRow
@@ -85,6 +96,7 @@ export function RunsInRows({
             repo={asking ? { ...repo, runsIn: asking } : repo}
             computers={computers}
             cloud={cloud !== null}
+            onKeyDown={closeOnEscape}
             onChoose={(runsIn) => {
               const asks = isCloudProvider(runsIn) && cloud && !ready(cloud, runsIn);
               setAsking(asks ? runsIn : null);
@@ -106,14 +118,8 @@ export function RunsInRows({
             if (waiting !== saved) onChoose(waiting);
             focusAfter("[data-runs-in]");
           }}
-          onCancel={
-            waiting === saved
-              ? undefined
-              : () => {
-                  setAsking(null);
-                  focusAfter("[data-runs-in]");
-                }
-          }
+          onKeyDown={closeOnEscape}
+          onCancel={waiting === saved ? undefined : leave}
         />
       )}
       {cloud && saved && !waiting && (
@@ -123,6 +129,11 @@ export function RunsInRows({
   );
 }
 
+/** What stands under a row, clear of the next row's line. */
+function UnderRow({ children }: { children: ReactNode }) {
+  return <div style={{ paddingBottom: "var(--space-3)" }}>{children}</div>;
+}
+
 /** What the yes covers: where the code goes, whose account pays, the most it may cost, and the key. */
 function AllowProvider({
   repoId,
@@ -130,6 +141,7 @@ function AllowProvider({
   cloud,
   onKey,
   onAllowed,
+  onKeyDown,
   onCancel,
 }: {
   repoId: string;
@@ -137,6 +149,7 @@ function AllowProvider({
   cloud: Cloud;
   onKey: (accounts: CloudAccounts) => void;
   onAllowed: (cloud: Cloud) => void;
+  onKeyDown: (event: KeyboardEvent) => void;
   onCancel?: (() => void) | undefined;
 }) {
   const id = useId();
@@ -149,16 +162,17 @@ function AllowProvider({
   const [limit, setLimit] = useState(String(project.limitUsd));
   const [lease, setLease] = useState(project.leaseMinutes);
   const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<string | null>(
+  const [keyProblem, setKeyProblem] = useState<string | null>(
     state === "refused" ? m.settingsCloudKeyRefused({ provider: name }) : null,
   );
+  const [problem, setProblem] = useState<string | null>(null);
   const [wrong, setWrong] = useState(false);
   const allow = async (limitUsd: number) => {
     let next = accounts;
     if (needsKey) {
       const added = await window.infinitary.settings.addCloudKey(provider, key);
       if (added !== "added") {
-        setProblem(here(KEY_PROBLEMS[added]({ provider: name })));
+        setKeyProblem(here(KEY_PROBLEMS[added]({ provider: name })));
         return;
       }
       next = { ...accounts, keys: { ...accounts.keys, [provider]: "kept" } };
@@ -174,84 +188,89 @@ function AllowProvider({
     });
   };
   if (needsKey && !accounts.canKeep)
-    return <SettingError error={here(m.settingsCloudKeyNoSecrets())} surface="cloud-allow" />;
+    return (
+      <UnderRow>
+        <SettingError error={here(m.settingsCloudKeyNoSecrets())} surface="cloud-allow" />
+      </UnderRow>
+    );
   return (
-    <form
-      className="fm-usage-conn-form"
-      data-cloud-allow={provider}
-      onSubmit={(event) => {
-        event.preventDefault();
-        const limitUsd = typedBudgetUsd(limit);
-        setWrong(limitUsd === undefined);
-        setProblem(null);
-        if (limitUsd === undefined) {
-          document.getElementById(`${id}-limit`)?.focus();
-          return;
-        }
-        setSaving(true);
-        allow(limitUsd)
-          .catch(() => setProblem(m.settingsCloudFailed()))
-          .finally(() => setSaving(false));
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || !onCancel) return;
-        // The settings window closes on Escape too; here it only closes the form.
-        event.preventDefault();
-        event.stopPropagation();
-        onCancel();
-      }}
-    >
-      <span>{m.settingsCloudAllowWords({ provider: name })}</span>
-      {needsKey && (
-        <div className="fm-usage-conn-field">
-          <label htmlFor={`${id}-key`}>{m.settingsCloudKeyField({ provider: name })}</label>
-          <SecretField
-            id={`${id}-key`}
-            value={key}
-            onValue={setKey}
-            autoFocus
-            spellCheck={false}
-            autoComplete="off"
-          />
-          <span className="fm-usage-conn-hint">{m.settingsCloudKeyHint({ provider: name })}</span>
-        </div>
-      )}
-      <div className="fm-usage-conn-field">
-        <label htmlFor={`${id}-limit`}>{m.settingsCloudLimitAmount()}</label>
-        <Input
-          id={`${id}-limit`}
-          inputMode="decimal"
-          autoComplete="off"
-          value={limit}
-          aria-invalid={wrong || undefined}
-          onChange={(event) => {
-            setLimit(event.target.value);
-            setWrong(false);
-          }}
-        />
-        <SettingError error={wrong ? m.settingsBudgetAmountWrong() : null} surface="cloud-limit" />
-      </div>
-      <div className="fm-usage-conn-field">
-        <label htmlFor={`${id}-lease`}>{m.settingsCloudLease()}</label>
-        <LeaseSelect id={`${id}-lease`} value={lease} onChange={setLease} />
-      </div>
-      <SettingError error={problem} surface="cloud-allow" />
-      <div className="fm-usage-conn-acts">
-        <Button
-          type="submit"
-          variant="primary"
-          size="sm"
-          disabled={saving || (needsKey && !key.trim())}
-        >
-          {m.settingsCloudAllow({ provider: name })}
-        </Button>
-        {onCancel && (
-          <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
-            {m.settingsWebSearchCancel()}
-          </Button>
+    <UnderRow>
+      <form
+        className="fm-usage-conn-form"
+        data-cloud-allow={provider}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const limitUsd = typedBudgetUsd(limit);
+          setWrong(limitUsd === undefined);
+          setKeyProblem(null);
+          setProblem(null);
+          if (limitUsd === undefined) {
+            document.getElementById(`${id}-limit`)?.focus();
+            return;
+          }
+          setSaving(true);
+          allow(limitUsd)
+            .catch(() => setProblem(m.settingsCloudFailed()))
+            .finally(() => setSaving(false));
+        }}
+        onKeyDown={onKeyDown}
+      >
+        <span>{m.settingsCloudAllowWords({ provider: name })}</span>
+        {needsKey && (
+          <div className="fm-usage-conn-field">
+            <label htmlFor={`${id}-key`}>{m.settingsCloudKeyField({ provider: name })}</label>
+            <SecretField
+              id={`${id}-key`}
+              value={key}
+              onValue={setKey}
+              aria-invalid={keyProblem !== null || undefined}
+              spellCheck={false}
+              autoComplete="off"
+            />
+            <span className="fm-usage-conn-hint">{m.settingsCloudKeyHint({ provider: name })}</span>
+            <SettingError error={keyProblem} surface="cloud-key" />
+          </div>
         )}
-      </div>
-    </form>
+        <div className="fm-usage-conn-field">
+          <label htmlFor={`${id}-limit`}>{m.settingsCloudLimitAmount()}</label>
+          <Input
+            id={`${id}-limit`}
+            inputMode="decimal"
+            autoComplete="off"
+            value={limit}
+            aria-invalid={wrong || undefined}
+            onChange={(event) => {
+              setLimit(event.target.value);
+              setWrong(false);
+            }}
+          />
+          <SettingError
+            error={wrong ? m.settingsBudgetAmountWrong() : null}
+            surface="cloud-limit"
+          />
+        </div>
+        <div className="fm-usage-conn-field">
+          <label htmlFor={`${id}-lease`}>{m.settingsCloudLease()}</label>
+          <LeaseSelect id={`${id}-lease`} value={lease} onChange={setLease} />
+        </div>
+        <SettingError error={problem} surface="cloud-allow" />
+        <div className="fm-usage-conn-acts">
+          <Button
+            type="submit"
+            variant="primary"
+            size="sm"
+            disabled={saving || (needsKey && !key.trim())}
+          >
+            {m.settingsCloudAllow({ provider: name })}
+          </Button>
+          {onCancel && (
+            <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+              {m.settingsWebSearchCancel()}
+            </Button>
+          )}
+        </div>
+      </form>
+    </UnderRow>
   );
 }
 
@@ -322,7 +341,11 @@ function ProviderRows({
           </span>
         }
       />
-      <SettingError error={wrong ? m.settingsBudgetAmountWrong() : null} surface="cloud-limit" />
+      {wrong && (
+        <UnderRow>
+          <SettingError error={m.settingsBudgetAmountWrong()} surface="cloud-limit" />
+        </UnderRow>
+      )}
       <PolicyRow
         title={m.settingsCloudLease()}
         note={m.settingsCloudLeaseNote()}
@@ -353,37 +376,43 @@ function ProviderRows({
         }
       />
       {armed && (
-        <div className="fm-usage-conn-remove">
-          <p>{m.settingsCloudKeyRemoveWarning({ provider: name })}</p>
-          <div className="fm-usage-conn-acts">
-            <Button
-              variant="secondary"
-              size="sm"
-              data-cloud-key-confirm=""
-              onClick={() => {
-                setProblem(null);
-                window.infinitary.settings.removeCloudKey(provider).then(
-                  (next) => onCloud({ accounts: next, project }),
-                  () => setProblem(m.settingsCloudFailed()),
-                );
-              }}
-            >
-              {m.settingsWebSearchRemove()}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setArmed(false);
-                focusAfter("[data-cloud-key-remove]");
-              }}
-            >
-              {m.settingsWebSearchCancel()}
-            </Button>
+        <UnderRow>
+          <div className="fm-usage-conn-remove">
+            <p>{m.settingsCloudKeyRemoveWarning({ provider: name })}</p>
+            <div className="fm-usage-conn-acts">
+              <Button
+                variant="secondary"
+                size="sm"
+                data-cloud-key-confirm=""
+                onClick={() => {
+                  setProblem(null);
+                  window.infinitary.settings.removeCloudKey(provider).then(
+                    (next) => onCloud({ accounts: next, project }),
+                    () => setProblem(m.settingsCloudFailed()),
+                  );
+                }}
+              >
+                {m.settingsWebSearchRemove()}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setArmed(false);
+                  focusAfter("[data-cloud-key-remove]");
+                }}
+              >
+                {m.settingsWebSearchCancel()}
+              </Button>
+            </div>
           </div>
-        </div>
+        </UnderRow>
       )}
-      <SettingError error={problem} surface="cloud" />
+      {problem && (
+        <UnderRow>
+          <SettingError error={problem} surface="cloud" />
+        </UnderRow>
+      )}
     </>
   );
 }

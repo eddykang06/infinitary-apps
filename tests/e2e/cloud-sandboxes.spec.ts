@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { type KeyedService, keyedService } from "../helpers/keyedServices";
+import { pathWithStoppedPodman } from "../helpers/podmanStandIn";
 import type { LaunchedApp } from "./launch";
 import { openProject, projectLine } from "./projects";
 import { launchSecrets } from "./secretsHarness";
@@ -26,7 +27,9 @@ let launched: LaunchedApp;
 
 test.beforeEach(async () => {
   stand = await keyedService("e2b", KEY);
-  launched = await launchSecrets({ env: { INFINITARY_CLOUD_SANDBOX_URL: stand.url } });
+  launched = await launchSecrets({
+    env: { INFINITARY_CLOUD_SANDBOX_URL: stand.url, PATH: pathWithStoppedPodman() },
+  });
 });
 test.afterEach(async () => {
   await launched.close();
@@ -72,9 +75,18 @@ test("a project goes to a cloud provider after one yes with its key and limits, 
   await test.step("choosing it asks first, and Escape leaves the project as it was", async () => {
     await pick();
     await expect(form).toContainText(m.settingsCloudAllowWords(E2B));
+    // Found in the first pictures: a menu that chooses with each key gave the rest of the name to the key's field.
+    await expect(runsIn).toBeFocused();
+    await expect(key).toHaveValue("");
+    await page.keyboard.press("Tab");
     await expect(key).toBeFocused();
     await pressKey(key, "Escape");
     await expect(form).toHaveCount(0);
+    await expect(runsIn).toBeFocused();
+    await pick();
+    await page.keyboard.press("Escape");
+    await expect(form).toHaveCount(0);
+    await expect(settings).toBeVisible();
     await expect(runsIn).toHaveValue("");
     expect(await saved()).toEqual(before);
   });
