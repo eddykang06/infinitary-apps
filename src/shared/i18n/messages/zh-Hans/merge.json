@@ -40,7 +40,6 @@
   "mergeReadingAskNotLow": "根据指示，除非 {dimension} 为低，更改由你决定。",
   "mergeReadingNoHigh": "指示仅在没有风险为高时合并更改。",
   "mergeReadingNone": "指示没有提到风险评级。",
-  "mergeReadingReviewAny": "通过谨慎审查后，指示接受任何风险。",
   "mergeReadingReviewMedium": "通过谨慎审查后，指示接受中等风险。",
   "mergeReadingReviewNeeded": "指示仅合并已通过谨慎审查的更改。",
   "mergeReadingUnclear": "决策模型无法清楚读出你的指示 {id}（“{words}”）对合并的说法。依据它的每次合并都会先询问你。",

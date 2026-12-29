@@ -40,7 +40,6 @@
   "mergeReadingAskNotLow": "Zásada vám ponechá změnu, pokud nemá nízké hodnocení v kategorii {dimension}.",
   "mergeReadingNoHigh": "Zásada sloučí změnu jen tehdy, když žádné riziko není hodnoceno jako vysoké.",
   "mergeReadingNone": "Zásada neuvádí žádné hodnocení rizik.",
-  "mergeReadingReviewAny": "Po pečlivém posouzení zásada přijme jakékoli riziko.",
   "mergeReadingReviewMedium": "Po pečlivém posouzení zásada přijme i střední riziko.",
   "mergeReadingReviewNeeded": "Zásada sloučí změnu až po úspěšném pečlivém posouzení.",
   "mergeReadingUnclear": "Model pro rozhodování nedokázal jasně přečíst, co vaše zásada {id} („{words}“) říká o slučování. Každé sloučení podle ní se vás nejdřív zeptá.",

@@ -145,10 +145,12 @@ describe("decisionAnswerWords", () => {
             if (alike.length > 1)
               expect(
                 // A rating the words do not single out says what the risk as a whole does,
-                // and what the words are about only settles an answer left unsure.
+                // what the words are about only settles an answer left unsure, and a review
+                // said to let any rating by lifts no limit.
                 alike.every((value) => NAMED.has(value)) ||
                   alike.includes("unnamed") ||
-                  question === "about",
+                  question === "about" ||
+                  (question === "review" && alike.join() === "nothing,any"),
                 `${use} ${question} ${alike}`,
               ).toBe(true);
         }

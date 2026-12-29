@@ -40,7 +40,6 @@
   "mergeReadingAskNotLow": "지침에 따라 {dimension}이(가) 낮음이 아닌 변경은 직접 결정합니다.",
   "mergeReadingNoHigh": "지침은 높음인 위험이 없을 때만 변경을 병합합니다.",
   "mergeReadingNone": "지침에 위험 평가가 없습니다.",
-  "mergeReadingReviewAny": "신중한 검토를 통과하면 지침은 모든 위험을 허용합니다.",
   "mergeReadingReviewMedium": "신중한 검토를 통과하면 지침은 중간 위험을 허용합니다.",
   "mergeReadingReviewNeeded": "지침은 신중한 검토를 통과한 변경만 병합합니다.",
   "mergeReadingUnclear": "결정 모델이 지침 {id}(“{words}”)에서 병합에 관한 내용을 분명히 읽지 못했습니다. 이 지침에 따른 병합은 먼저 직접 확인을 요청합니다.",

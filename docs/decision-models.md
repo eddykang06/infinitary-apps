@@ -343,12 +343,15 @@ The listed uses are:
   such as "if it can be undone", and otherwise answer `unnamed`.
   The last asks what the words make of a passed Careful review:
   nothing, needed for every merge, medium or any rating allowed once it passed, or unsure.
+  A review said to let any rating by lifts no limit, so a high rating still asks:
+  in scoring, a model gave that answer to words that want a person's approval, not a Careful review.
+  It stays among the options, or such words could be read as letting medium by.
   The whole and the dimensions are asked apart because one question for both spread a word on one dimension over the others.
   No option states a whole rule, because people's rules differ:
   an earlier build offered whole rules to pick from,
   and most people's words fitted none of them.
   Each question's three votes are counted on their own,
-  and code puts the ten answers together (`composeRiskReading`, `ratingLimits`),
+  and code puts the ten answers together (`composeRiskReading`, `riskRuleOf`),
   a dimension the words single out keeping its own limit and any other taking the whole's.
   An answer given stands, and one left unsure is settled only by another:
   words that say nothing about risk limit nothing,

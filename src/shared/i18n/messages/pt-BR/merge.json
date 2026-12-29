@@ -40,7 +40,6 @@
   "mergeReadingAskNotLow": "Uma diretriz deixa uma mudança a seu critério, a menos que seja avaliada como baixa em {dimension}.",
   "mergeReadingNoHigh": "Uma diretriz mescla uma mudança só quando nenhum risco é alto.",
   "mergeReadingNone": "Uma diretriz não cita nenhuma avaliação de risco.",
-  "mergeReadingReviewAny": "Com uma revisão cuidadosa, uma diretriz aceita qualquer risco.",
   "mergeReadingReviewMedium": "Com uma revisão cuidadosa, uma diretriz aceita risco médio.",
   "mergeReadingReviewNeeded": "Uma diretriz mescla uma mudança só depois que ela passa por uma revisão cuidadosa.",
   "mergeReadingUnclear": "O modelo de decisão não conseguiu ler com clareza o que sua diretriz {id} (“{words}”) diz sobre mesclagens. Cada mesclagem por ela pergunta a você primeiro.",

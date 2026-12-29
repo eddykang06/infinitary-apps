@@ -16,7 +16,13 @@ import {
 } from "../../../tests/helpers/mergeReadings";
 import { type MergeDirection, type MergeFacts, mergeChoice, mergeState } from "./mergeQuestion";
 import type { MergeWords } from "./mergeWords";
-import { composeRiskReading, type RadarReading, REVIEW_EFFECTS, RISK_ALLOWED } from "./riskLimits";
+import {
+  composeRiskReading,
+  type RadarReading,
+  REVIEW_ANSWERS,
+  REVIEW_EFFECTS,
+  RISK_ALLOWED,
+} from "./riskLimits";
 
 const radar: MergeDirection = {
   id: "d-radar",
@@ -206,7 +212,7 @@ it("lets a change by only within every limit the words set, for every pair of li
           }
   }
   expect(wrong.slice(0, 3)).toEqual([]);
-  expect(cases).toBe(7 * 4 ** 3 * 5 * (3 ** 3 + 1) * 2 * 2);
+  expect(cases).toBe(7 * 4 ** 3 * 4 * (3 ** 3 + 1) * 2 * 2);
   expect(merged).toBeGreaterThan(0);
 });
 
@@ -217,7 +223,9 @@ it("lets a change by only within every limit the words set, for every pair of li
  * the limit on the risk as a whole. An answer given stands. One left unsure is
  * settled only where the words were said to say nothing about risk, which
  * limits nothing, or to speak only of the risk as a whole, which every rating
- * then follows. Words that let medium by once reviewed let only low by without.
+ * then follows. Words that let medium by once reviewed let only low by without,
+ * and words said to let any rating by once reviewed keep their limits, so a
+ * high rating asks whatever a review said.
  *
  * A bounded check: every limit on each two neighboring ratings with every
  * limit shared by the rest, and every effect of a review; then every limit on
@@ -245,7 +253,7 @@ it("puts the answers together as the rule the words gave, for every pair of limi
             if (read !== rule) wrong.push(`${rule}: ${read}`);
           }
   expect(wrong).toEqual([]);
-  expect(cases).toBe(PAIRS.length * 4 ** 3 * 5);
+  expect(cases).toBe(PAIRS.length * 4 ** 3 * 4);
 });
 
 it("settles only an answer left unsure, and only by what the words are about", () => {
@@ -253,7 +261,7 @@ it("settles only an answer left unsure, and only by what the words are about", (
   let cases = 0;
   for (const risk of RISK_ALLOWED)
     for (const about of ["nothing", "whole", "sides", "both", "unsure"])
-      for (const review of REVIEW_EFFECTS)
+      for (const review of REVIEW_ANSWERS)
         for (const single of RISK_DIMENSIONS)
           for (const side of ["unnamed", ...RISK_ALLOWED]) {
             const settled = risk === "unsure" && about === "nothing" ? "any" : risk;
@@ -262,11 +270,12 @@ it("settles only an answer left unsure, and only by what the words are about", (
             const own = side === "unnamed" || (side === "unsure" && !open) ? whole : side;
             const levels = RISK_DIMENSIONS.map((d) => (d === single ? own : whole));
             const every = (limit: string) => levels.every((level) => level === limit);
+            const effect = review === "any" ? "nothing" : review;
             const rule = every("unsure")
               ? "unsure"
-              : every("any") && review === "nothing"
+              : every("any") && effect === "nothing"
                 ? "none"
-                : limits(levels.join(" "), review);
+                : limits(levels.join(" "), effect);
             const sides = RISK_DIMENSIONS.map((d) => [d, d === single ? side : "unnamed"]);
             const read = composeRiskReading({ risk, about, ...Object.fromEntries(sides), review });
             cases++;

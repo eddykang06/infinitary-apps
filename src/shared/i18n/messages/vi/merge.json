@@ -40,7 +40,6 @@
   "mergeReadingAskNotLow": "Theo chỉ dẫn, bạn quyết định thay đổi trừ khi thay đổi được đánh giá thấp ở {dimension}.",
   "mergeReadingNoHigh": "Chỉ dẫn chỉ hợp nhất thay đổi khi không rủi ro nào cao.",
   "mergeReadingNone": "Chỉ dẫn không nêu mức rủi ro nào.",
-  "mergeReadingReviewAny": "Sau một đánh giá cẩn thận, chỉ dẫn chấp nhận mọi rủi ro.",
   "mergeReadingReviewMedium": "Sau một đánh giá cẩn thận, chỉ dẫn chấp nhận rủi ro trung bình.",
   "mergeReadingReviewNeeded": "Chỉ dẫn chỉ hợp nhất thay đổi sau khi đã qua một đánh giá cẩn thận.",
   "mergeReadingUnclear": "Mô hình quyết định không đọc rõ được chỉ dẫn {id} của bạn (“{words}”) nói gì về việc hợp nhất. Mỗi lần hợp nhất theo chỉ dẫn này sẽ hỏi bạn trước.",

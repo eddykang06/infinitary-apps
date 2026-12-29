@@ -231,23 +231,31 @@ export function riskTone(level: RiskLevel): "ok" | "warn" | "danger" {
 }
 
 /**
- * The limit one direction's answers set on each rating (`readingQuestions`):
- * its own where the words single it out, and otherwise the one on the risk as
- * a whole. The merge gate and the window's words for a reading both put the
- * answers together here, so they can never disagree.
+ * The rule one direction's answers state (`readingQuestions`): the limit on
+ * each rating, its own where the words single it out and otherwise the one on
+ * the risk as a whole, and what a passed Careful review changes. The merge gate
+ * and the window's words for a reading both put the answers together here, so
+ * they can never disagree.
  *
  * An answer given stands; only one left unsure is settled by another. Words
  * that say nothing about risk limit nothing, words about the risk as a whole
  * limit no side by itself, and words that let medium by only once reviewed let
  * only low by without a review, whatever was made of the whole.
+ *
+ * A review said to let any rating by lifts no limit, so a high rating still
+ * asks. In scoring, a model gave that answer to words that want a person's
+ * approval, not a Careful review, and let changes rated high by on the review
+ * alone. The answer stays among the options, or such words could be read as
+ * letting medium by.
  */
-export function ratingLimits(
-  answers: Readonly<Record<string, string>>,
-): Record<RiskDimension, string | undefined> {
+export function riskRuleOf(answers: Readonly<Record<string, string>>): {
+  limits: Record<RiskDimension, string | undefined>;
+  review: string | undefined;
+} {
   const { risk, about, review } = answers;
   const whole =
     review === "medium" ? "low" : risk === "unsure" && about === "nothing" ? "any" : risk;
-  return Object.fromEntries(
+  const limits = Object.fromEntries(
     RISK_DIMENSIONS.map((dimension) => {
       const side = answers[dimension];
       const follows =
@@ -255,4 +263,5 @@ export function ratingLimits(
       return [dimension, follows ? whole : side];
     }),
   ) as Record<RiskDimension, string | undefined>;
+  return { limits, review: review === "any" ? "nothing" : review };
 }

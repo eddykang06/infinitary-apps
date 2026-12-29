@@ -40,7 +40,6 @@
   "mergeReadingAskNotLow": "Wytyczna zostawia tobie zmianę, chyba że jest oceniona nisko w kategorii {dimension}.",
   "mergeReadingNoHigh": "Wytyczna scala zmianę tylko wtedy, gdy żadne ryzyko nie jest wysokie.",
   "mergeReadingNone": "Wytyczna nie wymienia żadnej oceny ryzyka.",
-  "mergeReadingReviewAny": "Po starannej recenzji wytyczna przyjmuje każde ryzyko.",
   "mergeReadingReviewMedium": "Po starannej recenzji wytyczna przyjmuje średnie ryzyko.",
   "mergeReadingReviewNeeded": "Wytyczna scala zmianę dopiero po pomyślnej starannej recenzji.",
   "mergeReadingUnclear": "Model decyzji nie odczytał jasno, co twoja wytyczna {id} („{words}”) mówi o scalaniu. Każde scalenie według niej najpierw pyta ciebie.",

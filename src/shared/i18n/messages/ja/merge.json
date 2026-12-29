@@ -40,7 +40,6 @@
   "mergeReadingAskNotLow": "指示により、{dimension} が低でない変更はあなたが判断します。",
   "mergeReadingNoHigh": "指示は、高のリスクがないときだけ変更をマージします。",
   "mergeReadingNone": "指示はリスク評価を挙げていません。",
-  "mergeReadingReviewAny": "慎重なレビューに合格すると、指示はどのリスクも受け入れます。",
   "mergeReadingReviewMedium": "慎重なレビューに合格すると、指示は中のリスクを受け入れます。",
   "mergeReadingReviewNeeded": "指示は、慎重なレビューに合格した変更だけをマージします。",
   "mergeReadingUnclear": "判断モデルは指示 {id}（「{words}」）のマージについての内容を明確に読み取れませんでした。この指示によるマージは、まずあなたに確認します。",

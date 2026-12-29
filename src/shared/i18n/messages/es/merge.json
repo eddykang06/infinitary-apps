@@ -40,7 +40,6 @@
   "mergeReadingAskNotLow": "Una directriz te reserva un cambio salvo que esté valorado bajo en {dimension}.",
   "mergeReadingNoHigh": "Una directriz fusiona un cambio solo cuando ningún riesgo es alto.",
   "mergeReadingNone": "Una directriz no nombra ninguna valoración de riesgo.",
-  "mergeReadingReviewAny": "Tras una revisión cuidadosa, una directriz acepta cualquier riesgo.",
   "mergeReadingReviewMedium": "Tras una revisión cuidadosa, una directriz acepta un riesgo medio.",
   "mergeReadingReviewNeeded": "Una directriz fusiona un cambio solo cuando superó una revisión cuidadosa.",
   "mergeReadingUnclear": "El modelo de decisión no pudo leer con claridad lo que tu directriz {id} («{words}») dice sobre las fusiones. Cada fusión según ella te pregunta primero.",

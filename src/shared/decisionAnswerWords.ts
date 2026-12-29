@@ -4,7 +4,7 @@ import type { DecisionUseId } from "./decisionUses";
 import { formatList, formatNumber } from "./i18n/format";
 import * as m from "./i18n/messages.generated";
 import { workKindWord } from "./modelWhy";
-import { RISK_DIMENSIONS, RISK_LABELS, ratingLimits } from "./risk";
+import { RISK_DIMENSIONS, RISK_LABELS, riskRuleOf } from "./risk";
 
 /**
  * The Decisions row's last answer in words (docs/decision-models.md, "The
@@ -51,7 +51,7 @@ function tagWords(answers: readonly Answer[]): (string | null)[] {
 /**
  * What one direction's words say about risk, asked as one set of questions
  * (`readingQuestions`): one line for the whole set, its answers put together
- * as the merge gate does (`ratingLimits`). A question left out says nothing.
+ * as the merge gate does (`riskRuleOf`). A question left out says nothing.
  */
 function riskWords(answers: readonly Answer[]): string {
   const given = {
@@ -61,7 +61,7 @@ function riskWords(answers: readonly Answer[]): string {
     review: "nothing",
     ...Object.fromEntries(answers.map(({ question, value }) => [question, value])),
   };
-  const limits = ratingLimits(given);
+  const { limits, review: effect } = riskRuleOf(given);
   const limited = (level: string) => RISK_DIMENSIONS.filter((id) => limits[id] === level);
   const named = (ids: readonly RiskDimension[]) =>
     formatList(
@@ -73,8 +73,7 @@ function riskWords(answers: readonly Answer[]): string {
   const review = {
     needed: m.mergeReadingReviewNeeded,
     medium: m.mergeReadingReviewMedium,
-    any: m.mergeReadingReviewAny,
-  }[given.review];
+  }[effect as string];
   const said = [
     ...(low.length === all
       ? [m.mergeReadingAskNotAllLow()]
@@ -87,7 +86,7 @@ function riskWords(answers: readonly Answer[]): string {
     ...(review ? [review()] : []),
   ];
   if (said.length) return said.join(" ");
-  const open = [...Object.values(limits), given.review].includes("unsure");
+  const open = [...Object.values(limits), effect].includes("unsure");
   return open ? unsure() : m.mergeReadingNone();
 }
 

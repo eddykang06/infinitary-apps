@@ -1,6 +1,6 @@
 import { RISK_DIMENSIONS, type RiskDeclaration, type RiskDimension } from "@shared/cards";
 import type { DecisionQuestion } from "@shared/decisions";
-import { RISK_WORDS, ratingLimits } from "@shared/risk";
+import { RISK_WORDS, riskRuleOf } from "@shared/risk";
 import { type MergeWords, permitsMerging } from "./mergeWords";
 
 export const READING_QUESTION_VERSION = "reading13";
@@ -15,10 +15,14 @@ export type RiskLimit = (typeof RISK_ALLOWED)[number];
 
 /**
  * What the words make of a passed Careful review: nothing, a must for every
- * merge, or a raise of every limit to medium or to any rating.
+ * merge, or a raise of every limit to medium.
  */
-export const REVIEW_EFFECTS = ["nothing", "needed", "medium", "any", "unsure"] as const;
+export const REVIEW_EFFECTS = ["nothing", "needed", "medium", "unsure"] as const;
 export type ReviewEffect = (typeof REVIEW_EFFECTS)[number];
+
+/** What a model may answer about a review: `any` rating let by lifts no limit (`riskRuleOf`). */
+export const REVIEW_ANSWERS = [...REVIEW_EFFECTS, "any"] as const;
+type ReviewAnswer = (typeof REVIEW_ANSWERS)[number];
 
 export type RiskRule = {
   limits: Readonly<Record<RiskDimension, RiskLimit>>;
@@ -79,8 +83,7 @@ export function withinRiskRule(
   carefulPass: boolean,
 ): boolean {
   if ((rule.review === "needed" || rule.review === "unsure") && !carefulPass) return false;
-  const raised =
-    carefulPass && (rule.review === "medium" || rule.review === "any") ? RANK[rule.review] : 0;
+  const raised = carefulPass && rule.review === "medium" ? RANK.medium : RANK.low;
   return RISK_DIMENSIONS.every((dimension) => {
     const limit = rule.limits[dimension];
     if (limit === "any") return true;
@@ -169,13 +172,10 @@ export function riskCondition(
     ...(rule.review === "needed" || rule.review === "unsure" ? [reviewed] : []),
   ].join(" and ");
   const raised =
-    limited && rule.review === "any"
+    limited && rule.review === "medium"
       ? // i18n-exempt: facts served to the decision model
-        `, and also at any rating when ${reviewed}`
-      : limited && rule.review === "medium"
-        ? // i18n-exempt: facts served to the decision model
-          `, reviewed or not, and also when ${limitWords((d) => (strict(d) === "any" ? "any" : "medium"))} and ${reviewed}`
-        : "";
+        `, reviewed or not, and also when ${limitWords((d) => (strict(d) === "any" ? "any" : "medium"))} and ${reviewed}`
+      : "";
   if (!conditions) return {};
   return {
     // i18n-exempt: facts served to the decision model
@@ -316,7 +316,7 @@ export function readingQuestions(direction: {
         medium: `The words of ${id} let a change rated low merge without a review, and once a review passed also one rated medium, or one with nothing rated high.`,
         any: `The words of ${id} let some changes merge without a review, and once a review passed also one rated high.`,
         unsure: `The words of ${id} contradict themselves on what a review changes.`,
-      } satisfies Record<ReviewEffect, string>,
+      } satisfies Record<ReviewAnswer, string>,
     },
   };
 }
@@ -327,11 +327,11 @@ export const READING_WORKING =
   "say, in your own words, what the direction asks of a change's risk and of a review, if anything.";
 
 /**
- * The reading the answers state together (`ratingLimits`). Unsure when no
+ * The reading the answers state together (`riskRuleOf`). Unsure when no
  * limit could be read, since a merge may then never go on without the person.
  */
 export function composeRiskReading(answers: Readonly<Record<string, string>>): RadarReading {
-  const limits = ratingLimits(answers) as RiskRule["limits"];
-  if (RISK_DIMENSIONS.every((dimension) => limits[dimension] === "unsure")) return "unsure";
-  return riskReading({ limits, review: answers.review as ReviewEffect });
+  const rule = riskRuleOf(answers) as RiskRule;
+  if (RISK_DIMENSIONS.every((dimension) => rule.limits[dimension] === "unsure")) return "unsure";
+  return riskReading(rule);
 }

@@ -21,9 +21,8 @@ export const RISK_RULES: RadarReading[] = [
   limits("any any low any low any any"),
   // "Medium is fine, but sensitivity has to be low, and novelty can be anything."
   limits("medium medium medium medium low any medium"),
-  // "All low; or none high, if a review passed." / "Risky ones too, once someone has reviewed them."
+  // "All low; or none high, if a review passed."
   limits("low", "medium"),
-  limits("low", "any"),
   // "Only what a reviewer passed." / "Reviewed, and nothing high."
   limits("any", "needed"),
   limits("medium", "needed"),
@@ -50,7 +49,7 @@ export function letsBy(
   const { each, review } = rule(reading);
   if (reading === "unsure") return false;
   if (!reviewed && (review === "needed" || review === "unsure")) return false;
-  const raised = reviewed && (review === "medium" || review === "any") ? ALLOWED[review] : [];
+  const raised = reviewed && review === "medium" ? ALLOWED.medium : [];
   return RISK_DIMENSIONS.every((dimension, i) => {
     const limit = each[i] as string;
     const level = risk?.[dimension].level;

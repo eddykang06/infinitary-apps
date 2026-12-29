@@ -40,7 +40,6 @@
   "mergeReadingAskNotLow": "A direction leaves a change to you unless {dimension} is rated low.",
   "mergeReadingNoHigh": "A direction merges a change only when no risk is rated high.",
   "mergeReadingNone": "A direction names no risk rating.",
-  "mergeReadingReviewAny": "A careful review lets a direction accept any risk.",
   "mergeReadingReviewMedium": "A careful review lets a direction accept medium risk.",
   "mergeReadingReviewNeeded": "A direction merges a change only after a careful review passed.",
   "mergeReadingUnclear": "The decision model could not read clearly what your direction {id} (“{words}”) says about merging. Every merge under it asks you first.",

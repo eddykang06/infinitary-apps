@@ -68,7 +68,7 @@ try {
   const { mergeQuestion, readMergeQuestion, readingState, MERGE_DECISION_DEADLINE_MS } = await runner.import<typeof import("../src/core/decisions/mergeQuestion.ts")>("/src/core/decisions/mergeQuestion.ts");
   const { MergeReadings, RADAR_READING, WORDS_READING } = await runner.import<typeof import("../src/core/decisions/mergeReadings.ts")>("/src/core/decisions/mergeReadings.ts");
   const { riskRule } = await runner.import<typeof import("../src/core/decisions/riskLimits.ts")>("/src/core/decisions/riskLimits.ts");
-  const { ratingLimits } = await runner.import<typeof import("../src/shared/risk.ts")>("/src/shared/risk.ts");
+  const { riskRuleOf } = await runner.import<typeof import("../src/shared/risk.ts")>("/src/shared/risk.ts");
   const { heldByBan, permitsMerging } = await runner.import<typeof import("../src/core/decisions/mergeWords.ts")>("/src/core/decisions/mergeWords.ts");
   const { AdaptedDecisionModel, DecisionModels } = await runner.import<typeof import("../src/core/decisions/decisionModel.ts")>("/src/core/decisions/decisionModel.ts");
   const { DEFAULT_DECISIONS } = await runner.import<typeof import("../src/shared/decisions.ts")>("/src/shared/decisions.ts");
@@ -191,7 +191,8 @@ try {
       }));
       // As the app puts them together, where an abstention counts as unsure; a limit still open for one stays its own outcome.
       const read = Object.fromEntries(Object.entries(answered).map(([id, value]) => [id, value === "abstained" ? "unsure" : value]));
-      const composed: Record<string, string | undefined> = { ...ratingLimits(read), review: read.review };
+      const { limits, review } = riskRuleOf(read);
+      const composed: Record<string, string | undefined> = { ...limits, review };
       const left = (id: string) => composed[id] === "unsure" && [answered[id], ...(answered[id] === "unnamed" ? [answered.risk] : [])].includes("abstained");
       const got = risk
         ? Object.fromEntries([...RISK_DIMENSIONS, "review"].map((id) => [id, (left(id) ? "abstained" : composed[id]) as string]))

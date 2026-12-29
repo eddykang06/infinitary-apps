@@ -40,7 +40,6 @@
   "mergeReadingAskNotLow": "Une directive vous réserve une modification sauf si elle est évaluée faible en {dimension}.",
   "mergeReadingNoHigh": "Une directive fusionne une modification seulement si aucun risque n'est élevé.",
   "mergeReadingNone": "Une directive ne nomme aucune évaluation de risque.",
-  "mergeReadingReviewAny": "Après une revue minutieuse, une directive accepte tout risque.",
   "mergeReadingReviewMedium": "Après une revue minutieuse, une directive accepte un risque moyen.",
   "mergeReadingReviewNeeded": "Une directive fusionne une modification seulement après une revue minutieuse réussie.",
   "mergeReadingUnclear": "Le modèle de décision n’a pas pu lire clairement ce que votre directive {id} (« {words} ») dit des fusions. Chaque fusion selon elle vous est d’abord demandée.",
