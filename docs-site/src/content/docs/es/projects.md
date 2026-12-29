@@ -244,7 +244,8 @@ Esos archivos conservan la copia del lote, el lote los vuelve a escribir y la de
 Esta opción está activada en los proyectos nuevos.
 Cuando se propone una fusión, el modelo compara la tarjeta y la lista de archivos modificados con tus directrices permanentes, sin leer el contenido del diff.
 También lee el dibujo del riesgo de la tarjeta, así que una directriz puede nombrar sus calificaciones, como «fusiona sin preguntar un cambio calificado bajo en todo» o «pregúntame primero por cualquier cambio calificado alto en Deshacer»; una calificación que el tripulante omitió nunca cuenta como baja.
-Una directriz puede dar dos maneras de fusionar, como «fusiona cuando todas las calificaciones sean bajas, o cuando ninguna sea alta y haya superado una revisión cuidadosa»: un cambio que cumple cualquiera de las dos se fusiona, y la revisión tiene que haberla superado la versión que se fusiona.
+No hace falta usar los nombres de las calificaciones: «fusiona todo lo que no sea arriesgado» fusiona solo un cambio con todas las calificaciones bajas.
+Una directriz también puede decir qué cambia una revisión cuidadosa, como «fusiona cuando todas las calificaciones sean bajas, o cuando ninguna sea alta y haya superado una revisión cuidadosa»; la revisión tiene que haberla superado la versión que se fusiona.
 Primero lee lo que cada directriz dice por sí misma sobre fusionar, así que una directriz sobre cómo se hace el trabajo, como el orden de tus capturas de pantalla, no aprueba ninguna fusión.
 Si una directriz que permite fusionar cambios sin ti abarca este cambio, la aplicación fusiona la versión propuesta e indica qué directriz siguió.
 Si tus directrices dicen que se te pregunte, o prohíben a la aplicación fusionar este cambio, la fusión espera tu clic.

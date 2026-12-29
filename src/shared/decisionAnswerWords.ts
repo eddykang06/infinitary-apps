@@ -4,7 +4,7 @@ import type { DecisionUseId } from "./decisionUses";
 import { formatList, formatNumber } from "./i18n/format";
 import * as m from "./i18n/messages.generated";
 import { workKindWord } from "./modelWhy";
-import { RISK_LABELS } from "./risk";
+import { RISK_DIMENSIONS, RISK_LABELS, ratingLimits } from "./risk";
 
 /**
  * The Decisions row's last answer in words (docs/decision-models.md, "The
@@ -49,8 +49,51 @@ function tagWords(answers: readonly Answer[]): (string | null)[] {
 }
 
 /**
- * The risk radar reading the model names for one direction, asked as
- * `reading`, or `reading_<n>` in rows an earlier build kept.
+ * What one direction's words say about risk, asked as one set of questions
+ * (`readingQuestions`): one line for the whole set, its answers put together
+ * as the merge gate does (`ratingLimits`). A question left out says nothing.
+ */
+function riskWords(answers: readonly Answer[]): string {
+  const given = {
+    risk: "any",
+    about: "both",
+    ...Object.fromEntries(RISK_DIMENSIONS.map((id) => [id, "unnamed"])),
+    review: "nothing",
+    ...Object.fromEntries(answers.map(({ question, value }) => [question, value])),
+  };
+  const limits = ratingLimits(given);
+  const limited = (level: string) => RISK_DIMENSIONS.filter((id) => limits[id] === level);
+  const named = (ids: readonly RiskDimension[]) =>
+    formatList(
+      ids.map((id) => RISK_LABELS[id].label),
+      "or",
+    );
+  const [low, medium] = [limited("low"), limited("medium")];
+  const all = RISK_DIMENSIONS.length;
+  const review = {
+    needed: m.mergeReadingReviewNeeded,
+    medium: m.mergeReadingReviewMedium,
+    any: m.mergeReadingReviewAny,
+  }[given.review];
+  const said = [
+    ...(low.length === all
+      ? [m.mergeReadingAskNotAllLow()]
+      : low.map((id) => m.mergeReadingAskNotLow({ dimension: RISK_LABELS[id].label }))),
+    ...(medium.length === all
+      ? [m.mergeReadingAskAnyHigh()]
+      : medium.length
+        ? [m.mergeReadingAskHigh({ dimension: named(medium) })]
+        : []),
+    ...(review ? [review()] : []),
+  ];
+  if (said.length) return said.join(" ");
+  const open = [...Object.values(limits), given.review].includes("unsure");
+  return open ? unsure() : m.mergeReadingNone();
+}
+
+/**
+ * The risk reading an earlier build kept as one answer, asked as `reading` or
+ * `reading_<n>`.
  */
 function readingWords(value: string): string | null {
   const dimension = value.startsWith("ask-high-") ? value.slice("ask-high-".length) : "";
@@ -60,7 +103,6 @@ function readingWords(value: string): string | null {
     none: m.mergeReadingNone,
     "merge-all-low": m.mergeReadingAllLow,
     "merge-no-high": m.mergeReadingNoHigh,
-    "merge-all-low-or-reviewed-no-high": m.mergeReadingAllLowOrReviewed,
     "ask-any-high": m.mergeReadingAskAnyHigh,
     "ask-not-all-low": m.mergeReadingAskNotAllLow,
     unsure,
@@ -78,7 +120,10 @@ const wordsWords = options({
   unsure,
 });
 
+const RISK_QUESTIONS = new Set<string>(["risk", "about", ...RISK_DIMENSIONS, "review"]);
+
 function mergeWords(answers: readonly Answer[]): (string | null)[] {
+  if (answers.some(({ question }) => RISK_QUESTIONS.has(question))) return [riskWords(answers)];
   return answers.map(({ question, value }) => {
     if (/^reading(_\d+)?$/.test(question)) return readingWords(value);
     if (question === "words") return wordsWords(value);

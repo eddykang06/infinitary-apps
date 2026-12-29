@@ -2,7 +2,7 @@ import type { DecisionAnswer, DecisionQuestion, DecisionState } from "@shared/de
 import { setCurrentLanguage } from "@shared/i18n/current";
 import { afterEach, expect, it, vi } from "vitest";
 import { fakeCrewmate, setup } from "../../../tests/helpers/crewHarness";
-import { readingsNone, wordsRead } from "../../../tests/helpers/mergeReadings";
+import { limits, readingsNone, riskRead, wordsRead } from "../../../tests/helpers/mergeReadings";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { ComputerCopiesSide } from "../computers/copies";
 import { nativeServing } from "../decisions/decisionModel";
@@ -59,8 +59,8 @@ type Reads = (
 ) => Promise<Record<string, DecisionAnswer>> | undefined;
 
 /**
- * A merge-directions owner whose model answers every reading merge-all-low and
- * records what it was asked; `reads`, where given, answers the readings it holds.
+ * A merge-directions owner whose model reads every direction as limiting each
+ * rating to low, and records what it was asked; `reads`, where given, answers the readings it holds.
  */
 function owner(directions: MergeDirection[], on = { use: true }, reads?: Reads, autonomy = false) {
   const h = setup(fakeCrewmate());
@@ -108,23 +108,11 @@ function owner(directions: MergeDirection[], on = { use: true }, reads?: Reads, 
           asked.push({ questions, state });
           const held = questions.merge ? undefined : reads?.(questions, signal);
           if (held) return held;
-          const said = wordsRead(questions);
+          const said = wordsRead(questions) ?? riskRead(questions, limits("low"));
           if (said) return said;
           const serving = nativeServing(questions, "meter-decision-model");
-          if (questions.merge)
-            return {
-              merge: {
-                value: "unsure",
-                outcome: "answered",
-                version: serving.versions.merge ?? "",
-              },
-            };
           return {
-            reading: {
-              value: "merge-all-low",
-              outcome: "answered",
-              version: serving.versions.reading ?? "",
-            },
+            merge: { value: "unsure", outcome: "answered", version: serving.versions.merge ?? "" },
           };
         },
       },
@@ -133,11 +121,14 @@ function owner(directions: MergeDirection[], on = { use: true }, reads?: Reads, 
   return { h, project, merge, asked, ledger };
 }
 
-/** What was read of a direction's words, in order: which question, and of which direction. */
+/** What was read of a direction's words, in order: what they say on merging (`words`) or on risk, and of which direction. */
 const readsOf = (asked: { questions: Record<string, DecisionQuestion>; state: DecisionState }[]) =>
   asked
     .filter((a) => !a.questions.merge)
-    .map((a) => `${Object.keys(a.questions)} ${JSON.parse(String(a.state.facts.direction)).id}`);
+    .map(
+      (a) =>
+        `${a.questions.words ? "words" : "risk"} ${JSON.parse(String(a.state.facts.direction)).id}`,
+    );
 const votes = (read: string) => Array<string>(READING_VOTES).fill(read);
 
 // The captain chose "Read each direction once, when its words are added or
@@ -146,10 +137,7 @@ const votes = (read: string) => Array<string>(READING_VOTES).fill(read);
 it("reads ahead each direction without a kept reading, and skips one already kept", async () => {
   const { merge, asked } = owner([lowMerges]);
   await merge.readAhead();
-  expect(readsOf(asked)).toEqual([
-    ...votes("words d:d-meter-low"),
-    ...votes("reading d:d-meter-low"),
-  ]);
+  expect(readsOf(asked)).toEqual([...votes("words d:d-meter-low"), ...votes("risk d:d-meter-low")]);
 
   const directions = [lowMerges, undoAsks];
   const both = owner(directions);
@@ -159,7 +147,7 @@ it("reads ahead each direction without a kept reading, and skips one already kep
   await both.merge.readAhead();
   expect(readsOf(both.asked)).toEqual([
     ...votes("words d:d-meter-sweep"),
-    ...votes("reading d:d-meter-sweep"),
+    ...votes("risk d:d-meter-sweep"),
   ]);
 });
 

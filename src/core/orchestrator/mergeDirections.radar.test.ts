@@ -2,7 +2,7 @@ import type { RiskDeclaration } from "@shared/cards";
 import type { DecisionAnswer, DecisionState } from "@shared/decisions";
 import { expect, it } from "vitest";
 import { fakeCrewmate, setup } from "../../../tests/helpers/crewHarness";
-import { wordsRead } from "../../../tests/helpers/mergeReadings";
+import { limits, riskRead, wordsRead } from "../../../tests/helpers/mergeReadings";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { ComputerCopiesSide } from "../computers/copies";
 import { nativeServing } from "../decisions/decisionModel";
@@ -79,22 +79,13 @@ it("serves the declared risk radar to the merge question, says none declared wit
         allowsUse: () => true,
         switchMark: () => 0,
         decide: async (_caller, state, questions) => {
-          const words = wordsRead(questions, "permits");
-          if (words) return words;
+          const about = JSON.stringify(state.facts.direction ?? "").includes(`d:${undo.id}`);
+          const read = about
+            ? (wordsRead(questions, "asks") ??
+              riskRead(questions, limits("any any medium any any any any")))
+            : (wordsRead(questions, "permits") ?? riskRead(questions, limits("low")));
+          if (read) return read;
           const serving = nativeServing(questions, "meter-decision-model");
-          if (!questions.merge)
-            return Object.fromEntries(
-              Object.entries(questions).map(([id, question]) => [
-                id,
-                {
-                  value: question.instructions.includes(`d:${undo.id} `)
-                    ? "ask-high-undo"
-                    : "merge-all-low",
-                  outcome: "answered" as const,
-                  version: serving.versions[id] ?? "",
-                },
-              ]),
-            );
           states.push(state);
           // The model misreads the Undo direction as a permission; the
           // declared Undo rating, compared in code, still asks.
@@ -211,28 +202,19 @@ it("asks again at the same version when the direction's reading failed", async (
         decide: async (_caller, _state, questions): Promise<Record<string, DecisionAnswer>> => {
           const words = wordsRead(questions);
           if (words) return words;
+          const risk = riskRead(questions, readingFails ? "failed" : limits("low"));
+          if (risk) {
+            readingAsks++;
+            return risk;
+          }
           const serving = nativeServing(questions, "meter-decision-model");
-          if (questions.merge)
-            return {
-              merge: {
-                value: "merge:d:d-meter-low",
-                outcome: "answered",
-                version: serving.versions.merge ?? "",
-              },
-            };
-          if (questions.reading) readingAsks++;
-          const read: Record<string, DecisionAnswer> = {
-            reading: readingFails
-              ? { value: "unsure", outcome: "failed", version: serving.versions.reading ?? "" }
-              : {
-                  value: "merge-all-low",
-                  outcome: "answered",
-                  version: serving.versions.reading ?? "",
-                },
+          return {
+            merge: {
+              value: "merge:d:d-meter-low",
+              outcome: "answered",
+              version: serving.versions.merge ?? "",
+            },
           };
-          return Object.fromEntries(
-            Object.keys(questions).flatMap((id) => (read[id] ? [[id, read[id]]] : [])),
-          );
         },
       },
     },

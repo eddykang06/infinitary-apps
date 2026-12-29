@@ -401,12 +401,16 @@ Queued or waiting work does not start merely because a policy changed, and activ
 
 The merge gate checks direction-issued approvals at the offered version, not at Start.
 The merge question reads the risk radar the crewmate declared on the offered card as its own fact, `risk_radar`, each dimension listed under its declared level, or "none declared" (`riskRadarFact`, `src/core/decisions/mergeQuestion.ts`), so a direction naming a reading is judged on the declared levels rather than the card's words.
-Beside it, the app asks the decision model which reading each direction's words name, such as low on every dimension to merge or high on Undo to ask, once for each direction's words, and keeps the answer (`MergeReadings`); code compares that reading with the declared levels and serves the result to the merge question beside the direction (`radarMet`, `mergeChoice`, `docs/decision-models.md`, "merge").
-A direction that lets some changes merge at a level, such as a sweep fix that merges unless any dimension is high, reads as that merge level even when it asks otherwise.
-A direction may give two risk rules joined by "or":
-every dimension low, or none high and a Careful review passed.
-A change that meets either merges, and one that meets neither asks;
-the review counts only where the task runs at Careful and it passed the very version offered.
+Beside it,
+the app asks the decision model how high each dimension's rating may be under each direction's words,
+and what those words make of a passed Careful review,
+once for each direction's words,
+and keeps the answer (`MergeReadings`).
+Code compares that rule with the declared levels and the review and serves the result to the merge question beside the direction (`withinRiskRule`, `mergeChoice`, `docs/decision-models.md`, "merge").
+A direction may set one limit for all dimensions or different ones, and may let a passed review raise them:
+under "merge when everything is low, or when nothing is high and a Careful review passed",
+a change that meets either merges, and one that meets neither asks.
+The review counts only where the task runs at Careful and it passed the very version offered.
 A direction whose ask reading the declared levels meet makes the offer ask, also for a change outside any other condition its words set, since asking is the safe side of a misread.
 A merge under a direction stands only when that direction's own words were read as permitting merges and its risk reading is none or met,
 and otherwise the answer is unsure;

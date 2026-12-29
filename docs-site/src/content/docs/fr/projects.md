@@ -244,7 +244,8 @@ Ces fichiers gardent la copie du lot, le lot les réécrit, et la description de
 Cette option est activée pour tout nouveau projet.
 Lors d’une proposition de fusion, le modèle compare la carte et la liste des fichiers modifiés à vos directives permanentes, sans lire le diff.
 Il lit aussi le dessin du risque de la carte, si bien qu’une directive peut citer ses notes, par exemple « fusionne sans demander un changement noté faible partout » ou « demande-moi d’abord pour tout changement noté élevé en Annulation » ; une note que l’équipier a omise ne compte jamais comme faible.
-Une directive peut donner deux façons de fusionner, par exemple « fusionne quand chaque note est faible, ou quand aucune n’est élevée et qu’une revue minutieuse est réussie » : un changement qui remplit l’une des deux est fusionné, et c’est la version fusionnée qui doit avoir réussi la revue.
+Inutile d’employer les noms des notes : « fusionne tout ce qui n’est pas risqué » ne fusionne qu’un changement dont toutes les notes sont faibles.
+Une directive peut aussi dire ce que change une revue minutieuse, par exemple « fusionne quand chaque note est faible, ou quand aucune n’est élevée et qu’une revue minutieuse est réussie » ; c’est la version fusionnée qui doit avoir réussi la revue.
 Il lit d’abord ce que chaque directive dit elle-même de la fusion : une directive sur la façon de travailler, comme l’ordre de vos captures d’écran, n’autorise donc aucune fusion.
 Si une directive qui laisse fusionner des changements sans vous couvre ce changement, l’application fusionne la version proposée et indique la directive suivie.
 Si vos directives disent de vous demander, ou interdisent à l’application de fusionner ce changement, la fusion attend votre clic.

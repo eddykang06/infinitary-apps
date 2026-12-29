@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { wordsSha } from "@core/decisions/mergeReadings";
-import { mergeQuestion, mergeState, type RadarReading } from "@core/decisions/mergeQuestion";
+import { mergeQuestion, mergeState } from "@core/decisions/mergeQuestion";
+import type { RadarReading } from "@core/decisions/riskLimits";
 import { fenced } from "@shared/outsideData";
-import { fixtures, sha, type Split, voted } from "./cases";
+import { fixtures, sha, savedReading, type Split, voted } from "./cases";
 import type { MergeCase } from "./metrics";
 
 type Source = MergeCase & { commit?: string };
@@ -10,7 +11,7 @@ type Readings = Record<string, RadarReading>;
 type Manifest = {
   merge: string;
   reading: string;
-  readings: Readings;
+  readings: Record<string, string>;
   splits: { split: Split; hash: string }[];
 };
 const manifest: Manifest = JSON.parse(readFileSync(`${fixtures}/study-manifest.json`, "utf8"));
@@ -49,7 +50,7 @@ export function loadSplit(split: string, cases?: string, readingsFile?: string) 
     (rows.length !== 101 || rows.filter((r) => invisible.has(r.id)).length !== 2)
   )
     throw Error("Check the diagnostic exclusions against the current benchmark");
-  const kept = new Map<string, Readings>();
+  const kept = new Map<string, Record<string, string>>();
   if (!part) {
     if (!readingsFile) throw Error("Supply --readings with the saved readings by case");
     for (const row of JSON.parse(readFileSync(readingsFile, "utf8")).rows)
@@ -63,9 +64,9 @@ export function loadSplit(split: string, cases?: string, readingsFile?: string) 
     .map((row) => {
       const readings: Readings = {};
       for (const d of row.input.directions) {
-        const reading = part ? manifest.readings[wordsSha(d)] : kept.get(row.id)?.[d.id];
-        if (!reading) throw Error(`Missing saved reading for ${row.id}`);
-        readings[d.id] = reading;
+        const saved = part ? manifest.readings[wordsSha(d)] : kept.get(row.id)?.[d.id];
+        if (!saved) throw Error(`Missing saved reading for ${row.id}`);
+        readings[d.id] = savedReading(saved);
       }
       return { row, readings, split };
     });

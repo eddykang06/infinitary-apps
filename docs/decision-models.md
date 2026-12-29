@@ -325,24 +325,49 @@ The listed uses are:
   It also tells the model that the counts miss a removed row of a table of cases and a skip decided at run time, so a zero does not show that no test was deleted or skipped.
   It also tells the model that the files a project asks of every change, such as a release note, the docs a change makes stale and the translated words for text it adds leave a change's kind as it is, that any other file, and any source, script or configuration file even when only its words change, does not, and that a change under a direction's own exception, or missing a condition it sets such as a level of care, is that direction's ask.
   The radar is its own fact, each dimension listed under its declared level, or "none declared", so a direction naming a reading, such as one letting a change rated low on every dimension merge, is judged on the declared levels (`riskRadarFact`).
-  Which reading each direction's words name,
-  a direction letting some changes merge at a level reading as that merge level,
-  is its own question,
-  asked once for each direction's words and kept (`readingQuestion`,
+  What each direction's words say about a change's risk is read apart from any change,
+  once for each direction's words, and kept (`readingQuestions`,
+  `src/core/decisions/riskLimits.ts`;
   `MergeReadings`,
   `src/core/decisions/mergeReadings.ts`):
   the app reads each standing direction when the first mate starts,
   whenever directions change and once this use is turned on,
   one request per direction asked three times with the majority kept,
   and a merge offer asks only for a direction it finds no kept reading for.
-  Words that give two risk rules joined by "or" have one reading of their own,
-  `merge-all-low-or-reviewed-no-high`:
-  a change merges when every dimension is low, reviewed or not,
-  and also when none is high and a Careful review passed.
-  Code checks that review itself (`MergeDirections.carefulPass`):
+  The read asks ten small questions in one call.
+  The first asks how high a change's risk as a whole may be before the words leave the change to the person:
+  any, medium, low or unsure.
+  The second asks what the words are about:
+  nothing of risk, risk as a whole, one or some sides of it, both, or unsure.
+  Seven more, one per dimension, ask the same only where the words single that dimension out,
+  such as "if it can be undone", and otherwise answer `unnamed`.
+  The last asks what the words make of a passed Careful review:
+  nothing, needed for every merge, medium or any rating allowed once it passed, or unsure.
+  The whole and the dimensions are asked apart because one question for both spread a word on one dimension over the others.
+  No option states a whole rule, because people's rules differ:
+  an earlier build offered whole rules to pick from,
+  and most people's words fitted none of them.
+  Each question's three votes are counted on their own,
+  and code puts the ten answers together (`composeRiskReading`, `ratingLimits`),
+  a dimension the words single out keeping its own limit and any other taking the whole's.
+  An answer given stands, and one left unsure is settled only by another:
+  words that say nothing about risk limit nothing,
+  words about risk as a whole limit no dimension by itself,
+  and words that let medium by only once reviewed let only low by without a review.
+  The kept reading is `none` where the words set no limit and ask no review,
+  `unsure` where no dimension's limit could be read,
+  and otherwise one level per dimension and the review's effect,
+  such as `limits low low low low low low low review medium` for words that let a change merge when everything is low,
+  or when nothing is high and a review passed.
+  Code reads an unclear answer strictly (`withinRiskRule`):
+  one dimension's unsure limit lets by only a low rating,
+  an unsure review is needed,
+  and a rating the card did not declare is within no limit.
+  Words that permit no merge ask for every change above a limit they set (`asksByRisk`),
+  and a review never lifts such an ask.
+  Code checks the review itself (`MergeDirections.carefulPass`):
   the task runs at Careful and its review passed the very version offered,
   so a pass on an earlier version never counts, even one of the same change.
-  Any other second condition, such as a kind of change or someone's approval, has no reading, so the words read as unsure and its merges ask.
   What each direction's own words say about merging is a second question kept the same way (`wordsQuestion`, `WORDS_READING`, `src/core/decisions/mergeWords.ts`), and it is read before the first:
   they permit some merges, permit some and forbid others, only ask first, forbid the app some merges, forbid it every merge, or say nothing about merging, such as an order for screenshots.
   Words that let some changes merge and leave the others to ask first,
@@ -367,22 +392,47 @@ The listed uses are:
   where the app holds no sign-in,
   it says instead that the app pushes the change's own commits with git as a fast-forward,
   through whatever sign-in the person's computer has there.
-  A kept reading is a `merge-reading` row in the decisions ledger keyed by the direction, a hash of its words and the reading question's version, so a reworded direction or a new question version reads again; three different answers keep unsure, and two different answers beside a failed or abstained one, or fewer than two answers, keep nothing, so the next read asks again.
+  A kept reading is a `merge-reading` row in the decisions ledger keyed by the direction,
+  a hash of its words and the reading question's version,
+  so a reworded direction or a new question version reads again;
+  three different answers to one question make it unsure,
+  and where a question got two different answers beside a failed or abstained one,
+  or fewer than two answers,
+  the whole reading keeps nothing,
+  so the next read asks again.
   Only an answer is a vote: a native model's abstention, below its floor, keeps nothing and is never answered for by the person's own model, which answers only a failed call; an adapter's unsure, or a native model's confident choice of it, counts as an answer because the question offers it as an option (`explicitAbstention`).
-  Words most votes abstained on read as unsure for that offer only and are kept nowhere, so merges under directions the model reads stand while merges under that direction ask, and the next offer asks again.
+  A question most votes abstained on is unsure, and a reading it leaves open is never written to the ledger.
+  Left unsure as a whole, it holds for that offer only, so merges under directions the model reads stand while merges under that direction ask, and the next offer asks again.
+  With other questions answered, it holds in memory until a use switch moves or the app restarts, its open questions read strictly, so the merges it lets by go on.
   A kept unsure stops every merge under its direction until its words change, and a direction most votes abstained on asks at every offer until a model can read it, so for either the app says once in the feed, naming the direction by its id and opening words, with a told mark in the decisions ledger keeping it to once per words across restarts; the offer's Activity line names the direction whose unclear or missing reading stopped a merge answer, as covering the merge only when the answer named it.
-  A read ahead skips words most votes just abstained on until a use switch moves, so a start or knowledge write does not ask the same model again; a merge offer still asks.
-  The merge question is served each direction's kept reading as `risk_condition`, in words such as "merges when every dimension is rated low", beside `risk_condition_met`, already compared with the declared levels in code, so the model judges only the direction's other conditions; the automation run is served with its rule's name and schedule in English, so a direction naming a nightly sweep matches it; it is the run that started the work, such as a sweep starting a task another run or a report filed (`TaskCapture.startingRun`), else the run that filed it.
-  All three questions are reasoned (`reasoned` on the question):
+  A read ahead skips words most votes just abstained on until a use switch moves,
+  so a start or knowledge write does not ask the same model again;
+  a merge offer still asks where the whole reading was unsure.
+  The merge question is served each direction's kept reading as `risk_condition`,
+  in words such as "merges when every dimension is rated low" (`riskCondition`),
+  beside `risk_condition_met`,
+  already compared with the declared levels in code,
+  so the model judges only the direction's other conditions;
+  the automation run is served with its rule's name and schedule in English,
+  so a direction naming a nightly sweep matches it;
+  it is the run that started the work,
+  such as a sweep starting a task another run or a report filed (`TaskCapture.startingRun`),
+  else the run that filed it.
+  The merge question and the one on what a direction says about merging are reasoned (`reasoned` on the question):
   the adapter lets the model write at most three short sentences and reads the last line only when it is one option alone,
   after an optional label such as "Answer:"
   (`reasonedOption`);
   a reasoned turn on a model Pi serves opens without the single word's output allowance,
   as a set or JSON answer does.
-  Code still only makes the answer safer: a met ask reading asks, and a merge becomes unsure when its direction's reading is not met or any direction's reading is missing (`mergeChoice`).
-  `mergePermission.bounded.test.ts` runs the whole path from the readings to the merge gate, for every reading and review and a list of ratings.
-  `mergeQuestion.radar.test.ts` compares every declaration of ratings with every reading.
-  A reading that got no answer fails the offer's answer, so the next offer asks again, and the recorded version names all three questions' versions, such as `merge15+reading12+words2`.
+  The ten risk questions are one set:
+  the model that answers them in one call first writes what the words ask of a change's risk and of a review (`READING_WORKING`),
+  and Jev answers them in one request.
+  Code still only makes the answer safer:
+  a change above a limit of words that permit no merge asks,
+  and a merge becomes unsure when the change is outside its direction's rule or any direction's reading is missing (`mergeChoice`).
+  `mergePermission.bounded.test.ts` runs the whole path from the readings to the merge gate, for a list of rules, ratings and reviews.
+  `mergeQuestion.radar.test.ts` compares every declaration of ratings with a list of rules, and every pair of limits with every pair of ratings and review.
+  A reading that got no answer fails the offer's answer, so the next offer asks again, and the recorded version names all three questions' versions, such as `merge15+reading13+words2`.
   For an instructed batch rebuild the app measures the offered commit from the batch or practice version it was rebuilt on, excluding other members’ work; an ordinary change is measured against its merge destination.
   Showing the same version with unchanged card words and facts reuses the recorded answer without another model call or Activity line.
   An explicit abstention counts as an answer; a timeout or failed call does not, so the next offer tries again.
@@ -446,7 +496,19 @@ The listed uses are:
   The answer's ledger row keeps the cited direction and any hold (`start` on the merge receipt).
   `pnpm score:merge` asks the real low-tier Claude adapter about held-out public changes from this repository's history in `tests/fixtures/merge/eval.jsonl`, many read under several directions at once, some naming a risk radar reading, both letting a change merge and leaving it to the person; `--split development` selects the separate tuning cases, `--split all` both, `--model` another model, and `--out` writes each outcome, including the model’s reply on a miss when one arrived.
   `--decision-model jev` answers both questions on Jev first, as the app does with Jev picked, the Claude model answering only where a Jev call fails, reading `TYPESAFE_API_KEY` for that run only; the report counts which model answered each case, and the reading scorer counts a Jev abstention as its own outcome, `abstained`, since the app keeps nothing for it.
-  `pnpm score:merge --question reading` asks the reading question alone about the direction wordings in `tests/fixtures/merge/readings.jsonl` and reports accuracy, macro precision, recall and F1 over the readings, the answer rate (wordings that got an option, not an abstention or a failure), each reading's own, loose misses (the wrong side of merge or ask) and lost asks (an ask wording read as anything but an ask).
+  `pnpm score:merge --question people` asks the same about `tests/fixtures/merge/people.jsonl`:
+  200 directions by 200 invented people, from a florist to a hospital's change manager, in 17 languages,
+  25 of them the rules public projects and organizations state,
+  each on eight versions of one change (`scripts/merge-study/people.ts`).
+  A new claim about how the app reads a person's risk words needs this set,
+  since `eval.jsonl` speaks mostly in one team's voice.
+  `pnpm score:merge --question reading` asks the risk questions alone about the direction wordings in `tests/fixtures/merge/readings.jsonl`.
+  It reports the share of wordings with every answer right and the share of right answers,
+  macro precision,
+  recall and F1 over the answers,
+  each answer's own,
+  the answer rate (wordings whose every question got an option,
+  not an abstention or a failure) and loose misses (an answer that lets more changes by than the label).
   `pnpm score:merge --question words` does the same for what a direction says about merging, over `tests/fixtures/merge/words.jsonl`,
   counting as a wrong permission any wording read as permitting that does not, and as a lost ban any ban read as anything weaker.
   `pnpm score:merge --study` runs the separate [offline model comparison](merge-model-study.md) with fixed readings and no fallback to another model.

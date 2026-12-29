@@ -414,7 +414,7 @@ export class MergeDirections {
 
   /**
    * Whether the task runs at Careful and its review passed exactly `head`: what
-   * a direction's second risk rule may ask (`radarMet`). Never a pass carried
+   * a direction's risk rule may ask (`withinRiskRule`). Never a pass carried
    * from an earlier version, even one holding the same change.
    */
   private carefulPass(record: TaskRecord, head: string): boolean {

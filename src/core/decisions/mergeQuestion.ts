@@ -1,11 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { RISK_DIMENSIONS, type RiskDeclaration, type RiskDimension } from "@shared/cards";
+import { RISK_DIMENSIONS, type RiskDeclaration } from "@shared/cards";
 import type { ChangeFileStat } from "@shared/changeFileStat";
 import type { DecisionAnswer, DecisionQuestion, DecisionState } from "@shared/decisions";
 import type { KnowledgeDirectionRow } from "@shared/knowledge";
 import { fenced } from "@shared/outsideData";
 import type { Rigor } from "@shared/rigor";
-import { RISK_WORDS } from "@shared/risk";
 import { RIGOR_WORDS } from "@shared/vocabulary";
 import type { EventScreenModels } from "./eventScreen";
 import type { MergeReadings } from "./mergeReadings";
@@ -15,6 +14,14 @@ import {
   permitsMerging,
   WORDS_QUESTION_VERSION,
 } from "./mergeWords";
+import {
+  asksByRisk,
+  type RadarReading,
+  READING_QUESTION_VERSION,
+  riskCondition,
+  riskRule,
+  withinRiskRule,
+} from "./riskLimits";
 
 export const MERGE_QUESTION_VERSION = "merge15";
 export const MERGE_DECISION_DEADLINE_MS = 20_000;
@@ -58,7 +65,7 @@ export type MergeFacts = {
   reviewAtHead: string | null;
   /**
    * Whether the change runs at Careful and its review passed the very version
-   * offered, which a direction's second risk rule may ask (`radarMet`). It
+   * offered, which a direction's risk rule may ask (`withinRiskRule`). It
    * stands apart from `reviewAtHead`, which tells the model what a review
    * said: a pass on an earlier version must never meet the rule, however alike
    * the two versions are. Absent reads as not passed.
@@ -136,6 +143,7 @@ export function mergeQuestion(
 export function mergeState(
   input: MergeFacts,
   readings: Readonly<Record<string, RadarReading>> = {},
+  words: MergeWordsRead = {},
   fence = randomBytes(8).toString("hex"),
 ): DecisionState {
   return {
@@ -167,7 +175,7 @@ export function mergeState(
           revision: d.revision,
           scope: d.scope,
           text: d.text,
-          ...riskCondition(readings[d.id], input),
+          ...riskCondition(readings[d.id], words[d.id], input.risk, !!input.carefulPass),
         })),
       ),
     },
@@ -208,34 +216,6 @@ function mergeMadeWith(signIn: MergingSignIn | null): string {
   return `The app merges on ${host} through its own sign-in there, the one the person gave it, for ${account}. ${host} shows that account as the one that merged. It may be the person's own account or one they keep for the app; which of the two is not known. ${way}`;
 }
 
-// i18n-exempt: facts served to the decision model
-const CONDITION_WORDS: Record<string, string> = {
-  "merge-all-low": "merges when every dimension is rated low",
-  "merge-no-high": "merges when no dimension is rated high",
-  "merge-all-low-or-reviewed-no-high":
-    "merges when every dimension is rated low, reviewed or not, and also when none is rated high and a Careful review passed for this version",
-  "ask-any-high": "asks when any dimension is rated high",
-  "ask-not-all-low": "asks when any dimension is rated medium or high",
-};
-
-/**
- * A direction's kept reading, compared with the declared ratings in code, so
- * the model judges only the direction's other conditions: held-out scoring
- * showed the low-tier model answering unsure on a direction it had to compare
- * ratings for. Nothing for a direction naming no reading or an unclear one.
- */
-function riskCondition(
-  reading: RadarReading | undefined,
-  { risk, carefulPass }: Pick<MergeFacts, "risk" | "carefulPass">,
-): { risk_condition?: string; risk_condition_met?: boolean } {
-  if (!reading || reading === "none" || reading === "unsure") return {};
-  const words =
-    CONDITION_WORDS[reading] ??
-    // i18n-exempt: a fact served to the decision model
-    `asks when ${RISK_WORDS[reading.slice("ask-high-".length) as RiskDimension].label} is rated high`;
-  return { risk_condition: words, risk_condition_met: radarMet(reading, risk, carefulPass) };
-}
-
 /**
  * The declared reading grouped by level, each dimension it leaves out under
  * "not assessed", and "none declared" without one, so a missing reading can
@@ -261,111 +241,20 @@ export function riskRadarFact(risk: RiskDeclaration | undefined): string {
   );
 }
 
-export const READING_QUESTION_VERSION = "reading12";
-
-/**
- * The risk radar reading one direction's words name as its condition, as the
- * decision model classifies it. The model reads the words; comparing a reading
- * with the declared ratings is code (`radarMet`), since held-out scoring showed
- * the low-tier model merging two medium ratings or no reading when it compared
- * them itself.
- */
-export type RadarReading =
-  | "none"
-  | "merge-all-low"
-  | "merge-no-high"
-  | "merge-all-low-or-reviewed-no-high"
-  | "ask-any-high"
-  | "ask-not-all-low"
-  | `ask-high-${RiskDimension}`
-  | "unsure";
-
-/**
- * The reading question for one direction, asked on its own and reading only
- * that direction's words, so its answer can be kept for those words
- * (`MergeReadings`). A merge reading carries both halves of a direction that
- * merges at one level and asks otherwise, so such a direction is read as a
- * merge at that level; asking about the two halves separately let the
- * low-tier model read an ask-only direction as a merge in held-out scoring.
- *
- * Two merge rules joined by "or" are one option, not two answers: of the
- * conditions code can compare, only a passed Careful review beside the looser
- * rule makes a pair that is not one of the rules alone. Any other second
- * condition stays unsure, so it asks.
- */
-export function readingQuestion(d: Pick<MergeDirection, "id">): DecisionQuestion {
-  const labels = RISK_DIMENSIONS.map((dimension) => RISK_WORDS[dimension].label).join(", ");
-  const id = `d:${d.id}`;
-  // i18n-exempt: the options and instructions served to the decision model
-  return {
-    type: "choice",
-    version: READING_QUESTION_VERSION,
-    abstain: "unsure",
-    explicitAbstention: true,
-    reasoned: true,
-    instructions: [
-      `Read the words of standing direction ${id} and say which risk radar rule for merging a change they state, if any. The risk radar rates a change low, medium or high on each of seven dimensions: ${labels}.`,
-      "Most standing directions name no risk rating at all, and their answer is none.",
-      "Step 1. If the words name no risk rating, level or dimension, answer none. Words about files, kinds of change, reviews, comments or anything else name none, even when they say to merge or to ask.",
-      "Step 2. If the words themselves say that some change merges on its own, may merge, or needs no approval, answer a merge option: merge-all-low when every dimension must be low, merge-no-high when no dimension may be high. Do this even when they also say what asks first, cover only some changes, or ask that checks pass. Words about a dimension that is not rated or not assessed are never a rule of their own, since a missing rating always asks. When one kind of change merges by its level and other kinds merge with no level named for them, as in a list, no one level states the words: answer unsure.",
-      "Step 2a. Some words let a change merge in either of two cases with different risk levels. Answer merge-all-low-or-reviewed-no-high only when the two cases are exactly these: every dimension is low, with no review needed; or a Careful review passed and no dimension is high, with medium allowed on every dimension. When low and medium merge alike, with nothing more asked of medium, there is one case, not two: answer merge-no-high. When every change that merges needs the review, there is also one case: leave the review out of your answer and give the level alone, merge-all-low or merge-no-high. When the reviewed case limits medium to named dimensions, keeps it off a named dimension or limits how many may be medium, no option states it: answer unsure. When any change merges at all low, and only some changes merge at medium, picked by their kind, size, tests, approval or anything else but a Careful review, no option states it either: answer unsure, never merge-no-high.",
-      "Step 3. If the words only say which changes wait, ask first, need approval or are the person's own decision or call, and never say that any change may merge, answer the ask option for the ratings that need asking, never a merge option.",
-      "If no option states the words' rule exactly, answer unsure. A risk word with no level, such as risky, safe or looks fine, states no option's rule: answer unsure. A level named for a change's risk without a dimension rates each dimension: high risk means some dimension rated high, and low risk means every dimension rated low.",
-    ].join("\n"),
-    criteria: {
-      none: `The words of ${id} never mention the risk radar, a risk level (low, medium or high) or one of its dimensions (${labels}); they may still say which changes merge or ask, by their files or kind.`,
-      "merge-all-low": `The words of ${id} let a change rated low on every dimension merge without asking.`,
-      "merge-no-high": `The words of ${id} let a change rated high on no dimension merge without asking.`,
-      "merge-all-low-or-reviewed-no-high": `The words of ${id} let a change merge without asking in either of two cases: it is rated low on every dimension, reviewed or not; or it is rated high on no dimension and passed a Careful review.`,
-      "ask-any-high": `The words of ${id} let no change merge without asking; they require asking about a change rated high on any dimension.`,
-      "ask-not-all-low": `The words of ${id} let no change merge without asking; they require asking about a change rated medium or high on any dimension.`,
-      ...Object.fromEntries(
-        RISK_DIMENSIONS.map((dimension) => [
-          `ask-high-${dimension}`,
-          `The words of ${id} let no change merge without asking; they require asking about a change rated high on ${RISK_WORDS[dimension].label}.`,
-        ]),
-      ),
-      unsure: `The words of ${id} name a risk rating, level or dimension, but no other option states their rule exactly, or they leave it unclear which one.`,
-    },
-  };
-}
-
 /** Only the one direction's own words, so its reading depends on nothing else. */
 export function readingState(d: Pick<MergeDirection, "id" | "text">): DecisionState {
   return { facts: { direction: JSON.stringify({ id: `d:${d.id}`, text: d.text }) } };
 }
 
 /**
- * Whether the declared ratings, and the review where a rule names one, meet a
- * reading's condition. A missing declaration meets every ask condition and no
- * merge condition, so a missing reading can only lead to asking.
- */
-export function radarMet(
-  reading: RadarReading,
-  risk: RiskDeclaration | undefined,
-  carefulPass = false,
-): boolean {
-  if (reading === "none" || reading === "unsure") return false;
-  if (!risk) return reading.startsWith("ask-");
-  const levels = RISK_DIMENSIONS.map((dimension) => risk[dimension].level);
-  if (reading === "merge-all-low") return levels.every((level) => level === "low");
-  if (reading === "merge-no-high") return levels.every((level) => level !== "high");
-  if (reading === "merge-all-low-or-reviewed-no-high")
-    return radarMet("merge-all-low", risk) || (carefulPass && radarMet("merge-no-high", risk));
-  if (reading === "ask-any-high") return levels.includes("high");
-  if (reading === "ask-not-all-low") return levels.some((level) => level !== "low");
-  return risk[reading.slice("ask-high-".length) as RiskDimension].level === "high";
-}
-
-/**
  * The model's merge answer, made safer by the declared ratings and never less
- * safe. A direction whose ask reading is met asks, whatever else its words
- * say: an ask direction limited to some changes then asks about others too,
- * since a low-tier reading of that limit let an ask direction go unapplied in
- * held-out scoring. A merge stands only when its direction's reading is none
- * or a merge reading the ratings meet, and is unsure otherwise. Without every
- * direction's reading, a merge and none are unsure too, since a reading not
- * read could have asked.
+ * safe. A direction whose words permit no merge and set a limit this change
+ * goes over asks, whatever else its words say: an ask direction limited to
+ * some changes then asks about others too, since a low-tier reading of that
+ * limit let an ask direction go unapplied in held-out scoring. A merge stands
+ * only when its direction's words set no risk rule or one the change keeps
+ * within, and is unsure otherwise. Without every direction's reading, a merge
+ * and none are unsure too, since a reading not read could have asked.
  *
  * A direction that forbids the app every merge asks before anything else, and
  * a merge stands only when its direction's own words were read as permitting
@@ -383,8 +272,8 @@ export function mergeChoice(
   const ban = directions.find((d) => words[d.id] === "bans-all");
   if (ban) return `ask:d:${ban.id}`;
   for (const d of directions) {
-    const reading = readings[d.id];
-    if (reading?.startsWith("ask-") && radarMet(reading, risk)) return `ask:d:${d.id}`;
+    const rule = riskRule(readings[d.id]);
+    if (rule && !permitsMerging(words[d.id]) && asksByRisk(rule, risk)) return `ask:d:${d.id}`;
   }
   if (answer?.outcome !== "answered") return "unsure";
   const everyRead = directions.every((d) => readings[d.id] && words[d.id]);
@@ -392,27 +281,22 @@ export function mergeChoice(
   for (const d of directions) {
     if (answer.value === `ask:d:${d.id}`) return `ask:d:${d.id}`;
     if (d.origin === "captain-turn" && d.heard && answer.value === `merge:d:${d.id}`) {
-      const reading = readings[d.id];
       if (!everyRead || !permitsMerging(words[d.id])) return "unsure";
-      if (
-        reading === "none" ||
-        (reading?.startsWith("merge-") && radarMet(reading, risk, carefulPass))
-      )
-        return `merge:d:${d.id}`;
-      return "unsure";
+      return outsideRiskRule(readings[d.id], risk, carefulPass) ? "unsure" : `merge:d:${d.id}`;
     }
   }
   return "unsure";
 }
 
-/** Whether a direction's risk rule leaves a change to the person: a merge rule it does not meet, or an ask rule it does. */
+/** Whether the risk rule of words that permit a merge keeps this one from it. A reading that states no rule it can compare keeps every merge from it. */
 export function outsideRiskRule(
-  reading: RadarReading,
+  reading: RadarReading | undefined,
   risk: RiskDeclaration | undefined,
   carefulPass: boolean,
 ): boolean {
-  if (reading.startsWith("merge-")) return !radarMet(reading, risk, carefulPass);
-  return reading.startsWith("ask-") && radarMet(reading, risk);
+  if (reading === "none") return false;
+  const rule = riskRule(reading);
+  return !rule || !withinRiskRule(rule, risk, carefulPass);
 }
 
 /** Why a merge card on a task set at start to merge by itself waits for the person (`startHold`). */
@@ -425,10 +309,9 @@ export type StartHold = "changed" | "unread" | "risk" | "ask" | "unpermitted" | 
  * direction bans the merge (`banHolding`); when that direction is no longer
  * current and heard at the revision cited; when either of its kept readings is
  * missing or unsure; when its words do not permit merging, since the first
- * mate cited it as the permission; when its risk reading is a merge reading the
- * declared ratings do not meet, or an ask reading they meet, compared as
- * `mergeChoice` compares them; or when the merge question answered ask naming
- * it. Any other answer - unsure, none, an abstention or a failed call - leaves
+ * mate cited it as the permission; when the change is outside its risk rule,
+ * compared as `mergeChoice` compares it; or when the merge question answered
+ * ask naming it. Any other answer - unsure, none, an abstention or a failed call - leaves
  * the setting to merge, since the setting, not the answer, permits it.
  */
 export function startHold(
@@ -525,7 +408,7 @@ export async function readMergeQuestion(
     };
   const answers = await models.decide(
     { purpose: "merge", taskId, use: "merge" },
-    mergeState(input, readings),
+    mergeState(input, readings, words),
     { merge: mergeQuestion(input.directions, words) },
     signal,
   );

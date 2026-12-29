@@ -30,13 +30,14 @@ import {
   editPolicies,
   gitRepo,
 } from "../../../tests/helpers/crewHarnessGit";
-import { beforeWordsQuestion, wordsRead } from "../../../tests/helpers/mergeReadings";
+import { beforeWordsQuestion, riskRead, wordsRead } from "../../../tests/helpers/mergeReadings";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import type { ComputerCopiesSide } from "../computers/copies";
 import { nativeServing } from "../decisions/decisionModel";
 import type { EventScreenModels } from "../decisions/eventScreen";
 import { MERGE_DECISION_DEADLINE_MS, type MergeDirection } from "../decisions/mergeQuestion";
 import type { MergeWords } from "../decisions/mergeWords";
+import type { RadarReading } from "../decisions/riskLimits";
 import { KnowledgeService } from "../knowledge/knowledgeService";
 import { DecisionStore } from "../storage/decisionStore";
 import { TaskService } from "../tasks/taskService";
@@ -73,7 +74,7 @@ const DOCS = {
  * `hear` is called. It answers from `turnOn`.
  */
 function directionsRead(
-  reading: string,
+  reading: RadarReading,
   merge: Pick<DecisionAnswer, "value" | "outcome">,
   words: Partial<Record<string, MergeWords | "failed">>,
   late = false,
@@ -93,17 +94,10 @@ function directionsRead(
   const decide = vi.fn<EventScreenModels["decide"]>(async (_caller, state, questions) => {
     const id = String(state.facts.direction ?? "").match(/d-meter-\w+/)?.[0] ?? "";
     if (id === NEW.id || (late && Object.hasOwn(questions, "words"))) await heard;
-    const said = wordsRead(questions, words[id]);
+    const said = wordsRead(questions, words[id]) ?? riskRead(questions, reading);
     if (said) return said;
-    const serving = nativeServing(questions, "meter-decision-model");
-    return Object.fromEntries(
-      Object.keys(questions).map((id) => [
-        id,
-        id === "merge"
-          ? { ...merge, version: serving.versions.merge ?? "" }
-          : { value: reading, outcome: "answered" as const, version: serving.versions[id] ?? "" },
-      ]),
-    );
+    const { versions } = nativeServing(questions, "meter-decision-model");
+    return { merge: { ...merge, version: versions.merge ?? "" } };
   });
   const extras = {
     mergeDecision: (db) => ({
@@ -145,7 +139,7 @@ function directionsRead(
  * `project`, the project's own setting merges, not one set at the start.
  */
 async function offered(
-  reading: string,
+  reading: RadarReading,
   merge: Pick<DecisionAnswer, "value" | "outcome">,
   words: Partial<Record<string, MergeWords | "failed">> = {},
   { waiting = false, unread = false, project = false } = {},

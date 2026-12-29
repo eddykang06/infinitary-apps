@@ -20,8 +20,9 @@ import { ACTION_REVIEW_QUESTION } from "./actionReview";
 import { CARD_READINGS } from "./cardReader";
 import { CORRECTION_QUESTION } from "./correctionQuestion";
 import { EVENT_SCREEN_QUESTION } from "./eventScreen";
-import { mergeQuestion, readingQuestion } from "./mergeQuestion";
+import { mergeQuestion } from "./mergeQuestion";
 import { wordsQuestion } from "./mergeWords";
+import { readingQuestions } from "./riskLimits";
 import { tagQuestions } from "./tagQuestion";
 
 /**
@@ -98,9 +99,7 @@ const ASKED: Record<DecisionUseId, Record<string, DecisionQuestion>[]> = {
         },
       ]),
     },
-    {
-      reading: readingQuestion({ id: "d-radar-low" }),
-    },
+    readingQuestions({ id: "d-radar-low" }),
     {
       words: wordsQuestion({ id: "d-radar-low" }),
     },
@@ -145,7 +144,11 @@ describe("decisionAnswerWords", () => {
           for (const alike of said.values())
             if (alike.length > 1)
               expect(
-                alike.every((value) => NAMED.has(value)),
+                // A rating the words do not single out says what the risk as a whole does,
+                // and what the words are about only settles an answer left unsure.
+                alike.every((value) => NAMED.has(value)) ||
+                  alike.includes("unnamed") ||
+                  question === "about",
                 `${use} ${question} ${alike}`,
               ).toBe(true);
         }

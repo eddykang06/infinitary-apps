@@ -11,12 +11,12 @@ import {
 import {
   MERGE_DECISION_DEADLINE_MS,
   MERGE_QUESTION_VERSION,
-  READING_QUESTION_VERSION,
   readMergeQuestion,
   type MergeChoice,
   type MergeDirection,
   type MergeFacts,
 } from "@core/decisions/mergeQuestion";
+import { READING_QUESTION_VERSION } from "@core/decisions/riskLimits";
 import { defaultClaudeConfigDir } from "@core/claude/claudeQuota";
 import { createClaudeSessionFactory } from "@core/claude/session";
 import { DEFAULT_DECISIONS } from "@shared/decisions";

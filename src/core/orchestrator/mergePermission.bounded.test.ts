@@ -36,14 +36,17 @@ import { fakeCrewmate, setup } from "../../../tests/helpers/crewHarness";
 import {
   beforeReadingQuestion,
   beforeWordsQuestion,
+  limits,
+  riskRead,
   wordsRead,
 } from "../../../tests/helpers/mergeReadings";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import type { ComputerCopiesSide } from "../computers/copies";
 import { nativeServing } from "../decisions/decisionModel";
-import type { MergeDirection, RadarReading } from "../decisions/mergeQuestion";
+import type { MergeDirection } from "../decisions/mergeQuestion";
 import type { MergeWords } from "../decisions/mergeWords";
+import type { RadarReading } from "../decisions/riskLimits";
 import { DecisionStore } from "../storage/decisionStore";
 import type { TaskDelivery } from "../storage/taskRecords";
 import { seedTask } from "../tasks/seedTask";
@@ -99,7 +102,7 @@ const ANSWERS: Pick<DecisionAnswer, "value" | "outcome">[] = [
 ];
 
 const permits = (read: Read | undefined) => read === "permits" || read === "permits-bans-some";
-const limits = (read: Read | undefined) => read === "bans-some" || read === "permits-bans-some";
+const bansSome = (read: Read | undefined) => read === "bans-some" || read === "permits-bans-some";
 
 function harness() {
   const h = setup(fakeCrewmate());
@@ -153,13 +156,7 @@ function harness() {
             const said = wordsRead(questions, at.words[id]);
             if (said) return said;
             await at.rate;
-            const version = serving.versions.reading ?? "";
-            const rule = at.rules[id] ?? "none";
-            if (rule === "failed")
-              return { reading: { value: "unsure", outcome: "failed", version } };
-            // As the question asks: a rule no option states is unsure.
-            const value = Object.hasOwn(questions.reading?.criteria ?? {}, rule) ? rule : "unsure";
-            return { reading: { value, outcome: "answered", version } };
+            return riskRead(questions, at.rules[id] ?? "none") ?? {};
           },
         },
       },
@@ -238,7 +235,7 @@ function mayMerge(
     return ids.some((id) => answered === `merge:d:${id}` && permits(words[id])) && ids.every(read);
   // The setting merges without an answer, so only a stop is left to look for.
   const weighed = answered === "none" || answered?.startsWith("merge:");
-  if (ids.some((id) => limits(words[id])) && !weighed) return false;
+  if (ids.some((id) => bansSome(words[id])) && !weighed) return false;
   if (setting === "merges by itself") return !answered?.startsWith("ask:");
   return permits(words[TESTS.id]) && answered !== `ask:d:${TESTS.id}`;
 }
@@ -324,7 +321,7 @@ it("lets no setting merge past a ban read after the answer, for every reading, a
             check("while the ban is read", false);
             await reading;
           }
-          check("after the ban", !read || !(billing === "bans-all" || limits(billing)));
+          check("after the ban", !read || !(billing === "bans-all" || bansSome(billing)));
 
           await directions.offer(record(), undefined, CARD);
           check("once the question weighed it", billing !== "bans-all");
@@ -343,7 +340,7 @@ it("lets no setting merge past a ban read after the answer, for every reading, a
 it("holds a merge a setting makes in place while a direction is first read after an update, for every reading, and settles it on what was read", async () => {
   const { h, at, owner, task, merges } = harness();
   const wrong: string[] = [];
-  const bans = (read: Read) => read === "bans-all" || limits(read);
+  const bans = (read: Read) => read === "bans-all" || bansSome(read);
   const kept = (read: Read) => read !== "failed" && read !== "abstained";
   let cases = 0;
   let waited = 0;
@@ -462,7 +459,9 @@ const EITHER: MergeDirection = {
   ...TESTS,
   text: "In meter, a pull request from a plan I approved merges on its own once its checks pass, when either: 1. every risk dimension is low; or 2. every dimension is low or medium, none is high, and the change passed a Careful review.",
 };
-const EITHER_RULE = "merge-all-low-or-reviewed-no-high" as RadarReading;
+const EITHER_RULE = limits("low", "medium");
+const ALL_LOW = limits("low");
+const NO_HIGH = limits("medium");
 
 const rated = (levels: Partial<Record<keyof RiskDeclaration, RiskLevel>>, rest: RiskLevel) =>
   Object.fromEntries(
@@ -612,11 +611,20 @@ it("merges under two risk rules only while the review it rests on still stands, 
 /**
  * A merge set at start that no offer compared with the direction's risk rule,
  * as when the offer could not record its answer: its ratings were never
- * declared, so it meets no rule that merges by them.
+ * declared, so it meets no rule that merges by them, and one that asks only a
+ * passed review is held to the review as it stands.
  */
-it("holds a merge set at start that was never offered unless the direction names no risk rating, and settles nothing while that is first read", async () => {
+it("holds a merge set at start that was never offered unless the direction limits no risk rating and any review it asks passed, and settles nothing while that is first read", async () => {
   const wrong: string[] = [];
-  const RULES = ["none", "merge-all-low", "merge-no-high", EITHER_RULE, "ask-any-high"] as const;
+  const REVIEW_ONLY = limits("any", "needed");
+  const RULES: RadarReading[] = [
+    "none",
+    ALL_LOW,
+    NO_HIGH,
+    EITHER_RULE,
+    REVIEW_ONLY,
+    limits("any any any any unsure any any"),
+  ];
   let cases = 0;
   for (const rule of [...RULES, "unsure", "failed"] as const)
     for (const reviewed of REVIEWED) {
@@ -639,13 +647,15 @@ it("holds a merge set at start that was never offered unless the direction names
         wrong.push(`${label} was settled while its risk rule was read`);
       rate();
       await reading;
-      if (merges(directions, record) !== (rule === "none")) wrong.push(`${label} once it was read`);
+      const passed = reviewed.care === "reviewed" && reviewed.review === "passed this version";
+      const may = rule === "none" || (rule === REVIEW_ONLY && passed);
+      if (merges(directions, record) !== may) wrong.push(`${label} once it was read`);
       if (directions.current(record(), undefined, HEAD) === "checking")
         wrong.push(`${label} still waits once it was read`);
       cases++;
     }
   expect(wrong.slice(0, 5)).toEqual([]);
-  expect(cases).toBe(7 * 18);
+  expect(cases).toBe(8 * 18);
 });
 
 /**
@@ -666,7 +676,7 @@ it("changes no standing answer when an update reads risk rules anew, and lets a 
   let cases = 0;
   let released = 0;
   for (const setting of ["asks first", "merges by itself", "set at start"] as const)
-    for (const rule of ["none", "merge-all-low", "merge-no-high", EITHER_RULE] as const)
+    for (const rule of ["none" as const, ALL_LOW, NO_HIGH, EITHER_RULE])
       for (const risk of RATED)
         for (const reviewed of reviews)
           for (const value of answers) {
@@ -674,8 +684,8 @@ it("changes no standing answer when an update reads risk rules anew, and lets a 
             const direction = { ...EITHER, text: `${EITHER.text} ${label} ${levelsOf(risk)}` };
             const met = {
               none: true,
-              "merge-all-low": !!risk && meetsEither(risk, { care: "standard", review: "" }),
-              "merge-no-high": !!risk && !levelsOf(risk).includes("high"),
+              [ALL_LOW]: !!risk && meetsEither(risk, { care: "standard", review: "" }),
+              [NO_HIGH]: !!risk && !levelsOf(risk).includes("high"),
               [EITHER_RULE]: meetsEither(risk, reviewed),
             }[rule as string];
             const may = (met: boolean | undefined) =>

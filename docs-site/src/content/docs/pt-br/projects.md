@@ -244,7 +244,8 @@ Esses arquivos mantêm a cópia do lote, o lote os reescreve, e a descrição da
 Essa opção vem ativada em novos projetos.
 Ao receber uma proposta de mesclagem, o modelo compara o cartão e a lista de arquivos alterados com suas diretrizes permanentes, sem ler o diff.
 Ele também lê o desenho de risco do cartão, então uma diretriz pode citar as avaliações dele, como “mescle sem perguntar uma mudança avaliada como baixa em tudo” ou “me pergunte antes sobre qualquer mudança avaliada como alta em Desfazer”; uma avaliação que o tripulante deixou de fora nunca conta como baixa.
-Uma diretriz pode dar duas formas de mesclar, como “mescle quando todas as avaliações forem baixas, ou quando nenhuma for alta e uma revisão cuidadosa tiver passado”: uma mudança que atende a qualquer uma delas é mesclada, e a revisão precisa ter passado na versão que é mesclada.
+Você não precisa usar os nomes das avaliações: “mescle tudo o que não for arriscado” mescla só uma mudança com todas as avaliações baixas.
+Uma diretriz também pode dizer o que uma revisão cuidadosa muda, como “mescle quando todas as avaliações forem baixas, ou quando nenhuma for alta e uma revisão cuidadosa tiver passado”; a revisão precisa ter passado na versão que é mesclada.
 Primeiro ele lê o que cada diretriz diz por si mesma sobre mesclar, então uma diretriz sobre como o trabalho é feito, como a ordem das suas capturas de tela, não aprova nenhuma mesclagem.
 Se uma diretriz que permite mesclar mudanças sem você abranger esta mudança, o aplicativo mescla a versão proposta e informa qual diretriz seguiu.
 Se as suas diretrizes disserem para perguntar, ou proibirem o aplicativo de mesclar esta mudança, a mesclagem espera seu clique.

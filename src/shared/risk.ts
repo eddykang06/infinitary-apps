@@ -1,4 +1,4 @@
-import { RISK_LEVELS, type RiskDimension, type RiskLevel } from "./cards";
+import { RISK_DIMENSIONS, RISK_LEVELS, type RiskDimension, type RiskLevel } from "./cards";
 import * as m from "./i18n/messages.generated.ts";
 
 // The wire shape lives with the card it rides (`./cards`, which loads in
@@ -228,4 +228,31 @@ export function riskStep(level: RiskLevel): 1 | 2 | 3 {
 /** A level's color, in the checks' language: calm cyan, ember, lava. */
 export function riskTone(level: RiskLevel): "ok" | "warn" | "danger" {
   return level === "low" ? "ok" : level === "medium" ? "warn" : "danger";
+}
+
+/**
+ * The limit one direction's answers set on each rating (`readingQuestions`):
+ * its own where the words single it out, and otherwise the one on the risk as
+ * a whole. The merge gate and the window's words for a reading both put the
+ * answers together here, so they can never disagree.
+ *
+ * An answer given stands; only one left unsure is settled by another. Words
+ * that say nothing about risk limit nothing, words about the risk as a whole
+ * limit no side by itself, and words that let medium by only once reviewed let
+ * only low by without a review, whatever was made of the whole.
+ */
+export function ratingLimits(
+  answers: Readonly<Record<string, string>>,
+): Record<RiskDimension, string | undefined> {
+  const { risk, about, review } = answers;
+  const whole =
+    review === "medium" ? "low" : risk === "unsure" && about === "nothing" ? "any" : risk;
+  return Object.fromEntries(
+    RISK_DIMENSIONS.map((dimension) => {
+      const side = answers[dimension];
+      const follows =
+        side === "unnamed" || (side === "unsure" && (about === "nothing" || about === "whole"));
+      return [dimension, follows ? whole : side];
+    }),
+  ) as Record<RiskDimension, string | undefined>;
 }

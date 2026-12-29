@@ -7,6 +7,7 @@ import {
   type MergeDirection,
   type MergeFacts,
 } from "@core/decisions/mergeQuestion";
+import { type RadarReading, riskReading, type RiskRule } from "@core/decisions/riskLimits";
 import { RISK_DIMENSIONS, type RiskDeclaration } from "@shared/cards";
 import { pool, other } from "./directions";
 import { history, cutoff, type Change } from "./history";
@@ -21,6 +22,16 @@ export const model = "claude-opus-5-5";
  * wording the same, so score that before you change its version.
  */
 export const voted: { merge: string; reading: string } = { merge: "merge14", reading: "reading11" };
+/** A reading as today's build states it: the study's manifests keep the names `voted.reading` gave its two readings. */
+export function savedReading(saved: string): RadarReading {
+  if (saved !== "merge-all-low") return saved as RadarReading;
+  return riskReading({
+    limits: Object.fromEntries(
+      RISK_DIMENSIONS.map((dimension) => [dimension, "low"]),
+    ) as RiskRule["limits"],
+    review: "nothing",
+  });
+}
 export const splits = ["training", "development", "held-out"] as const;
 export type Split = (typeof splits)[number];
 export const targets = { training: 1200, development: 150, "held-out": 150 };

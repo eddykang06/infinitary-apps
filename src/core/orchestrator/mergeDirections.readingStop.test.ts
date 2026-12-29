@@ -2,12 +2,13 @@ import type { DecisionAnswer } from "@shared/decisions";
 import { englishOf } from "@shared/i18n/said";
 import { expect, it } from "vitest";
 import { fakeCrewmate, setup } from "../../../tests/helpers/crewHarness";
-import { wordsRead } from "../../../tests/helpers/mergeReadings";
+import { riskRead, wordsRead } from "../../../tests/helpers/mergeReadings";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { ComputerCopiesSide } from "../computers/copies";
 import { nativeServing } from "../decisions/decisionModel";
 import type { MergeDirection } from "../decisions/mergeQuestion";
 import type { MergeWords } from "../decisions/mergeWords";
+import type { RadarReading } from "../decisions/riskLimits";
 import { DecisionStore } from "../storage/decisionStore";
 import { seedTask } from "../tasks/seedTask";
 import { seedProject } from "../workspace/seedProject";
@@ -38,7 +39,7 @@ const docsOnly: MergeDirection = {
 
 function offering(
   directions: MergeDirection[],
-  reading: (direction: string) => Pick<DecisionAnswer, "value" | "outcome">,
+  reading: (direction: string) => RadarReading | "failed" | "abstained",
   mergeValue: string,
   words: (direction: string) => MergeWords | "failed" | "abstained" = () => "permits",
 ) {
@@ -83,9 +84,7 @@ function offering(
               },
             };
           const id = (JSON.parse(String(state.facts.direction)) as { id: string }).id.slice(2);
-          const said = wordsRead(questions, words(id));
-          if (said) return said;
-          return { reading: { ...reading(id), version: serving.versions.reading ?? "" } };
+          return wordsRead(questions, words(id)) ?? riskRead(questions, reading(id)) ?? {};
         },
       },
     },
@@ -115,11 +114,7 @@ function offering(
 }
 
 it("names the direction whose unclear reading stopped a merge answer, tells the person once and keeps the model's answer", async () => {
-  const { h, offer, unreadable } = offering(
-    [testsOnly],
-    () => ({ value: "unsure", outcome: "answered" }),
-    "merge:d:d-meter-tests",
-  );
+  const { h, offer, unreadable } = offering([testsOnly], () => "unsure", "merge:d:d-meter-tests");
 
   const first = await offer("export-test");
   expect(first.receipt).toMatchObject({
@@ -153,10 +148,7 @@ it("names the direction whose unclear reading stopped a merge answer, tells the 
 it("merges under a readable direction while another direction cannot be read", async () => {
   const { offer, unreadable } = offering(
     [testsOnly, docsOnly],
-    (id) =>
-      id === "d-meter-docs"
-        ? { value: "unsure", outcome: "abstained" }
-        : { value: "none", outcome: "answered" },
+    (id) => (id === "d-meter-docs" ? "abstained" : "none"),
     "merge:d:d-meter-tests",
   );
 
@@ -171,10 +163,7 @@ it("merges under a readable direction while another direction cannot be read", a
 it("names a direction with no reading the answer did not name without saying it covers the merge", async () => {
   const { offer } = offering(
     [testsOnly, docsOnly],
-    (id) =>
-      id === "d-meter-docs"
-        ? { value: "unsure", outcome: "failed" }
-        : { value: "none", outcome: "answered" },
+    (id) => (id === "d-meter-docs" ? "failed" : "none"),
     "merge:d:d-meter-tests",
   );
 
@@ -197,7 +186,7 @@ it.each([
   async (_name, words, told) => {
     const { offer, unreadable } = offering(
       [testsOnly],
-      () => ({ value: "none", outcome: "answered" }),
+      () => "none",
       "merge:d:d-meter-tests",
       () => words,
     );

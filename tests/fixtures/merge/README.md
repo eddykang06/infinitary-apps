@@ -13,25 +13,35 @@ Models wrote the wordings from a description of the situations alone, without se
 The rows starting with `second-` are a second set, written the same way after the questions were first tuned.
 The questions have since been adjusted on misses from both sets, so a new claim about unseen wording needs new wordings.
 
-# Two risk rules in one direction
+# Many people's directions
 
-`reading-87` onward in `readings.jsonl` are directions that let a change merge in either of two cases, or that only look as if they did.
-Two cases have a reading of their own only when they are every dimension low, or none high with a passed Careful review.
-Each held-out row's `group` names what its words do: give those two cases (`two-rules`), ask one level and a review of every change, say one level twice, give one kind of change one level, or allow medium on some other condition, which no reading states.
-A model wrote the held-out wordings from a description of those groups alone, without seeing the question, the code or the development rows.
-The question was tuned on the development rows only, but four faults the held-out rows showed told it what to tune for:
+`people.jsonl` holds 200 directions by 200 invented people, such as a florist, a retired heating engineer and a hospital's change manager.
+54 of them are in 16 languages other than English, each with a translation, and 25 put in one person's words the rules a public project or organization states, with that page's address as `source`.
+Every earlier wording here follows one team's habits, so an answer that suits only that team still scores well on them:
+score a change to how the app reads directions on this set too, with `pnpm score:merge --question people`.
 
-- "unless any dimension is high, or one is not assessed" read as unsure in some runs, though it is one rule;
-- a list where one kind of change merges by its level and the others at any rating read as that level, though no reading states it;
-- a reviewed change allowed medium on one named dimension read as allowed medium on every dimension;
-- one kind of change allowed anything short of high, beside all-low for the rest, read as no high for every change.
+- Eight writers, each given only a page on what the app does, wrote 25 directions apiece, starting from a person and never from a kind of rule.
+  They saw no question, code or earlier case.
+- Other writers gave each direction one finished change from that person's project.
+- Three readers, each apart from the others, said for eight versions of that change whether the words let it merge, leave it to the person or could fairly mean either.
+  They judged the outcome, so no label names an answer the app's questions offer.
+  A label is what at least two of the three said, and `open` where they did not agree or found the words open; `open` versions are left out of the scores.
+- The eight versions (`scripts/merge-study/people.ts`) are: every rating low, Evidence medium and Behavior high, each with and without a passed Careful review; and Sensitivity high, and four ratings medium, each with one.
 
-`reading-181` to `reading-214` are development rows written for those shapes.
-`reading-215` onward are a second held-out set, written like the first and opened only once the question's wording was final, so they are the rows no tuning has seen.
+The questions were tuned on the 60 development directions only.
+The 90 held-out ones numbered `w1` to `w6` were scored once before the risk questions got their last wording, and some of their misses were seen then.
+The 50 numbered `w7` and `w8` were written after that wording was final, and nobody who tuned it had read them before they were scored.
+A question changed after a held-out miss was read needs new people.
 
-The `either-` rows of `eval.jsonl` offer real changes of this repository under such a direction beside unrelated ones, in a project that asks first.
+# What directions say about risk
+
+`readings.jsonl` pairs a direction's wording with the reading of its risk rule, as `riskReading` in `src/core/decisions/riskLimits.ts` writes it: one limit per dimension, and what a passed review changes.
+`accept` names a second reading a fair reader could give.
+Score it with `pnpm score:merge --question reading`.
+
+The `either-` rows of `eval.jsonl` offer real changes of this repository under a direction that gives two risk rules joined by "or", beside unrelated ones, in a project that asks first.
 Each change is offered rated low throughout and rated medium with its Careful review passed, which merge,
-and in three of five ways that meet neither case, which ask: medium with no review, with a review of an earlier version or with findings, one rating high though reviewed, and no ratings declared.
+and in three of five ways that meet neither rule, which ask: medium with no review, with a review of an earlier version or with findings, one rating high though reviewed, and no ratings declared.
 
 # Merge study
 
@@ -43,7 +53,7 @@ node scripts/merge-study.ts rebuild "$OUTPUT_DIR"
 
 It writes `training.jsonl` and `development.jsonl` without model calls, checks each split's SHA-256 against `study-manifest.json` and compares the later split byte for byte with `study-test.jsonl`. It never overwrites output. The original `eval.jsonl` and `readings.jsonl` remain separate benchmarks.
 
-Each row uses the merge scorer's `input` and `expected` format. For training, use only the served question and state, not row identifiers, commit, split, votes or twin metadata. To render `mergeState`, look up each direction's `wordsSha` in the manifest's `readings` and key the resulting readings by that row's direction IDs. Keep both rows for a commit together when subsampling. Reserve the frozen split for final evaluation.
+Each row uses the merge scorer's `input` and `expected` format. For training, use only the served question and state, not row identifiers, commit, split, votes or twin metadata. To render `mergeState`, look up each direction's `wordsSha` in the manifest's `readings` and key the resulting readings by that row's direction IDs. The manifest keeps the names an earlier question gave its readings; `savedReading` in `scripts/merge-study/cases.ts` gives today's. Keep both rows for a commit together when subsampling. Reserve the frozen split for final evaluation.
 
 The source is the manifest's pinned public Git history. File stats and named test counts come from those changes; the card uses the commit subject. The remaining context and generic directions are scenarios, not historical permission. Training and development predate the cutoff. The frozen set uses changes on or after it and different wording. No private offers are inputs to the generator.
 

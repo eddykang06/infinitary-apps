@@ -244,7 +244,8 @@ Those files keep the batch's copy, the batch writes them again, and the batch pu
 It is on for a new project.
 When a crewmate offers a merge, the decision model checks your standing directions against the card and the list of changed files, not the diff.
 It also reads the card's risk drawing, so a direction can name its ratings, such as "merge a change rated low on everything without asking" or "ask me first about any change rated high on Undo"; a rating the crewmate left out never counts as low.
-A direction can give two ways to merge, such as "merge when every rating is low, or when none is high and a careful review passed": a change that meets either one merges, and the review must have passed the version being merged.
+You need not use the ratings' names: "merge anything that isn't risky" merges only a change rated low on everything.
+A direction can also say what a careful review changes, such as "merge when every rating is low, or when none is high and a careful review passed"; the review must have passed the version being merged.
 It first reads what each direction itself says about merging, so a direction about how work is done, such as the order of your screenshots, approves no merge.
 If a direction that lets changes merge without you covers this change, the app merges the offered version and shows you which direction it followed.
 If your directions say to ask, or forbid the app to merge this change, the merge waits for your click.

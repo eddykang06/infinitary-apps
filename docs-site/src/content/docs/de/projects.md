@@ -244,7 +244,8 @@ Diese Dateien behalten die Fassung des Bündels, das Bündel schreibt sie neu, u
 In neuen Projekten ist die Einstellung aktiviert.
 Bei einem Merge-Angebot vergleicht das Entscheidungsmodell die Karte und die Liste geänderter Dateien mit deinen dauerhaften Anweisungen, ohne den Diff zu lesen.
 Es liest auch die Risikozeichnung der Karte, sodass eine Anweisung deren Bewertungen nennen kann, etwa „führe eine Änderung, die überall niedrig bewertet ist, ohne Rückfrage zusammen“ oder „frag mich zuerst bei jeder Änderung, die bei Rückgängig hoch bewertet ist“; eine Bewertung, die das Crewmitglied ausgelassen hat, zählt nie als niedrig.
-Eine Anweisung kann zwei Wege zum Zusammenführen nennen, etwa „führe zusammen, wenn jede Bewertung niedrig ist, oder wenn keine hoch ist und ein sorgfältiges Review bestanden wurde“: Eine Änderung, die einen davon erfüllt, wird zusammengeführt, und das Review muss die Version bestanden haben, die zusammengeführt wird.
+Du musst die Namen der Bewertungen nicht verwenden: „führe alles zusammen, was nicht riskant ist“ führt nur eine Änderung zusammen, die überall niedrig bewertet ist.
+Eine Anweisung kann auch sagen, was ein sorgfältiges Review ändert, etwa „führe zusammen, wenn jede Bewertung niedrig ist, oder wenn keine hoch ist und ein sorgfältiges Review bestanden wurde“; das Review muss die Version bestanden haben, die zusammengeführt wird.
 Zuerst liest es, was jede Anweisung selbst über das Zusammenführen sagt; eine Anweisung dazu, wie Arbeit erledigt wird, etwa zur Reihenfolge deiner Screenshots, erlaubt also keine Zusammenführung.
 Deckt eine Anweisung, die Änderungen ohne dich zusammenführen lässt, diese Änderung ab, führt die App die angebotene Version zusammen und nennt die Anweisung.
 Sagen deine Anweisungen, dass du gefragt werden sollst, oder verbieten sie der App, diese Änderung zusammenzuführen, wartet die Zusammenführung auf deinen Klick.

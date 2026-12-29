@@ -27,8 +27,8 @@ it("serves a task's care by the name the person sees, the one their directions u
     reviewed: catalog.feedCareReviewed,
   };
   for (const care of rigorSchema.options)
-    expect(mergeState({ ...careful, care }, {}, "fence").facts.care).toBe(seen[care]);
-  const served = mergeState(careful, {}, "fence").facts.care;
+    expect(mergeState({ ...careful, care }, {}, {}, "fence").facts.care).toBe(seen[care]);
+  const served = mergeState(careful, {}, {}, "fence").facts.care;
   const direction = careful.directions.find((d) => d.id === "d-merge-list");
   expect(direction?.text).toContain(`runs at ${served} first`);
 });

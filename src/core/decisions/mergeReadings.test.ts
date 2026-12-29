@@ -1,8 +1,10 @@
-import type { DecisionAnswer, DecisionState } from "@shared/decisions";
+import { RISK_DIMENSIONS } from "@shared/cards";
+import type { DecisionAnswer, DecisionQuestion, DecisionState } from "@shared/decisions";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
+import { limits, riskAnswers, riskRead, wordsRead } from "../../../tests/helpers/mergeReadings";
 import { DecisionStore } from "../storage/decisionStore";
-import { type MergeDirection, type RadarReading, READING_QUESTION_VERSION } from "./mergeQuestion";
+import type { MergeDirection } from "./mergeQuestion";
 import {
   MergeReadings,
   RADAR_READING,
@@ -11,6 +13,7 @@ import {
   wordsSha,
 } from "./mergeReadings";
 import { type MergeWords, WORDS_QUESTION_VERSION } from "./mergeWords";
+import { type RadarReading, READING_QUESTION_VERSION } from "./riskLimits";
 
 // The captain chose "Read each direction once, when its words are added or
 // change, and keep the reading" (INF-14691).
@@ -24,9 +27,14 @@ const lowMerges: MergeDirection = {
   scope: "everywhere",
 };
 
-type Vote = RadarReading | "failed" | "abstained";
+/** All seven ratings must be low; and none may be high. */
+const ALL_LOW = limits("low");
+const NO_HIGH = limits("medium");
 
-function models(answers: Vote[]) {
+type Vote = RadarReading | "failed" | "abstained" | Record<string, string>;
+
+/** One vote after another; with `openOn`, every vote abstains on that one question. */
+function models(answers: Vote[], openOn?: string) {
   const asked: string[] = [];
   const switches = { mark: 0 };
   let next = 0;
@@ -39,16 +47,14 @@ function models(answers: Vote[]) {
       decide: async (
         _caller: unknown,
         state: DecisionState,
+        questions: Record<string, DecisionQuestion>,
       ): Promise<Record<string, DecisionAnswer>> => {
         asked.push(String(state.facts.direction));
-        const answer = answers[next++ % answers.length] ?? "failed";
-        if (answer === "failed" || answer === "abstained")
-          return {
-            reading: { value: "unsure", outcome: answer, version: READING_QUESTION_VERSION },
-          };
-        return {
-          reading: { value: answer, outcome: "answered", version: READING_QUESTION_VERSION },
-        };
+        const read = riskRead(questions, answers[next++ % answers.length] ?? "failed") ?? {};
+        const open = openOn && read[openOn];
+        return open
+          ? { ...read, [openOn]: { ...open, value: "unsure", outcome: "abstained" } }
+          : read;
       },
     },
   };
@@ -64,8 +70,8 @@ function openLedger(): DecisionStore {
   return new DecisionStore(db);
 }
 
-function readings(answers: Vote[], ledger = openLedger()) {
-  const { models: m, asked, switches } = models(answers);
+function readings(answers: Vote[], ledger = openLedger(), openOn?: string) {
+  const { models: m, asked, switches } = models(answers, openOn);
   const unreadable: string[] = [];
   const owner = new MergeReadings(
     RADAR_READING,
@@ -81,19 +87,19 @@ const signal = new AbortController().signal;
 
 describe("MergeReadings", () => {
   it("keeps a direction's reading and reads the same words without asking again", async () => {
-    const { owner, asked, ledger } = readings(["merge-all-low"]);
+    const { owner, asked, ledger } = readings([ALL_LOW]);
 
-    expect(await owner.read([lowMerges], signal)).toEqual({ "d-meter-low": "merge-all-low" });
-    expect(await owner.read([lowMerges], signal)).toEqual({ "d-meter-low": "merge-all-low" });
+    expect(await owner.read([lowMerges], signal)).toEqual({ "d-meter-low": ALL_LOW });
+    expect(await owner.read([lowMerges], signal)).toEqual({ "d-meter-low": ALL_LOW });
 
     expect(asked).toHaveLength(READING_VOTES);
     expect(
       ledger.mergeReading("d-meter-low", wordsSha(lowMerges), READING_QUESTION_VERSION),
-    ).toMatchObject({ reading: "merge-all-low" });
+    ).toMatchObject({ reading: ALL_LOW });
   });
 
   it("asks again once the direction's words change", async () => {
-    const { owner, asked } = readings(["merge-all-low"]);
+    const { owner, asked } = readings([ALL_LOW]);
     await owner.read([lowMerges], signal);
 
     const reworded = {
@@ -108,19 +114,19 @@ describe("MergeReadings", () => {
   });
 
   it("keeps the reading most votes gave", async () => {
-    const { owner } = readings(["merge-all-low", "unsure", "merge-all-low"]);
+    const { owner } = readings([ALL_LOW, "unsure", ALL_LOW]);
 
-    expect(await owner.read([lowMerges], signal)).toEqual({ "d-meter-low": "merge-all-low" });
+    expect(await owner.read([lowMerges], signal)).toEqual({ "d-meter-low": ALL_LOW });
   });
 
   it("keeps unsure when no reading has a majority", async () => {
-    const { owner } = readings(["merge-all-low", "merge-no-high", "none"]);
+    const { owner } = readings([ALL_LOW, NO_HIGH, "none"]);
 
     expect(await owner.read([lowMerges], signal)).toEqual({ "d-meter-low": "unsure" });
   });
 
   it("keeps nothing when a vote failed and the others differ, so the next read asks again", async () => {
-    const { owner, asked } = readings(["merge-all-low", "failed", "merge-no-high"]);
+    const { owner, asked } = readings([ALL_LOW, "failed", NO_HIGH]);
 
     expect(await owner.read([lowMerges], signal)).toEqual({});
     expect(owner.kept([lowMerges])).toEqual({});
@@ -129,7 +135,7 @@ describe("MergeReadings", () => {
   });
 
   it("keeps nothing when too few votes answered, so the next read asks again", async () => {
-    const { owner, asked } = readings(["merge-all-low", "failed", "failed"]);
+    const { owner, asked } = readings([ALL_LOW, "failed", "failed"]);
 
     expect(await owner.read([lowMerges], signal)).toEqual({});
     expect(owner.kept([lowMerges])).toEqual({});
@@ -178,8 +184,53 @@ describe("MergeReadings", () => {
     expect(asked).toHaveLength(3 * READING_VOTES);
   });
 
+  // INF-15759, for a reading of several questions: Jev abstained on one of them
+  // for about 4 in 10 of the directions in the evaluation, and saved for good
+  // such a reading would hold merges until the words change.
+  it.each([...RISK_DIMENSIONS, "review"])(
+    "holds a reading most votes left open on %s to its strict side, until a switch or a restart",
+    async (open) => {
+      // Words that single out every rating but the open one, so nothing else settles it.
+      const levels = (at: string) =>
+        RISK_DIMENSIONS.map((dimension) => (dimension === open ? at : "medium")).join(" ");
+      const singled = { ...riskAnswers(limits(levels("low"))), about: "both" };
+      const { owner, asked, switches, ledger, unreadable } = readings([singled], undefined, open);
+      const strict = limits(levels("unsure"), open === "review" ? "unsure" : "nothing");
+
+      expect(await owner.read([lowMerges], signal)).toEqual({ "d-meter-low": strict });
+      expect(owner.kept([lowMerges])).toEqual({ "d-meter-low": strict });
+      await owner.read([lowMerges], signal);
+      expect(asked).toHaveLength(READING_VOTES);
+      expect(unreadable).toEqual([]);
+
+      expect(readings([singled], ledger).owner.kept([lowMerges])).toEqual({});
+      switches.mark = 1;
+      expect(owner.kept([lowMerges])).toEqual({});
+      await owner.read([lowMerges], signal);
+      expect(asked).toHaveLength(2 * READING_VOTES);
+    },
+  );
+
+  // Jev abstained on the rating a kind of change could also describe, such as
+  // Dependencies for "Merge Electron updates yourself", though it told that the
+  // words say nothing about risk, or speak only of the risk as a whole.
+  it.each([
+    ...["risk", ...RISK_DIMENSIONS].map((open) => ["nothing about risk", "none", open] as const),
+    ...RISK_DIMENSIONS.map((open) => ["only of risk as a whole", NO_HIGH, open] as const),
+  ])(
+    "keeps the reading of words that say %s as %s when most votes left %s open",
+    async (_said, reading, open) => {
+      const { owner, ledger } = readings([reading], undefined, open);
+
+      expect(await owner.read([lowMerges], signal)).toEqual({ "d-meter-low": reading });
+      expect(readings([reading], ledger).owner.kept([lowMerges])).toEqual({
+        "d-meter-low": reading,
+      });
+    },
+  );
+
   it("keeps nothing when one vote abstained and the two answers differ", async () => {
-    const { owner } = readings(["merge-all-low", "abstained", "none"]);
+    const { owner } = readings([ALL_LOW, "abstained", "none"]);
 
     expect(await owner.read([lowMerges], signal)).toEqual({});
   });
@@ -193,7 +244,7 @@ describe("MergeReadings", () => {
   });
 
   it("shares one ask between a read ahead and a merge offer reading the same words", async () => {
-    const { owner, asked } = readings(["merge-all-low"]);
+    const { owner, asked } = readings([ALL_LOW]);
 
     const [ahead, offer] = await Promise.all([
       owner.read([lowMerges], signal),
@@ -209,7 +260,7 @@ describe("MergeReadings", () => {
 // and kept as its risk reading is.
 describe("what the words say about merging, beside the risk reading", () => {
   /** One model answering both questions, over one ledger, as `MergeDirections` reads them. */
-  function both(answer: { reading: Vote; words: MergeWords | "abstained" }, ledger = openLedger()) {
+  function both(answer: { risk: Vote; words: MergeWords | "abstained" }, ledger = openLedger()) {
     const asked: string[] = [];
     const unreadable: string[] = [];
     const models = {
@@ -218,20 +269,11 @@ describe("what the words say about merging, beside the risk reading", () => {
       decide: async (
         _caller: unknown,
         _state: DecisionState,
-        questions: Record<string, { version: string }>,
-      ): Promise<Record<string, DecisionAnswer>> =>
-        Object.fromEntries(
-          Object.entries(questions).map(([id, { version }]) => {
-            asked.push(id);
-            const value = answer[id as keyof typeof answer];
-            return [
-              id,
-              value === "abstained" || value === "failed"
-                ? { value: "unsure", outcome: value, version }
-                : { value, outcome: "answered" as const, version },
-            ];
-          }),
-        ),
+        questions: Record<string, DecisionQuestion>,
+      ): Promise<Record<string, DecisionAnswer>> => {
+        asked.push(questions.words ? "words" : "risk");
+        return wordsRead(questions, answer.words) ?? riskRead(questions, answer.risk) ?? {};
+      },
     };
     const kept = [
       models,
@@ -250,23 +292,23 @@ describe("what the words say about merging, beside the risk reading", () => {
   const ask = (id: string) => Array<string>(READING_VOTES).fill(id);
 
   it("asks each question on its own and keeps the two answers apart", async () => {
-    const { radar, words, asked, ledger } = both({ reading: "merge-all-low", words: "permits" });
+    const { radar, words, asked, ledger } = both({ risk: ALL_LOW, words: "permits" });
 
     expect(await words.read([lowMerges], signal)).toEqual({ "d-meter-low": "permits" });
     expect(radar.kept([lowMerges])).toEqual({});
-    expect(await radar.read([lowMerges], signal)).toEqual({ "d-meter-low": "merge-all-low" });
-    expect(asked).toEqual([...ask("words"), ...ask("reading")]);
+    expect(await radar.read([lowMerges], signal)).toEqual({ "d-meter-low": ALL_LOW });
+    expect(asked).toEqual([...ask("words"), ...ask("risk")]);
 
-    const restarted = both({ reading: "none", words: "nothing" }, ledger);
+    const restarted = both({ risk: "none", words: "nothing" }, ledger);
     expect(await restarted.words.read([lowMerges], signal)).toEqual({ "d-meter-low": "permits" });
     expect(await restarted.radar.read([lowMerges], signal)).toEqual({
-      "d-meter-low": "merge-all-low",
+      "d-meter-low": ALL_LOW,
     });
     expect(restarted.asked).toEqual([]);
   });
 
   it("reads the words again where the kept answer is no option of this build's question", async () => {
-    const { words, asked, ledger } = both({ reading: "none", words: "permits" });
+    const { words, asked, ledger } = both({ risk: "none", words: "permits" });
     ledger.recordMergeReading(
       900,
       {
@@ -285,7 +327,7 @@ describe("what the words say about merging, beside the risk reading", () => {
 
   // INF-15890: the person hears once that a direction could not be read, not once per question.
   it("tells the person once when neither question could be answered", async () => {
-    const { radar, words, unreadable } = both({ reading: "abstained", words: "abstained" });
+    const { radar, words, unreadable } = both({ risk: "abstained", words: "abstained" });
     await words.read([lowMerges], signal);
     await radar.read([lowMerges], signal);
 
@@ -301,7 +343,7 @@ describe("what the words say about merging, beside the risk reading", () => {
 // only, kept nowhere. The person is told once when the read is unsure for
 // either reason.
 describe("the kept reading over every three votes", () => {
-  const outcomes: Vote[] = ["none", "merge-all-low", "unsure", "abstained", "failed"];
+  const outcomes: Vote[] = ["none", ALL_LOW, "unsure", "abstained", "failed"];
   const combinations = outcomes.flatMap((a) =>
     outcomes.flatMap((b) => outcomes.map((c) => [a, b, c] as Vote[])),
   );
