@@ -15,7 +15,8 @@ the record of the hosts' modules the phone chooser reads.
 `node scripts/phone-files.ts` writes them all,
 first removing the ones already there.
 A generator that fails leaves none written and fails the command.
-After changing a source they are written from, run it again before building a phone app.
+A set stays as it was written:
+after changing a source it is written from, or bringing a branch up to date with `main`, run the command again before building a phone app or running the tests that read it.
 A catalog problem does not stop the write: `node scripts/generate-messages.ts --check` names it.
 
 ## Who writes them
@@ -28,7 +29,8 @@ which writes them only when no whole set is written:
 - `pnpm check`,
   so a generator that refuses its sources fails the check, on a batch's version too;
 - a Vitest run with a test file that reads one through `phoneFile` (`tests/helpers/phoneFiles.ts`):
-  the global setup writes them once, before the workers start and inside the run's place in the load line;
+  the global setup writes them once, before the workers start and inside the run's place in the load line,
+  and a test that opens a file any other way finds none in a new checkout;
 - every Gradle build, through the `phoneFiles` task in `android/build.gradle.kts`;
 - the iPhone gate and its shared build (`scripts/test-phone.ts`, `scripts/phone-build.ts`).
 
