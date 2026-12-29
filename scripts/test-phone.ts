@@ -26,6 +26,7 @@ import { GATE_SIMULATOR, removePhoneLeftovers, SCRATCH_PREFIX } from "./phone-le
 import { buildPhoneHinge, type PhoneHinge, type PhoneKey, type PhoneTurn, pressPhoneKey, setPhoneHinge, turnPhone } from "./phone-hinge.ts";
 import { phoneRecording } from "./phone-recording.ts";
 import { nearLimitLines } from "./near-limit.ts";
+import { writePhoneFiles } from "./phone-files.ts";
 import { phoneBuildArguments, phoneGateEnvs, phonePackageResolveArguments, readPhoneBuildIdentity, swiftPackageResolveArguments, useSharedPhoneBuild } from "./phone-build.ts";
 import { checkPhoneBundleLoads } from "./phone-bundle-loads.ts";
 import { endPhoneHang, PHONE_COMMAND_BUDGET_MS, PHONE_WRAP_UP_BUDGET_MS, PhoneDeadlinePassed, phoneCommandBudget, phoneCommandName, phonePartBudget, withinPhoneDeadline } from "./phone-deadlines.ts";
@@ -182,6 +183,8 @@ mkdirSync(evidence, { recursive: true });
 // INF-1541 piece 4 and INF-1664: a local gate waits in its computer's load line, never for a quieter
 // Mac; its parts ride the gate's place. CI's job, and a shell with no line, start at once (INF-2137).
 const runPlace = onePartOnly ? { close() {} } : await takeHeavyRunPlace("phone", { simulators: packageTests ? 1 : Math.min(simulators, lanePlan.lanes.length) });
+// Every pass the gate starts reads the one checkout, so the gate writes a missing phone file before the first of them.
+if (!onePartOnly) writePhoneFiles(REPO_ROOT, "inherit", { unlessWhole: true });
 // Capture the account home before the disposable app/test HOME replaces it.
 const invokingHome = userInfo().homedir;
 const root = scratchDir(SCRATCH_PREFIX);

@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { phoneFile } from "./helpers/phoneFiles";
 
 /**
  * The phone apps' card and panel hosts, and the catalog file each page loads before them, are bundled for a web view
@@ -17,6 +17,6 @@ const BUNDLES = [
 
 describe("the phone card bundles", () => {
   it.each(BUNDLES)("never read process.env: %s", (path) => {
-    expect(readFileSync(path, "utf8")).not.toMatch(/\bprocess\.env\b/);
+    expect(phoneFile(path)).not.toMatch(/\bprocess\.env\b/);
   });
 });

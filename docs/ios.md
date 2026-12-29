@@ -143,9 +143,9 @@ The native contract constants are generated from `docs/contract.json` with `node
 These and the other generated files under `ios/` are not committed,
 so before opening `ios/Infinitary/Infinitary.xcodeproj` in a fresh clone,
 or running `swift test` in `InfinitaryKit`,
-run `pnpm install` at the repository's root,
-which writes them (`docs/testing/phone-files.md`).
-After changing what they are written from, run `node scripts/phone-files.ts` again before building.
+run `pnpm install` and then `node scripts/phone-files.ts` at the repository's root (`docs/testing/phone-files.md`);
+a build without them stops and names that command.
+After changing what they are written from, run it again before building.
 Generation also verifies the required native fields in cards, Activity, task boards, records, search, last turns and crewmate transcripts, including the pushed card and task snapshots.
 The shown card reads its thread once and follows numbered `inf:cards:thread` pushes; a newer push supersedes an older thread read.
 It reads its thread again each time the computer comes back in reach, so a thread read a dropped connection fails puts no line on the card; only the reach line and the Settings button's value say whether the computer is in reach.
