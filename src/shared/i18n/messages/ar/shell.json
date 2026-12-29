@@ -7,6 +7,7 @@
   "shellCallBusy": "هناك مكالمة جارية بالفعل في نافذة أخرى.",
   "shellCallDismiss": "تجاهل",
   "shellCallDropped": "انقطعت المكالمة.",
+  "shellCallLimited": "وصل حساب نموذج الصوت المباشر إلى حده.",
   "shellCallNotStarted": "تعذّر بدء المكالمة.",
   "shellCallOpenSettings": "فتح الإعدادات",
   "shellCallTryAgain": "إعادة المحاولة",

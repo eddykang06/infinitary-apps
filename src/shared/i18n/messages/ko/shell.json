@@ -7,6 +7,7 @@
   "shellCallBusy": "다른 창에서 이미 통화 중이에요.",
   "shellCallDismiss": "닫기",
   "shellCallDropped": "통화가 끊겼어요.",
+  "shellCallLimited": "실시간 음성 모델의 계정이 한도에 도달했어요.",
   "shellCallNotStarted": "통화를 시작할 수 없었어요.",
   "shellCallOpenSettings": "설정 열기",
   "shellCallTryAgain": "다시 시도",

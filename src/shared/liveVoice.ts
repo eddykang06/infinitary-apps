@@ -442,7 +442,12 @@ export function liveVoiceCheckLine(
 export const callStateSchema = z.enum(["connecting", "live", "ended"]);
 export type CallState = z.infer<typeof callStateSchema>;
 
-/** Why a call ended or could not start. */
+/**
+ * Why a call ended or could not start. `limited` is the voice model's account
+ * reaching its credit or quota limit, before or during the call, which the
+ * home names only to a listener that lists `call-end-limited`; any other
+ * hears `failed` or `provider-closed` for it, as before.
+ */
 export const callEndSchema = z.enum([
   "hung-up",
   "no-model",
@@ -451,6 +456,7 @@ export const callEndSchema = z.enum([
   "failed",
   "provider-closed",
   "listener-gone",
+  "limited",
 ]);
 export type CallEnd = z.infer<typeof callEndSchema>;
 

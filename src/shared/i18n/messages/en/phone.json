@@ -75,6 +75,7 @@
   "phoneCallEnd": "End call",
   "phoneCallLeft": "The call ended when you left the app.",
   "phoneCallLevel": "Live voice level",
+  "phoneCallLimited": "The live voice model’s account hit its limit. Pick another model or check the account on {computer}, in Settings → Intelligence.",
   "phoneCallMicrophoneOff": "Infinitary can’t use the microphone. Allow Microphone for Infinitary in Settings.",
   "phoneCallMute": "Mute",
   "phoneCallMuted": "Muted",

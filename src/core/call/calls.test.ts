@@ -693,17 +693,24 @@ describe("a call", () => {
   );
 
   // docs/live-voice.md, "A call that ends by itself": only a sign-in or key that is gone sends the
-  // person to Settings; a call that could not start for another cause offers Try again.
+  // person to Settings; a call that could not start for another cause offers Try again. INF-16949:
+  // a reached limit is named to a window or phone that lists `call-end-limited`, and an older one
+  // hears the `failed` it heard before.
   it.each([
-    { status: 401, means: "a refused sign-in", reason: "unavailable" },
-    { status: 429, means: "a reached limit", reason: "failed" },
-    { status: 500, means: "a fault at xAI", reason: "failed" },
-  ])("says $reason when xAI answers the call with $status, $means", async ({ status, reason }) => {
-    pickGrok();
-    standIn.refuseWith = status;
-    expect(await calls.start({}, listener)).toEqual({ started: false, reason });
-    expect(heard.at(-1)).toMatchObject({ kind: "state", state: "ended", ended: reason });
-  });
+    { status: 401, means: "a refused sign-in", limited: true, reason: "unavailable" },
+    { status: 429, means: "a reached limit", limited: true, reason: "limited" },
+    { status: 429, means: "a reached limit", limited: false, reason: "failed" },
+    { status: 500, means: "a fault at xAI", limited: true, reason: "failed" },
+  ])(
+    "says $reason when xAI answers the call with $status, $means, to a listener reading limits: $limited",
+    async ({ status, limited, reason }) => {
+      pickGrok();
+      standIn.refuseWith = status;
+      const who = { ...listener, ...callCapabilities(limited ? ["call-end-limited"] : []) };
+      expect(await calls.start({}, who)).toEqual({ started: false, reason });
+      expect(heard.at(-1)).toMatchObject({ kind: "state", state: "ended", ended: reason });
+    },
+  );
 });
 
 /** The window holding the call, which runs the voice's moves (`call-voice-moves`). */

@@ -7,6 +7,7 @@
   "shellCallBusy": "Đã có một cuộc gọi đang diễn ra ở cửa sổ khác.",
   "shellCallDismiss": "Bỏ qua",
   "shellCallDropped": "Cuộc gọi bị ngắt.",
+  "shellCallLimited": "Tài khoản của mô hình giọng nói trực tiếp đã chạm giới hạn.",
   "shellCallNotStarted": "Không thể bắt đầu cuộc gọi.",
   "shellCallOpenSettings": "Mở cài đặt",
   "shellCallTryAgain": "Thử lại",

@@ -325,6 +325,7 @@ struct PhoneCallNotice: View {
         case .dropped: PhoneMessages.phoneCallDropped()
         case .notStarted: PhoneMessages.phoneCallNotStarted()
         case .unavailable: PhoneMessages.phoneCallUnavailable(computer: computer)
+        case .limited: PhoneMessages.phoneCallLimited(computer: computer)
         case .noModel: PhoneMessages.phoneCallNoModel(computer: computer)
         case .busy: PhoneMessages.phoneCallBusy()
         case .microphone: PhoneMessages.phoneCallMicrophoneOff()
@@ -336,7 +337,7 @@ struct PhoneCallNotice: View {
         switch problem {
         case .dropped, .left: PhoneMessages.phoneCallAgain()
         case .microphone: PhoneMessages.phoneCallOpenSettings()
-        case .notStarted, .busy, .unavailable, .noModel: PhoneMessages.phoneCommonTryAgain()
+        case .notStarted, .busy, .unavailable, .limited, .noModel: PhoneMessages.phoneCommonTryAgain()
         }
     }
 

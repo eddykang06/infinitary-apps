@@ -301,8 +301,11 @@ class PhoneCall internal constructor(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     enum class Stage { Idle, Connecting, Live }
-    /** Why a call is over without the captain ending it, or could not start, as the line under the message box says it. */
-    enum class Problem { Dropped, NotStarted, Unavailable, NoModel, Busy, Microphone, Left }
+    /**
+     * Why a call is over without the captain ending it, or could not start, as the line under the message box says it.
+     * `Limited` is the voice model's account at its limit, before or during the call (`call-end-limited`).
+     */
+    enum class Problem { Dropped, NotStarted, Unavailable, Limited, NoModel, Busy, Microphone, Left }
 
     data class Shown(
         /** `Connecting` until the voice answers and the phone's output plays. */
@@ -650,6 +653,7 @@ class PhoneCall internal constructor(
             "hung-up" -> null
             "no-model" -> Problem.NoModel
             "unavailable" -> Problem.Unavailable
+            "limited" -> Problem.Limited
             "busy" -> Problem.Busy
             else -> Problem.NotStarted
         }

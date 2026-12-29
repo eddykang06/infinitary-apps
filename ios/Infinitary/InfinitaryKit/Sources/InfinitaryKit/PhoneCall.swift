@@ -273,7 +273,8 @@ struct PhoneSpeechOnItsWay {
 @MainActor @Observable public final class PhoneCall {
     public enum Stage: Sendable { case idle, connecting, live }
     /// Why a call is over without the captain ending it, or could not start, as the line under the message box says it.
-    public enum Problem: Sendable, Equatable { case dropped, notStarted, unavailable, noModel, busy, microphone, left }
+    /// `limited` is the voice model's account at its limit, before or during the call (`call-end-limited`).
+    public enum Problem: Sendable, Equatable { case dropped, notStarted, unavailable, limited, noModel, busy, microphone, left }
 
     /// `connecting` until the voice answers and the phone's output plays.
     public private(set) var stage = Stage.idle
@@ -611,6 +612,7 @@ struct PhoneSpeechOnItsWay {
         case "hung-up": nil
         case "no-model": .noModel
         case "unavailable": .unavailable
+        case "limited": .limited
         case "busy": .busy
         default: .notStarted
         }

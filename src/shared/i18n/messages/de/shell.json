@@ -7,6 +7,7 @@
   "shellCallBusy": "In einem anderen Fenster läuft schon ein Anruf.",
   "shellCallDismiss": "Ausblenden",
   "shellCallDropped": "Der Anruf wurde unterbrochen.",
+  "shellCallLimited": "Das Konto des Live-Sprachmodells hat sein Limit erreicht.",
   "shellCallNotStarted": "Der Anruf konnte nicht starten.",
   "shellCallOpenSettings": "Einstellungen öffnen",
   "shellCallTryAgain": "Erneut versuchen",

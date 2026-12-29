@@ -83,6 +83,7 @@
   "phoneCallEnd": "إنهاء المكالمة",
   "phoneCallLeft": "انتهت المكالمة عندما غادرت التطبيق.",
   "phoneCallLevel": "مستوى الصوت المباشر",
+  "phoneCallLimited": "وصل حساب نموذج الصوت المباشر إلى حده. اختر نموذجًا آخر أو تحقق من الحساب على {computer}، في الإعدادات ← الذكاء.",
   "phoneCallMicrophoneOff": "لا يمكن لـ Infinitary استخدام الميكروفون. اسمح بالوصول إلى «الميكروفون» لـ Infinitary في الإعدادات.",
   "phoneCallMute": "كتم الصوت",
   "phoneCallMuted": "الصوت مكتوم",

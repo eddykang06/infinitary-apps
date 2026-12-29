@@ -1064,7 +1064,7 @@ import Observation
                         PhoneContract.homeMoveReachPhone,
                         PhoneContract.liveVoiceSources, PhoneContract.callVoiceMoves, PhoneContract.callVoiceHeldPresses,
                         PhoneContract.callVoiceCardIds,
-                        PhoneContract.callBetweenParts, PhoneContract.callTurns]]
+                        PhoneContract.callBetweenParts, PhoneContract.callTurns, PhoneContract.callEndLimited]]
         if let epoch { hello["cursor"] = ["epoch": epoch, "seq": sequence] }
         // Its own version, as Settings shows it, which the computer's Devices lists.
         if let version = PhoneAppVersion.forHello(Bundle.main.infoDictionary) { hello["appVersion"] = version }

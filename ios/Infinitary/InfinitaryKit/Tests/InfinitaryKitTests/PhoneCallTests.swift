@@ -76,8 +76,8 @@ import Testing
             }
         }
         func press(card: String? = nil) async { Task { await call.start(card: card) }; await settle() }
-        /// Answers the oldest thing owed.
-        func answer(_ yes: Bool = true) async {
+        /// Answers the oldest thing owed; a refused start says `reason`.
+        func answer(_ yes: Bool = true, reason: String = "busy") async {
             if !sound.asked.isEmpty { sound.asked.removeFirst().resume(returning: yes) }
             else if !sound.opening.isEmpty {
                 let opening = sound.opening.removeFirst()
@@ -87,7 +87,7 @@ import Testing
                 case .voice(let voice): voice.resume(returning: yes ? "ready" : "unavailable")
                 case .start(let start):
                     start.resume(returning: yes ? PhoneCallStarted(started: true, callId: home.started.last)
-                        : PhoneCallStarted(started: false, reason: "busy"))
+                        : PhoneCallStarted(started: false, reason: reason))
                 }
             }
             await settle()
@@ -574,6 +574,9 @@ import Testing
         #expect(await problem { bench in bench.call.dropped() } == .notStarted)
         #expect(await problem { for _ in 0..<4 { await $0.answer() }; $0.push(.ended("provider-closed")) } == .dropped)
         #expect(await problem { for _ in 0..<4 { await $0.answer() }; $0.push(.ended("hung-up")) } == nil)
+        // INF-16949: the voice model's account at its limit, before the call came on or during it.
+        #expect(await problem { await $0.answer(); await $0.answer(); await $0.answer(false, reason: "limited") } == .limited)
+        #expect(await problem { for _ in 0..<4 { await $0.answer() }; $0.push(.ended("limited")) } == .limited)
         #expect(await problem { for _ in 0..<4 { await $0.answer() }; $0.call.left() } == .left)
         #expect(await problem { for _ in 0..<4 { await $0.answer() }; $0.sound.lost?() } == .dropped)
         // The phone took the sound away while it opened, so the call never came on.

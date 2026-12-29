@@ -77,6 +77,7 @@
   "phoneCallEnd": "Raccrocher",
   "phoneCallLeft": "L’appel s’est terminé quand vous avez quitté l’app.",
   "phoneCallLevel": "Niveau de la voix en direct",
+  "phoneCallLimited": "Le compte du modèle de voix en direct a atteint sa limite. Choisissez un autre modèle ou vérifiez le compte sur {computer}, dans Réglages → Intelligence.",
   "phoneCallMicrophoneOff": "Infinitary ne peut pas utiliser le micro. Autorisez Micro pour Infinitary dans Réglages.",
   "phoneCallMute": "Couper le micro",
   "phoneCallMuted": "Micro coupé",

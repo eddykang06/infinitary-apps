@@ -7,6 +7,7 @@
   "shellCallBusy": "別のウインドウですでに通話中です。",
   "shellCallDismiss": "閉じる",
   "shellCallDropped": "通話が切れました。",
+  "shellCallLimited": "ライブ音声モデルのアカウントが上限に達しました。",
   "shellCallNotStarted": "通話を開始できませんでした。",
   "shellCallOpenSettings": "設定を開く",
   "shellCallTryAgain": "もう一度試す",

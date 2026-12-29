@@ -73,6 +73,7 @@
   "phoneCallEnd": "Kết thúc cuộc gọi",
   "phoneCallLeft": "Cuộc gọi kết thúc khi bạn rời ứng dụng.",
   "phoneCallLevel": "Mức âm lượng giọng nói trực tiếp",
+  "phoneCallLimited": "Tài khoản của mô hình giọng nói trực tiếp đã chạm giới hạn. Hãy chọn mô hình khác hoặc kiểm tra tài khoản trên {computer}, trong Cài đặt → Trí tuệ.",
   "phoneCallMicrophoneOff": "Infinitary không thể dùng micro. Cho phép quyền Micrô cho Infinitary trong Cài đặt.",
   "phoneCallMute": "Tắt tiếng",
   "phoneCallMuted": "Đã tắt tiếng",

@@ -7,6 +7,7 @@
   "shellCallBusy": "A call is already on in another window.",
   "shellCallDismiss": "Dismiss",
   "shellCallDropped": "The call dropped.",
+  "shellCallLimited": "The live voice model's account hit its limit.",
   "shellCallNotStarted": "The call could not start.",
   "shellCallOpenSettings": "Open settings",
   "shellCallTryAgain": "Try again",

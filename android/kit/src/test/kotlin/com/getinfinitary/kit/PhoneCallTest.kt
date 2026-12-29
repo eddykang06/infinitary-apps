@@ -95,14 +95,14 @@ class PhoneCallTest {
         @OptIn(ExperimentalCoroutinesApi::class)
         fun passes(ms: Long) { scheduler.advanceTimeBy(ms); scheduler.runCurrent() }
         fun press(card: String? = null) { call.start(card); settle() }
-        /** Answers the oldest thing owed. */
-        fun answer(yes: Boolean = true) {
+        /** Answers the oldest thing owed; a refused start says [reason]. */
+        fun answer(yes: Boolean = true, reason: String = "busy") {
             when {
                 sound.asked.isNotEmpty() -> sound.asked.removeFirst().complete(yes)
                 sound.opening.isNotEmpty() -> sound.opening.removeFirst().let { if (yes) it.complete(Unit) else it.completeExceptionally(PhoneError.Unavailable) }
                 home.voices.isNotEmpty() -> home.voices.removeFirst().complete(if (yes) "ready" else "unavailable")
                 home.starts.isNotEmpty() -> home.starts.removeFirst()
-                    .complete(if (yes) PhoneCallStarted(true, home.started.last()) else PhoneCallStarted(false, reason = "busy"))
+                    .complete(if (yes) PhoneCallStarted(true, home.started.last()) else PhoneCallStarted(false, reason = reason))
             }
             settle()
         }
@@ -531,6 +531,9 @@ class PhoneCallTest {
         assertEquals(PhoneCall.Problem.NotStarted, problem { call.dropped() })
         assertEquals(PhoneCall.Problem.Dropped, problem { answers(true, true, true, true); push(PhoneCallLive.Ended("provider-closed")) })
         assertNull(problem { answers(true, true, true, true); push(PhoneCallLive.Ended("hung-up")) })
+        // INF-16949: the voice model's account at its limit, before the call came on or during it.
+        assertEquals(PhoneCall.Problem.Limited, problem { answers(true, true); answer(false, reason = "limited") })
+        assertEquals(PhoneCall.Problem.Limited, problem { answers(true, true, true, true); push(PhoneCallLive.Ended("limited")) })
         assertEquals(PhoneCall.Problem.Left, problem { answers(true, true, true, true); call.left() })
         assertEquals(PhoneCall.Problem.Dropped, problem { answers(true, true, true, true); sound.lost?.invoke() })
         // The phone took the sound away while it opened, so the call never came on.
