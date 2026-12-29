@@ -1,0 +1,59 @@
+name: Cloud rules in the running app (temporary)
+# Reads this branch alone, holds no secret and reaches no provider: the
+# provider here is a stand-in. The branch goes once its run is read.
+on:
+  push:
+    branches: [tmp/watch-cloud-rules]
+permissions:
+  contents: read
+concurrency:
+  group: tmp-watch-cloud-rules
+  cancel-in-progress: true
+jobs:
+  rules:
+    name: The app at the stand-in provider (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      INFINITARY_CONTAINER_RUNTIME: docker
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 12f05dc6d6572cd6362a6e4d12365ea0c388bed0
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: ./.github/actions/node-headers
+      - uses: ./.github/actions/electron-download
+      - run: pnpm install --frozen-lockfile
+        env:
+          NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
+      - uses: ./.github/actions/linux-desktop
+      - run: docker pull docker.io/library/node:24-bookworm
+      - run: pnpm build
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: .rules
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /tests/**/zz-*.ts
+      - run: |
+          mv .rules/tests/containers/zz-rules.spec.ts tests/containers/
+          mv .rules/tests/e2e/zz-claudeCrew.ts tests/e2e/
+          rm -r .rules
+      - env:
+          SCREEN: 2560x1600x24
+          RULES_OUT: ${{ runner.temp }}/rules
+        run: |
+          git rev-parse HEAD
+          scripts/on-screen.sh pnpm exec playwright test -c playwright.containers.config.ts tests/containers/zz-rules.spec.ts --retries=0 --reporter=list
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rules
+          path: ${{ runner.temp }}/rules
+          if-no-files-found: warn
+          retention-days: 7
