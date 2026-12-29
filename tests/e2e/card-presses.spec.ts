@@ -63,7 +63,7 @@ const TELLING_BODY = `<p>The survey boat leaves on the morning tide.</p>
     var pressed = 0;
     document.getElementById("press").onclick = function () {
       pressed += 1;
-      fm.action("go").catch(function (error) {
+      inf.action("go").catch(function (error) {
         document.getElementById("said").textContent = pressed + ": " + error.message;
       });
     };
