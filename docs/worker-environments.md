@@ -283,7 +283,7 @@ So the driver builds a template for each size it is first asked for, named such 
 - **The work comes home before the end.**
   Three minutes before it, or a quarter of a shorter lease, `rest` brings the files and commits here and notes it in `environment.json` as `home`.
   Until a command runs again, the app reads the task here and leaves the machine stopped.
-- **The next command starts a stopped machine again**, with its files and none of its programs.
+- **The next command starts a stopped machine again**, with its files. What was running in it can be gone.
   When the limit has no room, the command fails and says so.
 
 ### How each is reached
@@ -293,7 +293,7 @@ So the driver builds a template for each size it is first asked for, named such 
 | Commands | its own process stream | SSH | SSH over a WebSocket |
 | A stopped machine | paused | stopped | asleep |
 | Costs while stopped | no | no | yes, for its disk |
-| Deleted by the provider | 14 days after it stopped | never | 14 days after it slept |
+| Deleted by the provider | 14 days after it stopped | not before 14 days | 14 days after it slept |
 | Kept apart by | a virtual machine | a virtual machine | a container |
 
 The driver runs inside the app, which alone holds the key, and each command's shell reaches it by a socket only this user can open (`ExecGate`).
