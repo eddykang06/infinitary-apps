@@ -98,7 +98,6 @@ export function AddProject({
   useEffect(() => {
     if (!folderArrival) return;
     useShellStore.getState().clearSettingsItem();
-    setPressed(true);
   }, [folderArrival]);
   const [folderPath, setFolderPath] = useState("");
   const [folderAccount, setFolderAccount] = useState("");
