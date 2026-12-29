@@ -1,15 +1,31 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer } from "node:http";
 import { type AddressInfo, connect } from "node:net";
 import { join, resolve } from "node:path";
 import { PassThrough } from "node:stream";
-import { text } from "node:stream/consumers";
-import { afterEach, describe, expect, it } from "vitest";
+import { buffer, text } from "node:stream/consumers";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { WebSocketServer } from "ws";
 import { Agent37 } from "../../worker-environments/drivers/cloud/agent37.ts";
 import type { CloudDriver, Running } from "../../worker-environments/drivers/cloud/driver.ts";
+import { E2b } from "../../worker-environments/drivers/cloud/e2b.ts";
 import { ExecGate } from "../../worker-environments/drivers/cloud/gate.ts";
-import { Ssh, type SshAddress } from "../../worker-environments/drivers/cloud/ssh.ts";
+import {
+  keepLeaseInside,
+  runInside,
+  startInside,
+} from "../../worker-environments/drivers/cloud/inside.ts";
+import type { Provider } from "../../worker-environments/drivers/cloud/provider.ts";
+import { LostOrOwn, Ssh, type SshAddress } from "../../worker-environments/drivers/cloud/ssh.ts";
 import { providerFailed } from "../../worker-environments/lib/protocol.ts";
 import { scratchDir } from "../helpers/scratchDirs";
 
@@ -204,3 +220,192 @@ it("runs no program on this computer that a provider's address for a machine nam
   );
   expect(existsSync(ran)).toBe(false);
 });
+
+/** A machine that is this computer, reached as `ssh` would: 255 is a lost connection or the command's own. */
+function here(turned: (script: string) => string = (script) => script, env = process.env) {
+  const children: ChildProcess[] = [];
+  const open: Provider["open"] = async (_handle, script) => {
+    // Its own group, as a session has at the other end.
+    const child = spawn("/bin/sh", ["-c", script], { detached: true, env });
+    children.push(child);
+    over.push(() => child.kill("SIGKILL"));
+    child.stdin.on("error", () => {});
+    const ended = new Promise<number>((resolve, reject) => {
+      child.once("close", (code) => (code === 255 ? reject(new LostOrOwn()) : resolve(code ?? -1)));
+    });
+    ended.catch(() => {});
+    const stdin = new PassThrough();
+    let line = "";
+    // The first line is the script, and the rest its input.
+    stdin.on("data", (data: Buffer) => {
+      if (line.endsWith("\n")) return void child.stdin.write(data);
+      line += data;
+      if (!line.endsWith("\n")) return;
+      const given = turned(Buffer.from(line, "base64").toString());
+      child.stdin.write(`${Buffer.from(given).toString("base64")}\n`);
+    });
+    stdin.on("end", () => child.stdin.end());
+    const { stdout, stderr } = child;
+    return { stdin, stdout, stderr, ended, drop: () => void child.kill("SIGKILL") };
+  };
+  return { provider: { open } as Provider, children };
+}
+
+describe.skipIf(process.platform === "win32")("a command inside a machine", () => {
+  // Found in review: setup steps and the first command read a lost connection as "ended with 255".
+  it("gives the command's own code, 255 among them, and tells a lost connection as the provider's failure", async () => {
+    const { provider } = here();
+    const run = (script: string) =>
+      runInside(provider, "m1", { words: ["/bin/sh", "-c", script], mark: "ab12" });
+    expect((await run("exit 255")).code).toBe(255);
+    expect((await run("exit 7")).code).toBe(7);
+    // It ends its whole group, and not the shell that tells its code.
+    expect((await run("kill 0; sleep 5")).code).toBe(143);
+
+    const cut = here();
+    const command = { words: ["sleep", "60"], mark: "ab12" };
+    const stream = await startInside(
+      {
+        open: async (handle: string, script: string) => {
+          const one = await cut.provider.open(handle, script);
+          return { ...one, ended: cut.children.length > 1 ? one.ended : lost };
+        },
+      } as Provider,
+      "m1",
+      command,
+    );
+    await expect(stream.ended).rejects.toMatchObject({
+      failure: { kind: "provider", message: "the connection was lost", retry: true },
+    });
+  });
+
+  // Found in review: with its file gone, the program that keeps a lease inside held the machine awake for ever.
+  it("ends its commands at the lease's end, whatever a command did to the lease's file", async () => {
+    const machine = (spoil: ((file: string) => void) | undefined, seconds: number) => {
+      const root = scratchDir("lease-inside-");
+      const [file, bin, noted] = [join(root, "lease"), join(root, "bin"), join(root, "keeper")];
+      mkdirSync(bin);
+      const setsid = `#!/bin/sh\necho $$ >'${noted}'\nexec "$@"\n`;
+      writeFileSync(join(bin, "setsid"), setsid, { mode: 0o755 });
+      over.push(() => process.kill(Number(readFileSync(noted, "utf8")), "SIGKILL"));
+      const command = spawn("sleep", ["60"]);
+      over.push(() => command.kill("SIGKILL"));
+      const about = join(root, "proc", String(command.pid));
+      mkdirSync(about, { recursive: true });
+      writeFileSync(join(about, "environ"), "WORKENV_EXEC=ab12\0");
+      const { provider } = here(
+        (script) =>
+          script.replaceAll("/tmp/.workenv-lease", file).replaceAll("/proc/", `${root}/proc/`),
+        { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+      );
+      const ended = new Promise<string | null>((done) => {
+        command.once("close", (_code, signal) => done(signal));
+      });
+      const kept = keepLeaseInside(provider, "m1", seconds).then(async ({ code }) => {
+        expect(code).toBe(0);
+        await vi.waitFor(() => expect(readFileSync(noted, "utf8")).toMatch(/\d\n/), 10_000);
+        spoil?.(file);
+      });
+      return { command, ended, kept };
+    };
+    const renewed = machine(undefined, 600);
+    const spoiled = [
+      (file: string) => rmSync(file),
+      (file: string) => writeFileSync(file, ""),
+      (file: string) => writeFileSync(file, "tomorrow\n"),
+      (file: string) => writeFileSync(file, "99999999999999999999999\n"),
+    ].map((spoil) => machine(spoil, 1));
+    await Promise.all([renewed, ...spoiled].map(({ kept }) => kept));
+    expect(await Promise.all(spoiled.map(({ ended }) => ended))).toEqual(
+      spoiled.map(() => "SIGKILL"),
+    );
+    expect(renewed.command.signalCode).toBeNull();
+  }, 20_000);
+});
+const lost = Promise.reject(new LostOrOwn());
+lost.catch(() => {});
+
+/** E2B's program inside, whose command starts and whose input is answered as told. */
+async function e2bAnswering(status: number, body: object, after: object[]) {
+  const frame = (message: object, flags = 0) => {
+    const json = Buffer.from(JSON.stringify(message));
+    const head = Buffer.alloc(5);
+    head[0] = flags;
+    head.writeUInt32BE(json.length, 1);
+    return Buffer.concat([head, json]);
+  };
+  let more = () => {};
+  const server = createServer(async (request, response) => {
+    await buffer(request);
+    if (request.url?.endsWith("/Start")) {
+      response.writeHead(200, { "Content-Type": "application/connect+json" });
+      response.write(frame({ event: { start: { pid: 7 } } }));
+      more = () => {
+        for (const message of after) response.write(frame(message));
+        if (after.length > 0) response.end(frame({}, 2));
+      };
+      return;
+    }
+    if (request.url?.startsWith("/process.")) {
+      response.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
+      return more();
+    }
+    response.writeHead(200, { "Content-Type": "application/json" });
+    response.end(JSON.stringify({ sandboxID: "m1", state: "running", envdAccessToken: "t" }));
+  });
+  over.push(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  return new E2b((use) => use("the-key"), { api: address, machines: address }).open("m1", "cat");
+}
+
+// Found in review: a command whose input E2B lost waited for it, and the app with it, for ever.
+it("ends a command at E2B whose input was lost, and lets one that closed its input tell its own code", async () => {
+  const lostInput = await e2bAnswering(502, { message: "no machine" }, []);
+  lostInput.stdin.write("a line\n");
+  await expect(lostInput.ended).rejects.toMatchObject({
+    failure: { kind: "provider", message: "E2B lost the command's input", retry: true },
+  });
+
+  const end = { event: { end: { exitCode: 3, exited: true } } };
+  const closed = await e2bAnswering(500, { code: "internal", message: "file already closed" }, [
+    end,
+  ]);
+  closed.stdin.write("a line\n");
+  expect(await closed.ended).toBe(3);
+});
+
+// Found in review: two commands at once could read a half-written host key, and a dead link held one for hours.
+it.skipIf(process.platform === "win32")(
+  "keeps a machine's host key whole while others read it, and gives a silent link up within a minute",
+  async () => {
+    const folder = scratchDir("ssh-options-");
+    writeFileSync(join(folder, "ssh"), '#!/bin/sh\nexec /usr/bin/ssh -G "$@"\n', { mode: 0o755 });
+    const ssh = new Ssh(join(folder, "state"), () => ({ PATH: `${folder}:${process.env.PATH}` }));
+    const open = async (hostKey: string) => {
+      const address = { host: "127.0.0.1", port: 22, user: "root", hostKey };
+      const stream = await ssh.open("m1", address, "true");
+      const said = await text(stream.stdout);
+      await stream.ended;
+      return said;
+    };
+    const said = await open("ssh-ed25519 AAAAone");
+    const setting = (name: string) => Number(new RegExp(`^${name} (\\d+)$`, "m").exec(said)?.[1]);
+    const silent = setting("serveraliveinterval") * setting("serveralivecountmax");
+    expect(silent).toBeGreaterThan(0);
+    expect(silent).toBeLessThanOrEqual(60);
+
+    const file = join(folder, "state", "known-m1");
+    const { ino } = statSync(file);
+    await open("ssh-ed25519 AAAAone");
+    expect(statSync(file).ino).toBe(ino);
+    // What a reader has open stays as it was when another key comes.
+    linkSync(file, join(folder, "open"));
+    await open("ssh-ed25519 AAAAtwo");
+    expect(readFileSync(join(folder, "open"), "utf8")).toBe("m1 ssh-ed25519 AAAAone\n");
+    expect(readFileSync(file, "utf8")).toBe("m1 ssh-ed25519 AAAAtwo\n");
+  },
+);

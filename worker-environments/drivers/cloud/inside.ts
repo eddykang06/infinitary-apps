@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
+import { providerFailed } from "../../lib/protocol.ts";
 import type { Provider, Stream } from "./provider.ts";
-import { quoted } from "./ssh.ts";
+import { LostOrOwn, quoted } from "./ssh.ts";
 
 /**
  * Reads one line from its input and runs it as a script. That line holds the
@@ -22,10 +24,40 @@ export type Command = {
   workspace?: string;
 };
 
+/**
+ * Starts a command inside. `ended` gives the command's own code, and rejects
+ * with a provider's failure when the connection was lost before it ended.
+ */
 export async function startInside(
   provider: Provider,
   handle: string,
+  command: Command,
+): Promise<Stream> {
+  const record = `/tmp/.workenv-255-${randomUUID()}`;
+  const stream = await begin(provider, handle, command, record);
+  const ended = stream.ended.catch(async (error: unknown) => {
+    if (!(error instanceof LostOrOwn)) throw error;
+    const asked = await begin(provider, handle, { words: ["rm", record], mark: OWN })
+      .then(outputOf)
+      .catch(() => undefined);
+    if (asked?.code === 0) return error.code;
+    throw providerFailed("the connection was lost", true);
+  });
+  ended.catch(() => {});
+  return { ...stream, ended };
+}
+
+/**
+ * `ssh` ends with 255 for a lost connection and for a command that ended with
+ * it, so a command's own 255 leaves `record` behind. The shell that writes it
+ * outlives a command that ends its whole process group, and its own variables
+ * carry no mark, so a sweep leaves it to tell the command's code.
+ */
+async function begin(
+  provider: Provider,
+  handle: string,
   { words, values = {}, mark, workspace }: Command,
+  record?: string,
 ): Promise<Stream> {
   const variables = {
     WORKENV_EXEC: mark,
@@ -36,7 +68,11 @@ export async function startInside(
     ...Object.entries(variables).map(([name, value]) => `export ${name}=${quoted(value)}`),
     ...(workspace ? [`cd -- ${quoted(workspace)} || exit 1`] : []),
     // A shell gives a command that is missing its usual 127.
-    `exec ${words.map(quoted).join(" ")}`,
+    "trap : TERM",
+    `(exec ${words.map(quoted).join(" ")})`,
+    "code=$?",
+    ...(record ? [`[ "$code" -ne ${LostOrOwn.CODE} ] || : >${record}`] : []),
+    'exit "$code"',
   ].join("\n");
   const stream = await provider.open(handle, READER);
   stream.stdin.write(`${Buffer.from(script).toString("base64")}\n`);
@@ -82,7 +118,10 @@ export async function runInside(
   handle: string,
   command: Command,
 ): Promise<Output> {
-  const { stdin, stdout, stderr, ended } = await startInside(provider, handle, command);
+  return outputOf(await startInside(provider, handle, command));
+}
+
+async function outputOf({ stdin, stdout, stderr, ended }: Stream): Promise<Output> {
   stdin.end();
   const said = { stdout: "", stderr: "" };
   stdout.setEncoding("utf8").on("data", (text: string) => (said.stdout += text));
@@ -102,12 +141,19 @@ const LEASE_FILE = "/tmp/.workenv-lease";
 /**
  * Keeps a lease inside, for a provider that keeps none. When the time is over
  * it ends every command the driver started, again and again, so that nothing
- * holds the machine awake. It never ends itself: a machine that slept starts
+ * holds the machine awake. A command inside can remove or spoil the file, which
+ * leaves the last end it read to count. It never ends itself: a machine that slept starts
  * again with it running, and a new time is all it needs.
  */
 const KEEPER = `
+last=0
 while :; do
-  if [ "$(date +%s)" -ge "$(cat ${LEASE_FILE})" ]; then
+  end=$(cat ${LEASE_FILE} 2>/dev/null)
+  case $end in
+    "" | *[!0-9]* | ????????????*) ;;
+    *) last=$end ;;
+  esac
+  if [ "$(date +%s)" -ge "$last" ]; then
     for process in /proc/[0-9]*; do
       if grep -qs "${MARKED}" "$process/environ"; then kill -KILL "\${process#/proc/}" 2>/dev/null; fi
     done

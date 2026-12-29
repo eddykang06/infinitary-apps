@@ -206,11 +206,17 @@ export class E2b implements Provider {
     const process = { pid };
     const stdout = new PassThrough();
     const stderr = new PassThrough();
+    let lost: Error | undefined;
     const send = async (method: string, body: object) => {
-      const answer = await call(method, body);
-      // A command that has ended takes no more input, which its own exit tells of.
-      if (!answer.ok && answer.status !== 404) throw new Error(`input: ${answer.status}`);
-      await answer.arrayBuffer();
+      const answer = await call(method, body).catch(() => undefined);
+      const said = (await answer?.json().catch(() => undefined)) as { code?: string } | undefined;
+      if (answer?.ok) return;
+      // A command that ended, or closed its input, takes no more of it, which its own exit tells of.
+      if (answer?.status === 404 || said?.code === "internal") throw new Error("input: closed");
+      // Without this input the command could wait for ever, so its stream ends here.
+      lost = providerFailed("E2B lost the command's input", true);
+      over.abort();
+      throw lost;
     };
     const give = (bytes: Buffer) =>
       send("SendInput", { process, input: { stdin: bytes.toString("base64") } });
@@ -233,7 +239,7 @@ export class E2b implements Provider {
         }
         throw providerFailed("the stream ended before the command did", true);
       } catch (error) {
-        throw over.signal.aborted ? providerFailed("the stream was let go", true) : error;
+        throw lost ?? (over.signal.aborted ? providerFailed("the stream was let go", true) : error);
       } finally {
         stdout.end();
         stderr.end();

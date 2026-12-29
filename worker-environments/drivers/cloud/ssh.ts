@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { createHash } from "node:crypto";
-import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { providerFailed } from "../../lib/protocol.ts";
@@ -17,8 +17,6 @@ export type SshAddress = {
 /** The environment `ssh` and `ssh-keygen` run in. */
 export type ChildEnv = () => NodeJS.ProcessEnv;
 
-/** What `ssh` itself ends with when its connection failed, though a command can end with it too. */
-const SSH_LOST = 255;
 /**
  * A provider's word for a machine or its host becomes a word of `ssh`'s and a
  * file's name here. One that starts with a dash would be an option, which can
@@ -99,7 +97,7 @@ export class Ssh {
     }
     await this.publicKey();
     const known = join(this.#folder, `known-${machine}`);
-    if (address.hostKey) await writeFile(known, `${machine} ${address.hostKey}\n`, { mode: 0o600 });
+    if (address.hostKey) await keep(known, `${machine} ${address.hostKey}\n`);
     const options = {
       IdentityFile: `"${this.#keyFile}"`,
       IdentitiesOnly: "yes",
@@ -111,6 +109,9 @@ export class Ssh {
       HostKeyAlias: machine,
       StrictHostKeyChecking: address.hostKey ? "yes" : "accept-new",
       ConnectTimeout: "20",
+      // A link that dies without a word would otherwise hold its commands for hours.
+      ServerAliveInterval: "15",
+      ServerAliveCountMax: "4",
       ControlMaster: "auto",
       ControlPath: join(await this.#socketFolder(), "%C"),
       ControlPersist: String(IDLE_SECONDS),
@@ -151,13 +152,22 @@ export class Ssh {
   }
 }
 
+/** Whole or not at all: another command's `ssh` can be reading the file. */
+async function keep(path: string, text: string): Promise<void> {
+  if ((await readFile(path, "utf8").catch(() => undefined)) === text) return;
+  const draft = `${path}.${randomUUID()}`;
+  await writeFile(draft, text, { mode: 0o600 });
+  await rename(draft, path);
+}
+
 const isPort = (port: number) => Number.isInteger(port) && port > 0 && port < 65_536;
 
 function endOf(child: ChildProcess): Promise<number> {
   return new Promise((resolve, reject) => {
     child.once("error", (error) => reject(providerFailed(`ssh: ${error.message}`, false)));
     child.once("close", (code) => {
-      if (code === null || code === SSH_LOST) reject(new LostOrOwn());
+      if (code === null) reject(providerFailed("the connection was let go", true));
+      else if (code === LostOrOwn.CODE) reject(new LostOrOwn());
       else resolve(code);
     });
   });
@@ -165,7 +175,8 @@ function endOf(child: ChildProcess): Promise<number> {
 
 /** `ssh` ended with the code it uses for its own failures, which a command inside can also give. */
 export class LostOrOwn extends Error {
-  readonly code = SSH_LOST;
+  static readonly CODE = 255;
+  readonly code = LostOrOwn.CODE;
 }
 
 export const quoted = (word: string) => `'${word.replaceAll("'", "'\\''")}'`;

@@ -16,7 +16,6 @@ import type { Handlers } from "../../lib/serve.ts";
 import type { Ledger } from "../container/ledger.ts";
 import { endMarked, keepLeaseInside, runInside, startInside } from "./inside.ts";
 import type { Found, Provider, Size, Stream } from "./provider.ts";
-import { LostOrOwn } from "./ssh.ts";
 
 export const DRIVER_VERSION = "0.1.0";
 
@@ -393,9 +392,7 @@ export class CloudDriver {
       stream.drop();
     };
     const ended = stream.ended.catch(async (error: unknown) => {
-      const why = await this.#why(id, handle, error);
-      if (typeof why === "number") return why;
-      throw why;
+      throw await this.#why(id, handle, error);
     });
     ended.catch(() => {});
     return { ...stream, ended, stop };
@@ -413,22 +410,18 @@ export class CloudDriver {
     return path;
   }
 
-  /** What a lost stream means: the environment's own end, the command's own code, or a connection to try again. */
+  /** What a lost stream means: the environment's own end, or what the provider told. */
   async #why(id: string, handle: string, error: unknown): Promise<unknown> {
     if ((await this.#ledger.marked(id, "destroyed")) !== undefined) {
       return refused("id", "this environment was destroyed");
     }
     const found = await this.provider.inspect(handle).catch(() => "unknown" as const);
     if (found === undefined) return refused("id", "no such environment");
-    if (found !== "unknown" && !found.running) {
+    const over = this.#leaseOver(await this.#ledger.leaseEnd(id));
+    if (over || (found !== "unknown" && !found.running)) {
       return providerFailed("the environment has stopped", false);
     }
-    if (!(error instanceof LostOrOwn)) return error;
-    const reached = await runInside(this.provider, handle, { words: ["true"], mark: mark() }).then(
-      ({ code }) => code === 0,
-      () => false,
-    );
-    return reached ? error.code : providerFailed("the connection was lost", true);
+    return error;
   }
 }
 
