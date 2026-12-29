@@ -115,8 +115,7 @@ Closing the window drops the ledger: the next one draws the lists as they are.
   over the real ledger,
   and what the window says of each once all has landed.
 - [`../src/renderer/src/app/predictedCards.test.ts`](../src/renderer/src/app/predictedCards.test.ts): where a refused or unconfirmed press leaves its card and words.
-- [`../src/renderer/src/cards/stageSlots.test.ts`](../src/renderer/src/cards/stageSlots.test.ts) and
-  [`../tests/browser/card-refusal-same-body.test.tsx`](../tests/browser/card-refusal-same-body.test.tsx):
+- [`../src/renderer/src/cards/stageSlots.test.ts`](../src/renderer/src/cards/stageSlots.test.ts) and [`../tests/browser/card-refusal-same-body.test.tsx`](../tests/browser/card-refusal-same-body.test.tsx):
   a card pressed away comes back as the same page when refused.
 - [`../src/preload/changeDoor.test.ts`](../src/preload/changeDoor.test.ts): what the page hears of each request, and in what order.
 - [`../tests/e2e/card-presses.spec.ts`](../tests/e2e/card-presses.spec.ts):

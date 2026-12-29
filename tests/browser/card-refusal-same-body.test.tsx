@@ -90,6 +90,12 @@ test("a card's own body says why its press was refused after the card had left, 
   expect(alerts()).toEqual([]);
   reply.refuse(REPLY_REASON);
   await expect.poll(alerts).toEqual([REPLY_REASON]);
+  await userEvent.click(field());
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => reply.calls).toBe(2);
+  reply.take();
+  await expect.poll(() => field().value).toBe("");
+  expect(alerts()).toEqual([]);
 
   // Section: the next card comes forward, and the refused one still returns with the same body.
   const [first] = home["inf:cards:list"] as Card[];
@@ -112,7 +118,6 @@ test("a card's own body says why its press was refused after the card had left, 
   await stageAtRest();
   await pressInBody();
   await expect.poll(() => act.calls).toBe(3);
-  act.refuse = () => {};
   act.take();
   bridge.push("inf:cards", [
     { ...first, id: "next", title: NEXT, body: "<p>Two crews can go.</p>" },
