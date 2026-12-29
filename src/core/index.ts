@@ -290,11 +290,19 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
     forgetMoved(host.app.userDataDir);
   }
   // Said once, on the first start after a takeover from an old home that kept no way back.
-  const leftOut = paused ? null : await keptLeftOutToTell(host.app.userDataDir);
-  if (leftOut) {
-    services.broadcastEvent({ type: "firstmate_note", ...saidLine(leftOut) });
-    await forgetKeptLeftOut(host.app.userDataDir);
-  }
+  // Read beside the start, never awaited in it, so the start's later steps keep their
+  // order against an early quit.
+  if (!paused)
+    void keptLeftOutToTell(host.app.userDataDir)
+      .then(async (leftOut) => {
+        if (!leftOut) return;
+        services.broadcastEvent({ type: "firstmate_note", ...saidLine(leftOut) });
+        await forgetKeptLeftOut(host.app.userDataDir);
+      })
+      .catch((error: unknown) =>
+        // i18n-exempt: a line of the app's own log, never shown
+        console.warn(`[core] could not tell the kept jobs left out: ${String(error)}`),
+      );
   // The connection file (docs/custom-api.md, "Connection file").
   const customApiFile = followCustomApiFile(services.settings, services.vault, () => {
     services.slots.reconcile();
