@@ -708,7 +708,7 @@ describe("typed failures from the real client", () => {
     expect(failed).toEqual([
       expect.objectContaining({
         type: "turn_failed",
-        cutOff: { class: "no_headroom", resetsAt: reset * 1000 },
+        cutOff: expect.objectContaining({ class: "no_headroom", resetsAt: reset * 1000 }),
       }),
     ]);
   });

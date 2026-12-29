@@ -398,7 +398,7 @@ describe("extra usage in the pushed reading", () => {
 
   // Reported: a credits-only model's refusal paused the whole Claude account
   // while its plan windows had room. The refusal names the model it held.
-  it("names the model a refusal for usage credits holds, and none for a spent plan window", () => {
+  it("names the model on every spent-allowance refusal, with or without the credits marker", () => {
     const failedOn = (name: string) => {
       const state = createNormalizerState();
       state.model = "claude-fable-5-2";
@@ -414,9 +414,11 @@ describe("extra usage in the pushed reading", () => {
       resetsAt: 1_763_074_800_000,
       model: "claude-fable-5-2",
     });
+    // The scope is decided from the plan meter (`spentAllowanceHold`), not here.
     expect(failedOn("claude-rate-limit-out-of-credits.json")).toEqual({
       class: "no_headroom",
       resetsAt: 1_763_074_800_000,
+      model: "claude-fable-5-2",
     });
   });
 });
