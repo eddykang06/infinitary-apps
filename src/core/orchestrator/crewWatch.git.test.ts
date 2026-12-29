@@ -549,41 +549,61 @@ describe("closed task worktrees always go, work saved first (real git)", {
     },
   );
 
-  // Same intent: a task can also close once a start has taken its commit. Its
-  // edits are then saved too late for the new copy, so only the brief can tell.
-  it("a task whose source closes once its commit is taken is told to bring in the edits saved since", async () => {
-    const harness = await commissionReal();
-    const { supervisor, tasks, crewmate, taskId, cwd, realWorkspace } = harness;
-    if (!realWorkspace) throw new Error("The harness has no real workspace.");
-    writeFileSync(join(cwd, "meter.txt"), "edited, never committed\n");
-    const next = supervisor.intake.plan({
-      title: "Relabel the dial",
-      intent: intentOf("relabel the dial"),
-      shape: { branch_from: tasks.get(taskId)?.key ?? taskId },
-    });
-    const make = realWorkspace.createTaskWorktree.bind(realWorkspace);
-    vi.spyOn(realWorkspace, "createTaskWorktree").mockImplementationOnce(async (...asked) => {
-      await supervisor.settling.closing.closeTask(taskId, {
-        status: "done",
-        reason: "finished",
-        actor: "firstmate",
+  // Same intent: a task can also close once a start has taken its commit, or
+  // before a failed start is tried again on the copy it left. Its edits are
+  // then saved too late for the new copy, so only the brief can tell.
+  it.each([
+    { closes: "while the copy that builds on it is made", failsFirst: false },
+    { closes: "between a failed start and its retry", failsFirst: true },
+  ])(
+    "a task whose source closes $closes is told to bring in the edits saved since",
+    async ({ failsFirst }) => {
+      const harness = await commissionReal();
+      const { supervisor, tasks, sessions, crewmate, taskId, cwd, realWorkspace } = harness;
+      if (!realWorkspace) throw new Error("The harness has no real workspace.");
+      writeFileSync(join(cwd, "meter.txt"), "edited, never committed\n");
+      const next = supervisor.intake.plan({
+        title: "Relabel the dial",
+        intent: intentOf("relabel the dial"),
+        shape: { branch_from: tasks.get(taskId)?.key ?? taskId },
       });
-      return make(...asked);
-    });
+      const close = () =>
+        supervisor.settling.closing.closeTask(taskId, {
+          status: "done",
+          reason: "finished",
+          actor: "firstmate",
+        });
+      const make = realWorkspace.createTaskWorktree.bind(realWorkspace);
+      const making = vi.spyOn(realWorkspace, "createTaskWorktree");
+      if (failsFirst) {
+        vi.mocked(sessions.open).mockRejectedValueOnce(new Error("Claude is not signed in here."));
+        await supervisor.starts.startQueuedNow(next.key);
+        await vi.waitFor(
+          () => expect(tasks.get(next.id)?.startNotice).toContain("not signed in"),
+          REAL_GIT_WAIT,
+        );
+        await close();
+      } else
+        making.mockImplementationOnce(async (...asked) => {
+          await close();
+          return make(...asked);
+        });
 
-    await supervisor.starts.startQueuedNow(next.key);
-    await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(2), REAL_GIT_WAIT);
+      await supervisor.starts.startQueuedNow(next.key);
+      await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(2), REAL_GIT_WAIT);
 
-    const copy = tasks.get(next.id)?.worktreeDir ?? "";
-    const brief = crewmate.promptCalls[1] ?? "";
-    expect(existsSync(join(copy, "meter.txt"))).toBe(false);
-    expect(brief).not.toContain("its commits are already on your branch");
-    const told = /run git (merge \S+), then/.exec(brief)?.[1] ?? "the brief names no merge";
-    await git(copy, told.split(" "));
-    expect(readFileSync(join(copy, "meter.txt"), "utf8")).toBe("edited, never committed\n");
-    await closedCopiesParked(harness);
-    await supervisor.disposeAll();
-  });
+      expect(making).toHaveBeenCalledTimes(failsFirst ? 2 : 1);
+      const copy = tasks.get(next.id)?.worktreeDir ?? "";
+      const brief = crewmate.promptCalls[1] ?? "";
+      expect(existsSync(join(copy, "meter.txt"))).toBe(false);
+      expect(brief).not.toContain("its commits are already on your branch");
+      const told = /run git (merge \S+), then/.exec(brief)?.[1] ?? "the brief names no merge";
+      await git(copy, told.split(" "));
+      expect(readFileSync(join(copy, "meter.txt"), "utf8")).toBe("edited, never committed\n");
+      await closedCopiesParked(harness);
+      await supervisor.disposeAll();
+    },
+  );
 
   it("a save that fails keeps the tree and branch, and says so in the feed", async () => {
     const harness = await commissionReal();

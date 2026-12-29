@@ -866,7 +866,7 @@ export class CrewStarts {
         typeof brief === "string" ? brief : brief(),
         spec.repoId,
         pictures.section,
-        fromSource ? { startedAt: task.workspace?.acquired?.base.sha } : undefined,
+        fromSource,
         restart,
       );
       if (this.core.tasks.get(taskId) !== task)

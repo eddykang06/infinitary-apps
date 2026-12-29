@@ -298,10 +298,9 @@ export class CrewBrief {
     brief: string,
     repoId: string | null,
     pictures = "",
-    // Given when this start's working copy begins at its branch_from source,
+    // Whether this start's working copy begins at its branch_from source,
     // the base the start chose: an approved base or a review's version wins.
-    // `startedAt` is the commit a copy this start made here began at.
-    fromSource?: { startedAt: string | undefined },
+    fromSource = false,
     restart?: { id: string; ref: string },
   ): Promise<BriefPart[]> {
     const sections: BriefPart[][] = [];
@@ -411,14 +410,7 @@ export class CrewBrief {
       const machines = this.options.machines;
       if (machine === LOCAL_MACHINE_ID) {
         await this.giveHere(record, branchFrom.ref);
-        // A source that closes once its commit is taken saves its uncommitted
-        // edits as a later one, which the copy lacks.
-        const startedAt = fromSource?.startedAt;
-        sections.push([
-          startedAt && branchFrom.sha && branchFrom.sha !== startedAt
-            ? renderBranchFromEarlierLine({ ...source, startedAt })
-            : renderBranchFromLine(source),
-        ]);
+        sections.push([await this.startsAtLine(record, source, branchFrom.sha)]);
       } else {
         if (!machines?.sourceRef)
           throw new Error("Update Infinitary on the work computer to carry starting work.");
@@ -549,7 +541,7 @@ export class CrewBrief {
         sections.push([
           facts.startingRef
             ? renderBranchFromCarriedLine({ ...source, carried: facts.startingRef })
-            : renderBranchFromLine(source),
+            : await this.startsAtLine(record, source, restart.ref),
         ]);
         // The starting line owns recovery. The ordinary provenance line would ask for it a second time.
         delete facts.keptRef;
@@ -647,6 +639,23 @@ export class CrewBrief {
         })),
       record.shape?.program_part ? "part" : "task",
     );
+  }
+
+  /**
+   * What a copy here holds of the work it starts from, read from the copy: a
+   * source that closes once its commit is taken saves its uncommitted edits
+   * as a later one, and a retry reuses the copy an earlier start left.
+   */
+  private async startsAtLine(
+    record: TaskRecord | undefined,
+    source: { key: string; title: string; ref: string },
+    work: string | null,
+  ): Promise<string> {
+    const copy = record?.worktreeDir;
+    const head = copy && work ? await resolveCommit(copy, "HEAD") : null;
+    return copy && work && head && !(await isAncestor(copy, work, head))
+      ? renderBranchFromEarlierLine({ ...source, startedAt: head })
+      : renderBranchFromLine(source);
   }
 
   /** Where a source's work is here now, past a retire that is putting it away (`sourceCommitHere`). */
