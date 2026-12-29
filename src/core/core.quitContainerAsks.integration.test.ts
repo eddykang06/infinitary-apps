@@ -45,6 +45,15 @@ function alive(pid: number): boolean {
   }
 }
 
+/** Holds a step of a stop until it is opened. */
+function gate(): { opened: Promise<void>; open: () => void } {
+  let open = () => {};
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { opened, open: () => open() };
+}
+
 let docker: ReturnType<typeof silentDocker> | undefined;
 afterEach(() => {
   vi.restoreAllMocks();
@@ -60,8 +69,8 @@ describe.skipIf(process.platform === "win32")("a container app's question as a s
     const asks = silentDocker(host.app.userDataDir);
     docker = asks;
     const core = await startCore(host);
-    const held = Promise.withResolvers<void>();
-    vi.spyOn(core.services.placed, "answersWritten").mockReturnValue(held.promise);
+    const held = gate();
+    vi.spyOn(core.services.placed, "answersWritten").mockReturnValue(held.opened);
     let quit: Promise<unknown> | undefined;
     try {
       await vi.waitFor(() => expect(asks.running()).toHaveLength(2), { timeout: 30_000 });
@@ -69,7 +78,7 @@ describe.skipIf(process.platform === "win32")("a container app's question as a s
       await vi.waitFor(() => expect(asks.running()).toEqual([]), { timeout: 10_000 });
       expect(asks.asked()).toBe(1);
     } finally {
-      held.resolve();
+      held.open();
       await (quit ?? core.dispose());
     }
   }, 60_000);
@@ -86,7 +95,7 @@ describe.skipIf(process.platform === "win32")("a container app's question as a s
     writeFileSync(join(dirname(dataDir), JOINING_FILE), "{}\n");
     const asks = silentDocker(dataDir);
     docker = asks;
-    const saving = Promise.withResolvers<void>();
+    const saving = gate();
     const started = startHelper({
       dataDir,
       say: () => {},
@@ -97,7 +106,7 @@ describe.skipIf(process.platform === "win32")("a container app's question as a s
           resourcesDir: dataDir,
           watchFactories: () => ({ claude: fakeSessionFactory("claude") }),
         });
-        vi.spyOn(held.host, "saveForHandOver").mockReturnValue(saving.promise);
+        vi.spyOn(held.host, "saveForHandOver").mockReturnValue(saving.opened);
         return held;
       },
     });
@@ -109,7 +118,7 @@ describe.skipIf(process.platform === "win32")("a container app's question as a s
       await vi.waitFor(() => expect(asks.running()).toEqual([]), { timeout: 10_000 });
       expect(asks.asked()).toBe(1);
     } finally {
-      saving.resolve();
+      saving.open();
       await stopped;
     }
   }, 60_000);
