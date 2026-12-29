@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
-import { type AddressInfo, connect } from "node:net";
+import { type AddressInfo, connect, type Socket } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { PassThrough } from "node:stream";
 import { buffer, text } from "node:stream/consumers";
@@ -203,6 +203,47 @@ it("reaches an Agent37 machine's SSH server with the key on the connection alone
   expect(met).toEqual(
     Buffer.concat([Buffer.from("SSH-2.0-far\r\n"), Buffer.from([0, 255, 1, 128])]),
   );
+});
+
+// Found in the kit: a command after a sleep went over the connection from before it, and was lost.
+it("reaches an Agent37 machine that woke over a new connection, never the one from before its sleep", async () => {
+  const api = createServer((_request, response) => response.end("{}"));
+  const machine = new WebSocketServer({ port: 0, host: "127.0.0.1" });
+  over.push(
+    () => machine.close(),
+    () => api.close(),
+  );
+  await Promise.all([
+    new Promise((resolve) => machine.once("listening", resolve)),
+    new Promise<void>((resolve) => api.listen(0, "127.0.0.1", resolve)),
+  ]);
+  machine.on("connection", (way) => way.send("hello"));
+  const portOf = (server: { address(): unknown }) => (server.address() as AddressInfo).port;
+  const ways: Socket[] = [];
+  class Client extends Ssh {
+    override async open(_machine: string, { host, port }: SshAddress): Promise<never> {
+      const socket = connect(port, host);
+      over.push(() => socket.destroy());
+      ways.push(socket);
+      expect(await chunk(socket)).toBe("hello");
+      throw new Error("seen");
+    }
+  }
+  const agent37 = new Agent37(
+    (use) => use("the-key"),
+    new Client(scratchDir("agent37-"), () => ({})),
+    {
+      api: `http://127.0.0.1:${portOf(api)}`,
+      machine: () => `ws://127.0.0.1:${portOf(machine)}`,
+    },
+  );
+  over.push(() => agent37.forget("m1"));
+  await expect(agent37.open("m1", "true")).rejects.toThrow("seen");
+  const before = ways[0] as Socket;
+  const ended = new Promise((resolve) => before.once("close", () => resolve("ended")));
+  await agent37.start("m1");
+  expect(await ended).toBe("ended");
+  await expect(agent37.open("m1", "true")).rejects.toThrow("seen");
 });
 
 it("runs no program on this computer that a provider's address for a machine names", async () => {

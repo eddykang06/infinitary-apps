@@ -60,7 +60,7 @@ export class Agent37 implements Provider {
   readonly #withKey: WithKey;
   readonly #ssh: Ssh;
   readonly #machine: (handle: string) => string;
-  readonly #doors = new Map<string, Promise<Server>>();
+  readonly #doors = new Map<string, Promise<Door>>();
   #registered: Promise<void> | undefined;
 
   constructor(withKey: WithKey, ssh: Ssh, addresses: Partial<Agent37Addresses> = {}) {
@@ -140,6 +140,7 @@ export class Agent37 implements Provider {
   }
 
   async start(handle: string): Promise<void> {
+    await this.#shut(handle);
     await this.#settled(`/v1/instances/${encodeURIComponent(handle)}/start`);
   }
 
@@ -162,9 +163,16 @@ export class Agent37 implements Provider {
 
   async forget(handle: string): Promise<void> {
     await this.#ssh.forget(handle);
+    await this.#shut(handle);
+  }
+
+  /** Ends the connections through it too: `ssh` would hand its next commands to one that leads to a machine asleep since. */
+  async #shut(handle: string): Promise<void> {
     const door = this.#doors.get(handle);
     this.#doors.delete(handle);
-    (await door?.catch(() => undefined))?.close();
+    const { server, through } = (await door?.catch(() => undefined)) ?? {};
+    server?.close();
+    for (const socket of through ?? []) socket.destroy();
   }
 
   async open(handle: string, script: string): Promise<Stream> {
@@ -174,7 +182,7 @@ export class Agent37 implements Provider {
       this.#doors.set(handle, door);
       door.catch(() => this.#doors.delete(handle));
     }
-    const { port } = (await door).address() as { port: number };
+    const { port } = (await door).server.address() as { port: number };
     const address: SshAddress = { host: "127.0.0.1", port, user: "root" };
     return this.#ssh.open(handle, address, script);
   }
@@ -184,12 +192,17 @@ export class Agent37 implements Provider {
    * server. The key for the way there stays in this process, and whoever else
    * finds the port still meets the machine's own check of the SSH key.
    */
-  #door(handle: string): Promise<Server> {
-    const server = createServer((socket) => void this.#carry(handle, socket));
+  #door(handle: string): Promise<Door> {
+    const through = new Set<Socket>();
+    const server = createServer((socket) => {
+      through.add(socket);
+      socket.once("close", () => through.delete(socket));
+      void this.#carry(handle, socket);
+    });
     server.unref();
     return new Promise((resolve, reject) => {
       server.once("error", reject);
-      server.listen(0, "127.0.0.1", () => resolve(server));
+      server.listen(0, "127.0.0.1", () => resolve({ server, through }));
     });
   }
 
@@ -226,6 +239,8 @@ export class Agent37 implements Provider {
     else way.addEventListener("open", send, { once: true });
   }
 }
+
+type Door = { server: Server; through: Set<Socket> };
 
 const MOST_WAITING = 4 * 1024 * 1024;
 
