@@ -237,6 +237,13 @@ jobs:
           from: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main' }}
           size-headroom: true
           main-files: true
+          reuse-request: true
+      # The push reads this successful step on the completed attempt, not
+      # merely a green job that may have left its tests to a batch.
+      - &full-branch-scope
+        name: Full branch scope (${{ steps.base.outputs.scope }})
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.branch_check && steps.base.outputs.batch == '' }}
+        run: ':'
       # On a branch built on a batch's version the setup, the job order step,
       # the release notes check, the install and pnpm check still run, measured from that
       # version, and every other step after the base step skips: a held
@@ -244,7 +251,9 @@ jobs:
       # the rebuilt batch again, 15.8 minutes later (INF-16542's fix 5), and
       # so did one whose release note was over its limit (INF-17641).
       - uses: ./.github/actions/pnpm
+        if: ${{ steps.base.outputs.reused == '' }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: ${{ steps.base.outputs.reused == '' }}
         with:
           node-version: 24
           cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
@@ -258,7 +267,7 @@ jobs:
       # install.
       - name: Find job order changes
         id: job-order
-        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.branch_check) }}
+        if: ${{ steps.base.outputs.reused == '' && (github.event_name != 'workflow_dispatch' || inputs.branch_check) }}
         run: node scripts/job-order-status.ts --base "$CHANGE_BASE"
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -272,7 +281,7 @@ jobs:
       # batch-mates'. Plain Node, no install, about two seconds, so a miss
       # fails here instead of in the batch or at the alpha.
       - name: Release notes
-        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.branch_check) }}
+        if: ${{ steps.base.outputs.reused == '' && (github.event_name != 'workflow_dispatch' || inputs.branch_check) }}
         env:
           MAIN: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main' }}
         run: bash scripts/release-notes-change.sh "$MAIN" "$CHANGE_BASE"
@@ -283,17 +292,20 @@ jobs:
       # version answers only for its own lines (INF-17455). Plain Node, no
       # install.
       - name: Size headroom
-        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.branch_check) && steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && (github.event_name != 'workflow_dispatch' || inputs.branch_check) && steps.base.outputs.batch == '' }}
         run: node scripts/file-sizes.ts --headroom --base "$SIZE_BASE"
       # A change that moves the contract's major or view floor is flagged
       # with the phone build the next alpha waits for (docs/testing.md, "What
       # a task branch requests"; INF-4500). Plain Node, never fails.
       - name: Phone contract flag
-        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.branch_check) && steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && (github.event_name != 'workflow_dispatch' || inputs.branch_check) && steps.base.outputs.batch == '' }}
         run: node scripts/phone-contract-flag.ts --base "$CHANGE_BASE"
       - uses: ./.github/actions/node-headers
+        if: ${{ steps.base.outputs.reused == '' }}
       - uses: ./.github/actions/electron-download
+        if: ${{ steps.base.outputs.reused == '' }}
       - run: pnpm install --frozen-lockfile
+        if: ${{ steps.base.outputs.reused == '' }}
         # Scope Node headers to this install, never to Electron rebuilds.
         env:
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
@@ -307,11 +319,12 @@ jobs:
       # a selected wide part.
       - name: Count the parts of the tests a change reaches
         id: reach-parts
-        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.branch_check) && steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && (github.event_name != 'workflow_dispatch' || inputs.branch_check) && steps.base.outputs.batch == '' }}
         run: node scripts/unit-repeats.ts --reach --base "$CHANGE_BASE" --later-parts
       - run: pnpm typecheck
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
       - run: pnpm check
+        if: ${{ steps.base.outputs.reused == '' }}
       # The catalog, Keyboard page, docs site languages and review records
       # checks again, on
       # the branch merged onto main's current version, as the batch will
@@ -322,13 +335,13 @@ jobs:
       # imports through; about ten seconds, and none when the version
       # already holds main.
       - name: Languages on main
-        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.branch_check) && steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && (github.event_name != 'workflow_dispatch' || inputs.branch_check) && steps.base.outputs.batch == '' }}
         env:
           MAIN: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main' }}
         run: bash scripts/languages-on-main.sh "$MAIN"
       - name: Find Tailscale helper changes
         id: tailscale-paths
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
         run: |
           # A plain request checks the selected commit against its first parent.
           changed=$(git diff --name-only --no-renames "${CHANGE_BASE:-HEAD^1}" HEAD -- \
@@ -370,19 +383,21 @@ jobs:
         uses: ./.github/actions/change-base
         with:
           from: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main' }}
+          reuse-request: true
+      - *full-branch-scope
       - uses: ./.github/actions/pnpm
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
         with:
           node-version: 24
           cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
       - uses: ./.github/actions/node-headers
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
       - uses: ./.github/actions/electron-download
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
       - run: pnpm install --frozen-lockfile
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
         # Scope Node headers to this install, never to Electron rebuilds.
         env:
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
@@ -390,15 +405,15 @@ jobs:
       # and for an integration file it runs that starts one, such as
       # tests/run-temp-root.test.ts (the integration groups install it too).
       - uses: ./.github/actions/browser-chromium
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
       - uses: ./.github/actions/linux-test-tools
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
       # The swept batch's test checkout holds no origin/main (batch-checks.yml,
       # fetch-depth 1), so a test that reads it passes here and fails there
       # (INF-15728). The change's base is found and the tests are chosen from
       # its commit, so nothing after this needs the ref.
       - name: Hide main's ref from the tests
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
         run: git update-ref -d refs/remotes/origin/main
       # Each edited test file runs three rounds here with no retries, ending
       # at the first failed one (INF-17739, the captain's pick "Repeat on
@@ -415,7 +430,7 @@ jobs:
       # A selection holding more measured time than one part runs here only
       # its first part; the other reader machines divide the rest (INF-5493).
       - name: Unit, integration and browser tests that read a changed file
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
         run: node scripts/unit-repeats.ts --reach --base "$CHANGE_BASE" --part 1 --end-history --run
         timeout-minutes: 60
 
@@ -442,15 +457,17 @@ jobs:
         uses: ./.github/actions/change-base
         with:
           from: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main' }}
+          reuse-request: true
+      - *full-branch-scope
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
         with:
           node-version: 24
       # Plain Node can select browser paths before pnpm or its store is set up.
       # A skipped paths step returns no selection, so the install is skipped too.
       - name: Changed paths
         id: paths
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
         run: node scripts/pr-paths.ts --base "$CHANGE_BASE"
       - uses: ./.github/actions/pnpm
         if: ${{ steps.paths.outputs.browser == 'true' }}
@@ -503,19 +520,21 @@ jobs:
         uses: ./.github/actions/change-base
         with:
           from: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main' }}
+          reuse-request: true
+      - *full-branch-scope
       - uses: ./.github/actions/pnpm
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
         with:
           node-version: 24
           cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
       - uses: ./.github/actions/node-headers
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
       - uses: ./.github/actions/electron-download
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
       - run: pnpm install --frozen-lockfile
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
         # Scope Node headers to this install, never to Electron rebuilds.
         env:
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
@@ -524,7 +543,7 @@ jobs:
       # test tools.
       - name: Count the parts of the tests a change reaches
         id: count
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
         env:
           PART: ${{ matrix.part }}
         run: node scripts/unit-repeats.ts --reach --base "$CHANGE_BASE" --needs-part "$PART"
@@ -570,6 +589,7 @@ jobs:
         uses: ./.github/actions/change-base
         with:
           from: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main' }}
+      - *full-branch-scope
       - uses: ./.github/actions/pnpm
         if: ${{ steps.base.outputs.batch == '' }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -972,10 +992,12 @@ jobs:
         uses: ./.github/actions/change-base
         with:
           from: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main' }}
+          reuse-request: true
+      - *full-branch-scope
       - uses: ./.github/actions/pnpm
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
         with:
           node-version: 24
           cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
@@ -984,14 +1006,14 @@ jobs:
       # it says nothing, so the build and the critical path skip too.
       - name: Changed paths
         id: paths
-        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.branch_check) && steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && (github.event_name != 'workflow_dispatch' || inputs.branch_check) && steps.base.outputs.batch == '' }}
         run: node scripts/pr-paths.ts --base "$CHANGE_BASE"
       - uses: ./.github/actions/node-headers
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
       - uses: ./.github/actions/electron-download
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
       - run: pnpm install --frozen-lockfile
-        if: ${{ steps.base.outputs.batch == '' }}
+        if: ${{ steps.base.outputs.reused == '' && steps.base.outputs.batch == '' }}
         # Scope Node headers to this install, never to Electron rebuilds.
         env:
           INFINITARY_PHONE_FILES: skip
@@ -1118,6 +1140,7 @@ jobs:
         uses: ./.github/actions/change-base
         with:
           from: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main' }}
+      - *full-branch-scope
       - uses: ./.github/actions/pnpm
         if: ${{ steps.base.outputs.batch == '' }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020

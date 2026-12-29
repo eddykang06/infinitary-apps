@@ -49,6 +49,45 @@ vi.setConfig({ testTimeout: 10_000 });
 
 /** The pull request's checks and main's sweep jobs (ci.yml). */
 
+// The weekly CI audit's approved reuse rule shortens a push without
+// changing its named successful proof or skipping push-only checks.
+it("turns only the covered push jobs into successful proof readers", () => {
+  const { jobs } = loadCi();
+  const context = (event: string, full: boolean, batch: string, reused = "") => ({
+    github: { event_name: event },
+    inputs: { branch_check: full },
+    runner: { environment: "github-hosted" },
+    steps: { base: { outputs: { batch, reused } } },
+  });
+  for (const id of [...STARTED, WIDE, "journeys-list"]) {
+    const job = jobs[id];
+    if (!job) throw new Error(`Missing ${id}`);
+    const base = job.steps.findIndex((step) => step.id === "base");
+    const later = job.steps.slice(base + 1);
+    const [marker] = later;
+    for (const event of ["push", "workflow_dispatch", "pull_request"]) {
+      for (const full of [false, true]) {
+        for (const batch of ["", "held-version"]) {
+          expect(workflowValue(marker?.if ?? "true", context(event, full, batch)), id).toBe(
+            event === "workflow_dispatch" && full && batch === "",
+          );
+        }
+      }
+    }
+    if (STARTED.includes(id)) {
+      expect(job.steps[base]?.with?.["reuse-request"], id).toBe(true);
+      const reused = context("push", false, "", "52393502309/attempts/2");
+      const running = later.filter((step) => workflowValue(step.if ?? "true", reused));
+      expect(running, id).toEqual([]);
+    } else {
+      expect(job.steps[base]?.with?.["reuse-request"], id).toBeUndefined();
+    }
+  }
+  expect(workflowString(jobs["code-checks"]?.name ?? "", { github: { event_name: "push" } })).toBe(
+    "Branch push · Code checks (Linux)",
+  );
+});
+
 describe("local packaging identity (electron-builder.dev.yml)", () => {
   /**
    * Captain: "ok move it too but as a separate task" extends INF-2224
@@ -195,6 +234,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     const {
       "size-headroom": sized,
       "main-files": mainFiles,
+      "reuse-request": _reuse,
       ...shared
     }: Record<string, unknown> = { ...base?.with };
     expect(sized).toBe(true);
@@ -202,7 +242,8 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     expect(ci.jobs["code-checks"]?.steps).toContain(base);
     for (const other of bases.slice(1)) {
       expect(other.uses).toBe(base?.uses);
-      expect(other.with).toEqual(shared);
+      const { "reuse-request": _reuse, ...withoutReuse } = { ...other.with };
+      expect(withoutReuse).toEqual(shared);
     }
     // INF-2441 (captain's choice: "Run the tests that read each changed file
     // inside the pull request's build check"): the pull request's round of
@@ -301,6 +342,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
       pullRequestCheckout,
       branchCheckout,
       ...bases,
+      ...gate.filter((step) => step.name?.startsWith("Full branch scope (")),
       notes,
       languages,
       phoneFlag,
@@ -839,7 +881,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     (paths, parts) => {
       const requested = ciJobs("workflow_dispatch", false, paths, "", parts, true);
       const pushed = ciJobs("push", false, paths, "", parts);
-      expect(requested.map(({ id, runs }) => [id, runs])).toEqual(
+      expect(requested.map(({ id, runs }) => [id, runs.filter((run) => run !== ":")])).toEqual(
         pushed.map(({ id, runs }) => [id, runs]),
       );
       expect(requested.map(({ name }) => name)).toEqual(
