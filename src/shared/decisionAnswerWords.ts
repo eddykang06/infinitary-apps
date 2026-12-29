@@ -56,7 +56,7 @@ function tagWords(answers: readonly Answer[]): (string | null)[] {
 function riskWords(answers: readonly Answer[]): string {
   const given = {
     risk: "any",
-    about: "both",
+    about: "sides",
     ...Object.fromEntries(RISK_DIMENSIONS.map((id) => [id, "unnamed"])),
     review: "nothing",
     ...Object.fromEntries(answers.map(({ question, value }) => [question, value])),

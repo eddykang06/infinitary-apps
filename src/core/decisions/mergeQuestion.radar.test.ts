@@ -220,10 +220,11 @@ it("lets a change by only within every limit the words set, for every pair of li
  * Rule (from the maintainer's ask that directions work in anyone's words, not
  * one person's): the answers to the small questions come together as the rule
  * the words gave, a rating they single out at its own limit and every other at
- * the limit on the risk as a whole. An answer given stands. One left unsure is
- * settled only where the words were said to say nothing about risk, which
- * limits nothing, or to speak only of the risk as a whole, which every rating
- * then follows. Words that let medium by once reviewed let only low by without,
+ * the limit on the risk as a whole. An answer left unsure is settled only where
+ * the words were said to say nothing about risk, which limits nothing, or to
+ * speak only of the risk as a whole, which every rating then follows. Words said
+ * to speak of the risk as a whole always limit it, to low where no limit was
+ * read. Words that let medium by once reviewed let only low by without,
  * and words said to let any rating by once reviewed keep their limits, so a
  * high rating asks whatever a review said.
  *
@@ -256,7 +257,7 @@ it("puts the answers together as the rule the words gave, for every pair of limi
   expect(cases).toBe(PAIRS.length * 4 ** 3 * 4);
 });
 
-it("settles only an answer left unsure, and only by what the words are about", () => {
+it("settles an answer left unsure by what the words are about, and never leaves words about the whole risk without a limit", () => {
   const wrong: string[] = [];
   let cases = 0;
   for (const risk of RISK_ALLOWED)
@@ -264,7 +265,13 @@ it("settles only an answer left unsure, and only by what the words are about", (
       for (const review of REVIEW_ANSWERS)
         for (const single of RISK_DIMENSIONS)
           for (const side of ["unnamed", ...RISK_ALLOWED]) {
-            const settled = risk === "unsure" && about === "nothing" ? "any" : risk;
+            const speaks = about === "whole" || about === "both";
+            const settled =
+              risk === "unsure" && about === "nothing"
+                ? "any"
+                : risk === "any" && speaks
+                  ? "low"
+                  : risk;
             const whole = review === "medium" ? "low" : settled;
             const open = side === "unsure" && !["nothing", "whole"].includes(about);
             const own = side === "unnamed" || (side === "unsure" && !open) ? whole : side;

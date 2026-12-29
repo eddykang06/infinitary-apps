@@ -237,10 +237,12 @@ export function riskTone(level: RiskLevel): "ok" | "warn" | "danger" {
  * and the window's words for a reading both put the answers together here, so
  * they can never disagree.
  *
- * An answer given stands; only one left unsure is settled by another. Words
- * that say nothing about risk limit nothing, words about the risk as a whole
- * limit no side by itself, and words that let medium by only once reviewed let
- * only low by without a review, whatever was made of the whole.
+ * An answer left unsure is settled by another: words that say nothing about
+ * risk limit nothing, and words about the risk as a whole limit no side by
+ * itself. Where two answers disagree the stricter stands: words that speak of
+ * the risk as a whole let only low by when no limit was read from them, as the
+ * question asks of words that name no level, and so do words that let medium
+ * by only once reviewed.
  *
  * A review said to let any rating by lifts no limit, so a high rating still
  * asks. In scoring, a model gave that answer to words that want a person's
@@ -253,8 +255,13 @@ export function riskRuleOf(answers: Readonly<Record<string, string>>): {
   review: string | undefined;
 } {
   const { risk, about, review } = answers;
+  const limitMissed = risk === "any" && (about === "whole" || about === "both");
   const whole =
-    review === "medium" ? "low" : risk === "unsure" && about === "nothing" ? "any" : risk;
+    review === "medium" || limitMissed
+      ? "low"
+      : risk === "unsure" && about === "nothing"
+        ? "any"
+        : risk;
   const limits = Object.fromEntries(
     RISK_DIMENSIONS.map((dimension) => {
       const side = answers[dimension];

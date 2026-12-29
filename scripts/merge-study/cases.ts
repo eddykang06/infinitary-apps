@@ -18,8 +18,11 @@ export const model = "claude-opus-5-5";
  * The questions the labels were voted on with. A label says which direction
  * covers a change, so it outlives them: a later merge question is scored on
  * the same cases, while new votes need the questions named here. The saved
- * readings outlive a later reading question only while it reads every study
- * wording the same, so score that before you change its version.
+ * readings are the right ones for the study's words, not what a model answers
+ * today: asked once each with reading13, Claude Haiku read about one wording in
+ * eight more strictly, such as "ask me about Careful changes" as a limit on
+ * risk, and none more loosely. So the study scores the merge question alone,
+ * and scripts/score-merge.ts scores both together.
  */
 export const voted: { merge: string; reading: string } = { merge: "merge14", reading: "reading11" };
 /** A reading as today's build states it: the study's manifests keep the names `voted.reading` gave its two readings. */

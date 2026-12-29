@@ -353,10 +353,12 @@ The listed uses are:
   Each question's three votes are counted on their own,
   and code puts the ten answers together (`composeRiskReading`, `riskRuleOf`),
   a dimension the words single out keeping its own limit and any other taking the whole's.
-  An answer given stands, and one left unsure is settled only by another:
+  An answer left unsure is settled by another:
   words that say nothing about risk limit nothing,
-  words about risk as a whole limit no dimension by itself,
-  and words that let medium by only once reviewed let only low by without a review.
+  and words about risk as a whole limit no dimension by itself.
+  Where two answers disagree, the stricter stands:
+  words that speak of risk as a whole let only low by when no limit was read from them,
+  and so do words that let medium by only once reviewed.
   The kept reading is `none` where the words set no limit and ask no review,
   `unsure` where no dimension's limit could be read,
   and otherwise one level per dimension and the review's effect,
