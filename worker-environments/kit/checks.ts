@@ -38,7 +38,8 @@ const LISTENS = (port: number) =>
   `{ nc -z 127.0.0.1 ${port} 2>/dev/null || grep -qis ":${port.toString(16)} .* 0A " /proc/net/tcp; }`;
 const get = (port: number) => {
   const page = `http://127.0.0.1:${port}/`;
-  return `{ if command -v wget >/dev/null; then wget -q -T 10 -O - ${page}; else curl -sf -m 10 ${page}; fi; }`;
+  // GNU's wget tries a closed connection again twenty times, for minutes.
+  return `{ if command -v curl >/dev/null; then curl -sf -m 10 ${page}; else wget -q -T 10 -O - ${page}; fi; }`;
 };
 
 const run = promisify(execFile);

@@ -71,7 +71,7 @@ export function home() {
   const settings = new SettingsStore(db);
   return {
     f,
-    db,
+    cloudStore: new CloudKeyStore(db),
     heard,
     failures,
     settings,
@@ -170,7 +170,7 @@ export const PLACES: Record<string, (h: GiveHome) => Promise<Joined>> = {
     const stand = await keyed("e2b");
     const keys = cloudKeys({
       secrets: h.f.settings,
-      store: new CloudKeyStore(h.db),
+      store: h.cloudStore,
       address: stand.url,
     });
     const machines = PROVIDERS.e2b({

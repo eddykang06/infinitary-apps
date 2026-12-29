@@ -12,7 +12,8 @@ import { promisify } from "node:util";
  * the parts the cloud driver calls. Each machine is a container of a runtime
  * on this computer, so a command inside is a real one. A key other than KEY is
  * refused. What it leaves out: a provider's own network, prices, limits and
- * timing, a real SSH server, and Agent37's sleep after a time without traffic.
+ * timing (but for E2B's list, which leaves a new machine out for a while, and
+ * its templates, which take a while to build), a real SSH server, and Agent37's sleep after a time without traffic.
  *
  * `node cloudStandIn.ts <runtime> <folder> [image]` serves until it is ended,
  * and prints its address. The folder gets an `ssh` that leads to a machine's
@@ -20,6 +21,8 @@ import { promisify } from "node:util";
  */
 
 export const KEY = "stand-in-key";
+/** How long E2B's list leaves out a machine it just made. */
+const UNLISTED_MS = 2000;
 const IMAGE = "docker.io/library/node:24-bookworm";
 
 type Machine = {
@@ -29,11 +32,14 @@ type Machine = {
   cpus: number;
   memoryMiB: number;
   state: "running" | "stopped";
+  madeAt: number;
   endsAt?: number;
 };
 
 /** The parts of the three providers' requests this reads. */
 type Sent = {
+  name?: string;
+  templateID?: string;
   timeout?: number;
   cpuCount?: number;
   memoryMB?: number;
@@ -52,6 +58,8 @@ export class CloudStandIn {
   readonly calls: string[] = [];
   readonly #runtime: string;
   readonly #image: string;
+  /** E2B's templates by name. Those of the person's own are built from another, and ready once asked about twice. */
+  readonly #templates = new Map([["base", { cpus: 2, memoryMiB: 512, asked: 2 }]]);
   readonly #made = new Map<string, Promise<Machine>>();
   readonly #processes = new Map<string, ChildProcessWithoutNullStreams>();
   readonly #server = createServer({ requestTimeout: 0 }, (request, response) => {
@@ -137,7 +145,15 @@ export class CloudStandIn {
       const name = `stand-in-${id}`;
       const size = ["--cpus", String(cpus), "--memory", `${memoryMiB}M`];
       await this.#run("run", "-d", "--name", name, ...size, this.#image, "sleep", "infinity");
-      const machine: Machine = { id, name, tags, cpus, memoryMiB, state: "running" };
+      const machine: Machine = {
+        id,
+        name,
+        tags,
+        cpus,
+        memoryMiB,
+        state: "running",
+        madeAt: Date.now(),
+      };
       if (seconds) machine.endsAt = Date.now() + seconds * 1000;
       this.machines.set(id, machine);
       return machine;
@@ -173,15 +189,40 @@ export class CloudStandIn {
       envdAccessToken: `token-${machine.id}`,
     });
     const [, first, second, third, fourth] = url.pathname.split("/");
+    if (second === "templates" || first === "templates") {
+      const name = String(first === "templates" ? second : (third ?? body.name));
+      const { cpuCount: cpus = 2, memoryMB: memoryMiB = 512 } = body;
+      if (method === "POST" && !third) {
+        this.#templates.set(name, { cpus, memoryMiB, asked: 0 });
+        return reply(response, 202, { templateID: name, buildID: "build" });
+      }
+      const template = this.#templates.get(name);
+      if (!template) return reply(response, 404, { message: "no such template" });
+      if (method === "POST") return void response.writeHead(202).end();
+      const ready = first === "v2" ? template.asked >= 2 : ++template.asked >= 2;
+      if (first === "v2") return reply(response, 200, ready ? { defaultBuild: {} } : {});
+      return reply(response, 200, { status: ready ? "ready" : "building" });
+    }
     if (first === "v2" && second === "sandboxes" && !third) {
       if (method === "GET") {
         const wanted = [...new URLSearchParams(url.searchParams.get("metadata") ?? "")];
-        const all = [...this.machines.values()].filter(({ tags }) =>
-          wanted.every(([name, value]) => tags[name] === value),
+        const all = [...this.machines.values()].filter(
+          ({ tags, madeAt }) =>
+            madeAt + UNLISTED_MS <= Date.now() &&
+            wanted.every(([name, value]) => tags[name] === value),
         );
         return reply(response, 200, all.map(shown));
       }
-      const { cpuCount: cpus = 2, memoryMB: memoryMiB = 512, metadata: tags = {} } = body;
+      if (body.cpuCount || body.memoryMB) {
+        const message = "Resizable templates are not enabled for your team";
+        return reply(response, 400, { message });
+      }
+      const template = this.#templates.get(body.templateID ?? "");
+      if (!template || template.asked < 2) {
+        return reply(response, 404, { message: "no such template" });
+      }
+      const { cpus, memoryMiB } = template;
+      const { metadata: tags = {} } = body;
       const machine = await this.#create(key, { cpus, memoryMiB, tags }, body.timeout);
       return reply(response, 201, shown(machine));
     }

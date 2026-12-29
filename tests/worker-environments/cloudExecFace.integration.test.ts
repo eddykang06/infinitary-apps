@@ -28,6 +28,7 @@ import type { Provider } from "../../worker-environments/drivers/cloud/provider.
 import { LostOrOwn, Ssh, type SshAddress } from "../../worker-environments/drivers/cloud/ssh.ts";
 import { providerFailed } from "../../worker-environments/lib/protocol.ts";
 import { scratchDir } from "../helpers/scratchDirs";
+import { CloudStandIn, KEY } from "./cloudStandIn";
 import { MemoryCloud } from "./memoryCloud";
 
 /**
@@ -429,6 +430,29 @@ async function e2bAnswering(status: number, body: object, after: object[]) {
   const address = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return new E2b((use) => use("the-key"), { api: address, machines: address }).open("m1", "cat");
 }
+
+// Found at E2B with a free account, which refuses a size of the machine's own.
+it("makes a machine of any size at an E2B account that may not resize one, and builds each size once", async () => {
+  const standIn = new CloudStandIn("true");
+  const api = await standIn.open(scratchDir("e2b-sizes-"));
+  over.push(() => standIn.close());
+  const e2b = () => new E2b((use) => use(KEY), { api, machines: api });
+  const make = async (from: E2b, memoryMiB: number) => {
+    const size = { cpus: 2, memoryMiB };
+    const key = `${memoryMiB}-${standIn.machines.size}`;
+    const machine = { key, template: "base", size, leaseSeconds: 60, tags: {} };
+    return (await from.create(machine)).size;
+  };
+  const one = e2b();
+  expect(await Promise.all([make(one, 4096), make(one, 8192), make(one, 512)])).toEqual([
+    { cpus: 2, memoryMiB: 4096 },
+    { cpus: 2, memoryMiB: 8192 },
+    { cpus: 2, memoryMiB: 512 },
+  ]);
+  expect(await make(one, 4096)).toEqual({ cpus: 2, memoryMiB: 4096 });
+  expect(await make(e2b(), 4096)).toEqual({ cpus: 2, memoryMiB: 4096 });
+  expect(standIn.calls.filter((call) => call === "POST /v3/templates")).toHaveLength(2);
+});
 
 // Found in review: a command whose input E2B lost waited for it, and the app with it, for ever.
 it("ends a command at E2B whose input was lost, and lets one that closed its input tell its own code", async () => {

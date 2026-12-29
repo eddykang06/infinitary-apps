@@ -1,4 +1,6 @@
+import { createHash, randomUUID } from "node:crypto";
 import { PassThrough, Writable } from "node:stream";
+import { setTimeout as pause } from "node:timers/promises";
 import { type EnvironmentSpec, providerFailed, refused } from "../../lib/protocol.ts";
 import {
   Api,
@@ -20,6 +22,7 @@ const ADDRESSES: E2bAddresses = {
 };
 
 const USUAL: Size = { cpus: 2, memoryMiB: 4096 };
+const TEMPLATE = "base";
 const TEMPLATE_SIZE: Size = { cpus: 2, memoryMiB: 512 };
 const MOST: Size = { cpus: 32, memoryMiB: 32_768 };
 const MEMORY_STEP = 128;
@@ -30,6 +33,9 @@ const GIB_SECOND = 0.0000045;
 /** The port E2B's own program inside answers on. */
 const INSIDE_PORT = "49983";
 const PING_SECONDS = "50";
+const BUILD_POLL_MS = 1000;
+/** A machine is asked for within this time of its cost being set aside, or by another try, which finds the template built. */
+const BUILD_MS = 2 * 60_000;
 /** One message to a command's input holds this much at most. */
 const INPUT_BYTES = 1024 * 1024;
 
@@ -43,6 +49,8 @@ type Listed = {
   envdAccessToken?: string;
 };
 
+type Build = { status: string; reason?: { message?: string } };
+
 type ProcessEvent = {
   start?: { pid: number };
   data?: { stdout?: string; stderr?: string };
@@ -52,7 +60,7 @@ type ProcessEvent = {
 export class E2b implements Provider {
   readonly name = "e2b";
   readonly title = "E2B";
-  readonly template = "base";
+  readonly template = TEMPLATE;
   readonly platform = { os: "linux", arch: "amd64" } as const;
   readonly isolation = "vm";
   readonly lease = "provider";
@@ -60,6 +68,7 @@ export class E2b implements Provider {
   readonly #api: Api;
   readonly #machines: string;
   readonly #tokens = new Map<string, string>();
+  readonly #sized = new Map<string, Promise<string>>();
 
   constructor(withKey: WithKey, addresses: Partial<E2bAddresses> = {}) {
     const { api, machines } = { ...ADDRESSES, ...addresses };
@@ -88,17 +97,16 @@ export class E2b implements Provider {
   }
 
   async create({ key, template, size, leaseSeconds, tags }: NewMachine): Promise<Found> {
-    const own = size.cpus === TEMPLATE_SIZE.cpus && size.memoryMiB === TEMPLATE_SIZE.memoryMiB;
+    const templateID = await this.#templateOf(template, size);
     const { body } = await this.#api.ask("/v2/sandboxes", {
       method: "POST",
       headers: { "Idempotency-Key": key },
       body: {
-        templateID: template,
+        templateID,
         timeout: leaseSeconds,
         // The end of a lease keeps the files, so that work still inside can be brought out.
         autoPause: true,
         pausedRetentionSeconds: KEPT_SECONDS,
-        ...(own ? {} : { cpuCount: size.cpus, memoryMB: size.memoryMiB }),
         metadata: tags,
       },
     });
@@ -106,6 +114,66 @@ export class E2b implements Provider {
     const found = await this.inspect(sandboxID);
     if (!found) throw providerFailed("the machine is gone", true);
     return found;
+  }
+
+  /**
+   * The template that makes machines of this size. A machine has its
+   * template's size, and only some accounts may ask for another as it is
+   * made, so each size gets a template of its own, built once in the account.
+   */
+  #templateOf(template: string, size: Size): Promise<string> {
+    const { cpus, memoryMiB } = size;
+    if (
+      template === TEMPLATE &&
+      cpus === TEMPLATE_SIZE.cpus &&
+      memoryMiB === TEMPLATE_SIZE.memoryMiB
+    ) {
+      return Promise.resolve(template);
+    }
+    const plain = /^[a-z0-9-]+$/.test(template);
+    const from = plain
+      ? template
+      : createHash("sha256").update(template).digest("hex").slice(0, 16);
+    const name = `workenv-${from}-${cpus}x${memoryMiB}`;
+    let sized = this.#sized.get(name);
+    if (!sized) {
+      sized = this.#built(name, template, size);
+      this.#sized.set(name, sized);
+      sized.catch(() => this.#sized.delete(name));
+    }
+    return sized;
+  }
+
+  async #built(name: string, template: string, { cpus, memoryMiB }: Size): Promise<string> {
+    const until = Date.now() + BUILD_MS;
+    const { status, body } = await this.#api.ask(`/v2/templates/${name}`, { allow: [404] });
+    if (status === 404 || !(body as { defaultBuild?: object }).defaultBuild) {
+      const made = await this.#api.ask("/v3/templates", {
+        method: "POST",
+        headers: { "Idempotency-Key": randomUUID() },
+        body: { name, cpuCount: cpus, memoryMB: memoryMiB },
+      });
+      const { templateID, buildID } = made.body as { templateID: string; buildID: string };
+      await this.#api.ask(`/v2/templates/${templateID}/builds/${buildID}`, {
+        method: "POST",
+        headers: { "Idempotency-Key": randomUUID() },
+        body: { fromTemplate: template },
+      });
+      const path = `/templates/${templateID}/builds/${buildID}/status`;
+      for (let build: Build = { status: "waiting" }; build.status !== "ready"; ) {
+        if (build.status === "error") {
+          const why = build.reason?.message ?? "no reason given";
+          throw providerFailed(`E2B did not build a machine of this size: ${why}`, true);
+        }
+        if (Date.now() > until) break;
+        await pause(BUILD_POLL_MS);
+        build = (await this.#api.ask(path)).body as Build;
+      }
+    }
+    if (Date.now() > until) {
+      throw providerFailed("E2B is still building a machine of this size", true);
+    }
+    return name;
   }
 
   async inspect(handle: string): Promise<Found | undefined> {

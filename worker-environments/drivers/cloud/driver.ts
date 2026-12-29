@@ -300,7 +300,8 @@ export class CloudDriver {
   }
 
   async list(owner: string): Promise<Environment[]> {
-    const all = await this.provider.list(OWNER, sha256(owner));
+    const tagged = await this.provider.list(OWNER, sha256(owner));
+    const all = [...tagged, ...(await this.#unlisted(owner, tagged))];
     const listed = await Promise.all(
       all.map(async (found) => {
         const facts = factsOf(found);
@@ -314,6 +315,20 @@ export class CloudDriver {
       }),
     );
     return listed.filter((one) => one !== undefined);
+  }
+
+  /** Machines this ledger knows by name and the provider's list leaves out: E2B lists a new one only some moments after it made it. */
+  async #unlisted(owner: string, tagged: readonly Found[]): Promise<Found[]> {
+    const listed = new Set(tagged.map(({ handle }) => handle));
+    const claims = await this.#ledger.claimsOf(owner);
+    const found = await Promise.all(
+      claims.map(async ({ id }) => {
+        if ((await this.#ledger.marked(id, "destroyed")) !== undefined) return undefined;
+        const handle = await this.#ledger.marked(id, "made");
+        return handle && !listed.has(handle) ? this.provider.inspect(handle) : undefined;
+      }),
+    );
+    return found.filter((one) => one !== undefined);
   }
 
   async destroy(id: string, owner: string): Promise<void> {

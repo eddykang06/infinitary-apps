@@ -15,6 +15,8 @@ export class MemoryCloud extends MemoryComputer {
   readonly machines = new Map<string, Machine>();
   /** Every machine ever made, which is what a provider bills for. */
   bought = 0;
+  /** Machines the account's list leaves out, as E2B's does for some moments after it made one. */
+  readonly unlisted = new Set<string>();
   /** Each time given to a machine, in the order asked, and refused when it throws. */
   granting: (seconds: number) => void = () => {};
 
@@ -86,7 +88,9 @@ export class MemoryCloud extends MemoryComputer {
       },
       list: async (tag, value) => {
         await step();
-        return [...this.machines.values()].filter(({ tags }) => tags[tag] === value).map(found);
+        return [...this.machines.values()]
+          .filter(({ handle, tags }) => tags[tag] === value && !this.unlisted.has(handle))
+          .map(found);
       },
       remove: async (handle) => {
         await step();

@@ -261,6 +261,8 @@ Only a session whose model runs through Pi goes there (`providerEnters`), since 
 A secret goes inside only for a run the person allows once (`docs/secrets.md`, "In a task's environment").
 
 A machine starts from the provider's own template, with the size the project's `devcontainer.json` asks for; its image is not used there.
+At E2B a machine has its template's size, and only some accounts may ask for another as it is made.
+So the driver builds a template for each size it is first asked for, named such as `workenv-base-2x4096`, and leaves it in the person's account for the next machine.
 
 ### Within the limit and the lease
 

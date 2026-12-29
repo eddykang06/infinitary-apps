@@ -112,6 +112,17 @@ describe("the cloud driver, in every order", () => {
     );
   });
 
+  // Found at E2B: its list left a machine out for the first moments after it was made.
+  it("lists the owner's machine that its provider's own list still leaves out, and no other", async () => {
+    const cloud = await withNeighbours();
+    await driverOf(cloud).create(ID, SPEC);
+    for (const handle of cloud.machines.keys()) cloud.unlisted.add(handle);
+    const ids = async () => (await driverOf(cloud).list("mine")).map(({ id }) => id).sort();
+    expect(await ids()).toEqual(["neighbour", ID]);
+    await driverOf(cloud).destroy(ID, "mine");
+    expect(await ids()).toEqual(["neighbour"]);
+  });
+
   it("removes, starts and renews nothing for a caller that is not the owner", async () => {
     const others: Act[] = [
       destroy("theirs"),

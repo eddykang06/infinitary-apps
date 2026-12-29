@@ -416,6 +416,7 @@ It refuses to pass a variable whose name the runtime's own program reads, such a
 A stopped environment keeps its files and starts again.
 The network is `open`, the workspace is `inside`, and a size is met by the smallest the provider sells that holds it.
 An environment starts from a `template` the provider has, and the driver installs nothing.
+E2B sets a size by the template, so the driver builds one there from the template asked for, once for each size, and it stays in the account.
 
 The key goes to the provider alone.
 It is in no program the driver starts, in nothing inside and in no error.
