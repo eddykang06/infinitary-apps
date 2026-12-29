@@ -237,7 +237,10 @@ A command the app starts for a task, such as a page's saved start, fails while t
 
 A project's commands can run on a machine at E2B, boat.dev or Agent37, on the person's own account.
 Everything in "In the app" and "The copy inside" holds there too, and this section says what differs.
-No launcher or key of the app's is on such a machine, and the one relay there leads to git's route ("What is inside and what stays out"), so no program there can run the app's commands: `app_command` runs them on the computer.
+No launcher or key of the app's is on such a machine,
+and the one relay there leads to git's route ("What is inside and what stays out"),
+so no program there can run the app's commands:
+`app_command` runs them on the computer.
 
 ### What a person allows
 
