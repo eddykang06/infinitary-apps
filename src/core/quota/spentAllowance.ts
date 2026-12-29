@@ -185,7 +185,11 @@ export function narrowHeldModel(
   const held = vault.cutOff(accountId);
   if (!held?.model || held.resetsAt === undefined || !(room.planLeft && room.planLeft > 0))
     return false;
-  vault.modelHolds.hold(accountId, held.model, { resetsAt: held.resetsAt, creditsLeft: 0 });
+  // The reading's own credits, so the model's hold is not ended by the same reading.
+  vault.modelHolds.hold(accountId, held.model, {
+    resetsAt: held.resetsAt,
+    creditsLeft: room.creditsLeft,
+  });
   return vault.noteReading(accountId, room.planLeft);
 }
 
@@ -204,8 +208,11 @@ export type SpentAllowanceSeams = {
   holding(accountId: string): boolean;
   /** Lay a refused reading for one window over the meter until its reset. */
   refuse(accountId: string, refused: { windowId: string; resetsAt: number; at: number }): void;
-  /** The meter moves now rather than at the next reading. */
-  refresh(): void;
+  /**
+   * The meter moves now rather than at the next reading; with an account id,
+   * that Claude account's reading is taken fresh, past the ask interval.
+   */
+  refresh(freshAccountId?: string): void;
 };
 
 /**
@@ -233,10 +240,12 @@ export function recordCutOff(
   const spent = heldAgainst(cutOff, seams.providerOf(accountId), seams.latest(), accountId, now);
   const held = spentAllowanceHold(cutOff, spent, seams.sensedLeft(accountId));
   seams.hold(accountId, held.cutOff, held.seen);
-  if (spent && seams.holding(accountId)) {
+  if (!seams.holding(accountId)) return;
+  if (spent)
     seams.refuse(accountId, { windowId: spent.window.id, resetsAt: spent.resetsAt, at: now });
-    seams.refresh();
-  }
+  // A hold waiting to scope a model needs a reading taken after the refusal.
+  if (held.seen?.model) seams.refresh(accountId);
+  else if (spent) seams.refresh();
 }
 
 /**

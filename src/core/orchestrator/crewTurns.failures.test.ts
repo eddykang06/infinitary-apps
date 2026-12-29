@@ -877,6 +877,11 @@ describe("CrewSupervisor", () => {
       { class: "no_headroom", resetsAt: 1_800_000_000_000, since: 1 },
       "your plan's allowance ran out",
     ],
+    [
+      "still waiting to scope the model",
+      { class: "no_headroom", resetsAt: 1_800_000_000_000, since: 1, model: "claude-fable-5-2" },
+      "Claude refused this model - checking whether your plan has room",
+    ],
     ["held on the model alone", undefined, "this model needs extra usage"],
   ] as const)(
     "words a named model's spent allowance by the scope the vault %s",

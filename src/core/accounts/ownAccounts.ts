@@ -255,7 +255,7 @@ export type OwnPushedWords = {
    */
   rateLimit: (accountId: string, reading: ClaudeRateLimit, refresh: () => void) => void;
   /** The refusal a typed cut-off lays over this computer's readings (`noteCutOff`). */
-  refusal: (refresh: () => void) => OwnRefusal;
+  refusal: (refresh: (freshAccountId?: string) => void) => OwnRefusal;
 };
 
 /** One allowance reader run, kept for the Claude ask interval. */
@@ -740,7 +740,7 @@ export function ownAllowance(
 /** A refused reading laid over a computer's own meter until its reset, and the meter moving now. */
 export type OwnRefusal = {
   refuse: (accountId: string, refused: { windowId: string; resetsAt: number; at: number }) => void;
-  refresh: () => void;
+  refresh: (freshAccountId?: string) => void;
 };
 
 /**

@@ -179,6 +179,13 @@ function credentialDigest(auth: ManagedAuth): string {
 }
 
 /**
+ * A refresh for one Claude account's refused model is `refusal:<account id>`:
+ * forced like a person's Recheck, and only that account's reading skips the
+ * ask interval, though never Claude's saved wait and never prompting.
+ */
+export const REFUSAL_REASON = "refusal:";
+
+/**
  * The per-account quota sensor (broker phase 2): the provider fetchers are
  * unchanged - they take one ManagedAuth and return one outcome - but they run
  * once per enabled vault account instead of once per provider. Each account's
@@ -198,15 +205,19 @@ export function createQuotaFetcher(
     const fetchedAt = now();
     const generatedAt = new Date(fetchedAt).toISOString();
     const allowPrompt = reason === "demand";
-    // A turn's refusal needs a reading taken after it, inside the ask interval
-    // but never past Claude's saved wait, and never prompting (docs/quota.md).
-    const fresh = reason === "refusal";
     const providers = await Promise.all(
       options.auth.accounts().map((account) =>
-        fetchOneAccount(account, options, fetchedAt, allowPrompt, fresh, {
-          asks: claudeAsks,
-          holds: claudeHolds,
-        })
+        fetchOneAccount(
+          account,
+          options,
+          fetchedAt,
+          allowPrompt,
+          reason === `${REFUSAL_REASON}${account.accountId}`,
+          {
+            asks: claudeAsks,
+            holds: claudeHolds,
+          },
+        )
           .catch(
             (): QuotaProviderView => ({
               provider: account.quotaId,

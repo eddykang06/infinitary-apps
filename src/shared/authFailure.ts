@@ -191,6 +191,8 @@ export type CutOffClass = (typeof CUT_OFF_CLASSES)[number];
  * refusal may be that model's usage credits while the plan's own allowance has
  * room (a Claude credits-only model). The recorder holds that model alone while
  * the plan meter reads room, and the account otherwise (`spentAllowanceHold`).
+ * `checking` rides that `model` while the account stays held for it until a
+ * reading taken after the refusal shows whether the plan has room.
  * `limit` rides such a `model` when what is spent is a limit the model
  * shares with a group of the account's models, named as the provider names
  * the group (an Antigravity usage report's "Claude and GPT models"), not
@@ -214,6 +216,7 @@ export type CutOff = {
   class: CutOffClass;
   resetsAt?: number;
   model?: string;
+  checking?: true;
   limit?: string;
   credits?: true;
   creditsState?: CreditsRefusedState;

@@ -26,6 +26,7 @@ export type StandingCutOff = {
   class: CutOffClass;
   since: number;
   resetsAt?: number;
+  model?: string;
   gateway?: GatewayRefusal;
   /** The person's own spending budget is what is spent (`AccountStop`). */
   budget?: AccountBudget;

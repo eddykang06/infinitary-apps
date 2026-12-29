@@ -24,6 +24,7 @@ import { PiAccountBackend } from "../pi/piAccountBackend";
 import { PiAuthService } from "../pi/piAuth";
 import { quotaEntryForPiProvider } from "../quota/auth";
 import { stampSnapshot } from "../quota/creditsSwitch";
+import { REFUSAL_REASON } from "../quota/fetchQuota";
 import { createQuotaHttp, type QuotaHttp } from "../quota/http";
 import { PushedQuotaStore, pushedProviderViews } from "../quota/pushedQuota";
 import { mergeStaleProviders } from "../quota/quotaService";
@@ -342,7 +343,7 @@ export async function startComputerAccounts(
       id,
       cutOff,
       stamped(),
-      words.refusal(() => void readAllowance("pushed")),
+      words.refusal((fresh) => void readAllowance(fresh ? `${REFUSAL_REASON}${fresh}` : "pushed")),
     );
   antigravity.connect(
     vault,

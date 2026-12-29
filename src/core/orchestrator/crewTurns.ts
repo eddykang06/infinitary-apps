@@ -998,12 +998,16 @@ export class CrewTurns {
       }
     }
     // The classifier names the model the turn asked for; the vault decides
-    // the scope, so a run-out it held account-wide keeps no model on the record.
+    // the scope. A hold still waiting to scope the model says it is checking;
+    // a run-out held account-wide keeps no model on the record.
     if (cutOff?.class === "no_headroom" && cutOff.model && task.accountId) {
       const standing = this.core.facts.serveability()?.cutOff(task.accountId);
       if (standing?.class === "no_headroom") {
-        const { model: _model, ...accountWide } = cutOff;
-        cutOff = accountWide;
+        if (standing.model) cutOff = { ...cutOff, checking: true };
+        else {
+          const { model: _model, ...accountWide } = cutOff;
+          cutOff = accountWide;
+        }
       }
     }
     const unread = new Set(this.undeliveredSteerRows(task));

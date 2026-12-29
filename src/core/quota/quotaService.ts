@@ -8,7 +8,7 @@ import { type StepRunner, unstepped } from "../freeze/passSteps";
 import type { AppDatabase } from "../storage/db";
 import { QuotaSnapshotStore } from "../storage/quotaSnapshotStore";
 import { markCredits } from "./catalog";
-import type { QuotaFetchResult } from "./fetchQuota";
+import { type QuotaFetchResult, REFUSAL_REASON } from "./fetchQuota";
 import { CLAUDE_ACCESS_REASON } from "./outcome";
 
 /**
@@ -26,7 +26,7 @@ const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
  * (`demand`, the only one that may ask for access) and a changed login,
  * whose reading must be taken under the new login.
  */
-const FORCED_REASONS: ReadonlySet<string> = new Set(["demand", "account-changed", "refusal"]);
+const FORCED_REASONS: ReadonlySet<string> = new Set(["demand", "account-changed"]);
 /** A focus event only refreshes when the last snapshot is older than this. */
 const FOCUS_STALENESS_MS = 60 * 1000;
 /**
@@ -167,7 +167,10 @@ export class QuotaService {
    */
   refresh(reason: string): Promise<QuotaSnapshotView | undefined> {
     if (this.refreshing) {
-      if (FORCED_REASONS.has(reason) && this.refreshingReason !== reason) {
+      if (
+        (FORCED_REASONS.has(reason) || reason.startsWith(REFUSAL_REASON)) &&
+        this.refreshingReason !== reason
+      ) {
         let followUp = this.followUps.get(reason);
         if (!followUp) {
           followUp = this.refreshing.then(() => {

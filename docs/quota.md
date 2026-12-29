@@ -435,9 +435,13 @@ The fact lives on the account's registry row (`cutOff`, additive: a row an older
   Every other way a hold ends keeps its own way with the readings: a reset ends each at its own reset, a reading with more left ends them, credits serve past them, and another login forgets them.
 - **A hold on one model.**
   A cut-off that names a model holds the account first, against 0% left, and keeps the model on the hold (`spentAllowanceHold`, `AccountCutOff.model`).
-  The refusal also reads the allowance again at once (`quota.refresh("refusal")`: inside the ask interval, never past Claude's saved wait, never prompting).
+  The refusal also reads the allowance again at once (`refusal:<account id>`:
+  that account's reading skips the ask interval,
+  never Claude's saved wait,
+  never prompting;
+  other providers' refusals keep the ordinary refresh).
   The first reading taken after it that shows room in the plan's account-wide windows (`roomOf`;
-  a model's own weekly does not count) narrows the hold to that model alone (`AccountVault.narrowToModel`,
+  a model's own weekly does not count) narrows the hold to that model alone (`narrowHeldModel`,
   called by the sensor) and ends the refusal laid over the meter,
   so the account's other models and the crewmates on them serve on.
   With no room in that reading the account stays held as above; an Antigravity group limit is held on its model at once, below.

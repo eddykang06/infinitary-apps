@@ -155,7 +155,7 @@ export type AccountCutOff = {
   /**
    * The model whose refusal this spent allowance answers (`no_headroom` only):
    * the account is held until a reading taken after the refusal shows whether
-   * the plan itself is spent (`AccountVault.narrowToModel`).
+   * the plan itself is spent (`narrowHeldModel`).
    */
   model?: string;
   stamp: CredentialStamp;

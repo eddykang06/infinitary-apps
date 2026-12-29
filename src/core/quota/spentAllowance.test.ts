@@ -194,7 +194,7 @@ describe("recordCutOff", () => {
       },
       holding: () => held,
       refuse: (id, refused) => calls.push(["refuse", id, refused]),
-      refresh: () => calls.push(["refresh"]),
+      refresh: (fresh) => calls.push(fresh ? ["refresh", fresh] : ["refresh"]),
     };
     return { seam, calls };
   }
@@ -243,8 +243,8 @@ describe("recordCutOff", () => {
   // Reported: a Claude model's refusal paused the whole account while the plan
   // had room. The recorder holds the account against 0% and keeps the model, so
   // the first reading taken after the refusal decides the scope
-  // (`AccountVault.narrowToModel`), never the meter from before it.
-  it("holds a named model's refusal on the account against 0% whatever the earlier meter read", () => {
+  // (`narrowHeldModel`), never the meter from before it.
+  it("holds a named model's refusal on the account against 0% and reads that account fresh", () => {
     const refusal = { class: "no_headroom", resetsAt: RESET, model: "claude-fable-5-2" } as const;
     const { seam, calls } = seams("anthropic-claude", undefined, 60);
     recordCutOff(seam, "acct_claude", refusal, NOW);
@@ -255,33 +255,68 @@ describe("recordCutOff", () => {
         { class: "no_headroom", resetsAt: RESET },
         { leftPercent: 0, model: "claude-fable-5-2" },
       ],
+      ["refresh", "acct_claude"],
     ]);
   });
 
   // The first reading after the refusal decides: room in the plan frees the
-  // account and holds the model; a model's own weekly alone is not plan room.
-  it("narrows a model's account hold to that model only when the plan has room", () => {
-    const hold = vi.fn();
-    const noteReading = vi.fn(() => true);
-    const vault = {
-      cutOff: () => ({
-        class: "no_headroom",
-        since: 1,
+  // account and holds the model with the reading's credits; a model's own
+  // weekly spent at 0% is not the plan running out.
+  describe("narrowing a model's account hold from the reading taken after the refusal", () => {
+    const usage = JSON.parse(
+      readFileSync(
+        join(__dirname, "../../../tests/fixtures/quota-credits/claude-usage.json"),
+        "utf8",
+      ),
+    ) as { limits: Record<string, unknown>[] };
+    const readingAt = (scopedPercent: number, planPercent?: number) =>
+      parseClaudeUsage(
+        {
+          ...usage,
+          limits: usage.limits.map((limit) =>
+            limit.kind === "weekly_scoped"
+              ? { ...limit, percent: scopedPercent }
+              : planPercent !== undefined && limit.kind === "weekly_all"
+                ? { ...limit, percent: planPercent }
+                : limit,
+          ),
+        },
+        Date.parse("2026-11-13T21:00:00Z"),
+      ).windows;
+    const held = () => {
+      const hold = vi.fn();
+      const noteReading = vi.fn(() => true);
+      const vault = {
+        cutOff: () => ({
+          class: "no_headroom",
+          since: 1,
+          resetsAt: RESET,
+          model: "claude-fable-5-2",
+        }),
+        modelHolds: { hold },
+        noteReading,
+      } as unknown as Parameters<typeof narrowHeldModel>[0];
+      return { vault, hold, noteReading };
+    };
+
+    it("holds the model alone when only that model's own weekly is spent", () => {
+      const windows = readingAt(100);
+      const { vault, hold, noteReading } = held();
+      expect(lowestLeft(windows)).toBe(0);
+      expect(narrowHeldModel(vault, "acct_claude", roomOf(windows))).toBe(true);
+      expect(hold).toHaveBeenCalledWith("acct_claude", "claude-fable-5-2", {
         resetsAt: RESET,
-        model: "claude-fable-5-2",
-      }),
-      modelHolds: { hold },
-      noteReading,
-    } as unknown as Parameters<typeof narrowHeldModel>[0];
-    expect(narrowHeldModel(vault, "acct_claude", { planLeft: 0, creditsLeft: 0 })).toBe(false);
-    expect(narrowHeldModel(vault, "acct_claude", { creditsLeft: 0 })).toBe(false);
-    expect(hold).not.toHaveBeenCalled();
-    expect(narrowHeldModel(vault, "acct_claude", { planLeft: 61, creditsLeft: 0 })).toBe(true);
-    expect(hold).toHaveBeenCalledWith("acct_claude", "claude-fable-5-2", {
-      resetsAt: RESET,
-      creditsLeft: 0,
+        creditsLeft: roomOf(windows).creditsLeft,
+      });
+      expect(noteReading).toHaveBeenCalledWith("acct_claude", 39);
     });
-    expect(noteReading).toHaveBeenCalledWith("acct_claude", 61);
+
+    it("leaves the account held when the plan's own weekly is spent too", () => {
+      const { vault, hold, noteReading } = held();
+      expect(narrowHeldModel(vault, "acct_claude", roomOf(readingAt(100, 100)))).toBe(false);
+      expect(hold).not.toHaveBeenCalled();
+      expect(noteReading).not.toHaveBeenCalled();
+    });
   });
 
   // #1552: before any reading of the account a Claude refusal is held
