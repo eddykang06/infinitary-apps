@@ -111,6 +111,10 @@ export class KeptRunning {
       options.say?.(`Removed the kept job "${job.label}" on ${where}.`);
       return { id, removed: true };
     }
+    if (ran.outcome === "unreachable") {
+      this.options.jobs.forget(job.computer, job.folder);
+      return { id, removed: true };
+    }
     const noted = this.options.jobs.note(job.computer, job.folder, {
       removeFailed: {
         at: this.now(),

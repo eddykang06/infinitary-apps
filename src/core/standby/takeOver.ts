@@ -349,7 +349,7 @@ export class TakeOverHere {
       // (`KeptJobs` never deletes its file): a computer from before, or one
       // updated after the old home was lost. This copy's own stands in when
       // both name the same old home's way back.
-      if (brought && !paths.includes(KEPT_JOBS_RECORD)) {
+      if (brought && paths.includes(KEPT_JOBS_RECORD)) {
         const here = join(ownCopy, ...KEPT_JOBS_RECORD.split("/"));
         const ownWayBack = await wayBackOf(join(ownCopy, ...RETURNING_RECORD.split("/")));
         if (

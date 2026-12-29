@@ -606,7 +606,7 @@ export class LeftoverPrograms {
     try {
       this.keptJobs.record(report.kept ?? [], { computer: null, task: taskId, key: record.key });
       for (const home of leftWith)
-        if (home.computer)
+        if (home.keeps)
           this.keptJobs.record(home.keeps, {
             computer: home.computer,
             task: taskId,
