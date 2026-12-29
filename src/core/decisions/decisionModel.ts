@@ -363,7 +363,8 @@ export function renderTogetherInstruction(
  * Reads a reply to a set asked in one call: each line that starts with a
  * question's id answers that question, parsed against its own options. A
  * question whose line is missing, repeated or unreadable gets no value, so
- * only that question fails.
+ * only that question fails. Claude Haiku sometimes copies the heading a
+ * question was served under, as in "question risk: low".
  */
 export function parseTogether(
   reply: string,
@@ -371,9 +372,10 @@ export function parseTogether(
 ): Record<string, string | undefined> {
   const found = new Map<string, string[]>();
   for (const line of reply.split("\n")) {
-    const match = line.match(/^[\s*`>#-]*([A-Za-z0-9_-]+)[\s*`]*[:=]\s*(.*)$/);
+    const match = line.match(/^[\s*`>#[-]*((?:question\s+)?[A-Za-z0-9_-]+)[\s*`\]]*[:=]\s*(.*)$/);
     if (!match) continue;
-    const id = match[1] as string;
+    const named = match[1] as string;
+    const id = Object.hasOwn(questions, named) ? named : named.replace(/^question[\s_-]+/, "");
     if (!Object.hasOwn(questions, id)) continue;
     found.set(id, [...(found.get(id) ?? []), match[2] as string]);
   }

@@ -252,6 +252,17 @@ describe("a set asked together with working lines first", () => {
     ].join("\n");
     expect(parseTogether(reply, set)).toEqual({ door: "left", window: "right" });
   });
+
+  // Claude Haiku's replies while INF-21138's risk questions were scored: a reading whose answers
+  // all carried their question's heading was lost, and every merge under that direction asked.
+  it.each([
+    ["question door: left\nquestion window: right"],
+    ["question_door: left\nwindow: right"],
+    ["[question door]: left\n[question window]: right"],
+  ])("reads an answer that repeats its question's heading: %j", (lines) => {
+    const reply = `working: The question door says nothing of the window.\n\n${lines}`;
+    expect(parseTogether(reply, set)).toEqual({ door: "left", window: "right" });
+  });
 });
 
 describe("questionVersion", () => {
