@@ -1511,7 +1511,7 @@ A fixture whose closing choice never reaches the first mate fails after ten seco
 The live trace must show direct recovery, five new pieces, reuse and start of the existing first piece, plan grounding, the actual dependency graph, no retrieval task and no settlement.
 In this acceptance-turn case all approved pieces use Queued (`when-ready`); every ready piece starts through the host, which is only BUILD in this recorded graph.
 A separate scripted-host case queues two independent roots using ids and case-insensitive task keys, with approved research, reproduction and read-only implement answers as bases.
-The scorer reads the actual dispatched-owner ledger, not `start_now` calls, so newly filed tasks need no seeded alias to prove a start.
+The scorer reads the actual dispatched-owner ledger, not `start_now` calls, so newly filed tasks need no seeded alias to prove a start, and a `start_now` on a ready approved piece passes as its queued start does, as in the three-piece plan of Step titles.
 Missing roots, unexpected or duplicate dispatches, premature blocked starts and pieces left in Backlog fail.
 This is scorer and tool-dispatch coverage, not a live model judgment or an additional case on an approved live sheet.
 Later pieces start through the existing queue after their blockers merge, without a special first-mate wake or turn; moving a piece to Backlog holds it.
