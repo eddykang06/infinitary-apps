@@ -28,6 +28,7 @@ Do not queue a press for later: out of reach, it is refused where it is made, in
   which `createApi` puts under every request the desktop window and the browser page make,
   and which tells the page of each change before it leaves and once it is answered (`changes.follow`).
 - The ledger: `stepLedger`, `drawnCards` and `drawnThread` in [`../src/renderer/src/app/pressLedger.ts`](../src/renderer/src/app/pressLedger.ts), pure.
+- The pressed cards' pages: `selectSlots` in [`../src/renderer/src/cards/stageSlots.ts`](../src/renderer/src/cards/stageSlots.ts), given `pressedAway` from the ledger.
 - The window's lists: `predictionSlice`, `sendPress` and `pressTogether` in [`../src/renderer/src/app/predictedCards.ts`](../src/renderer/src/app/predictedCards.ts).
 
 One writer: `predictedCards.ts` alone writes the drawn cards and threads.
@@ -43,6 +44,8 @@ A press is `sent`, then `accepted`, `refused` or `lost`:
   it goes at once,
   the card is back in its place with the words of the refusal,
   and in front unless the person has pressed something since.
+  Its body never left: the stage keeps a pressed card's page alive, unseen,
+  so the body that asked hears the refusal and has lost nothing its script held.
 - **Lost**, when the connection went and the press's own answer never came:
   at the drop,
   or once the link is back for a reply, a button or a Got it,
@@ -87,7 +90,11 @@ A press that was not made says so where it was made:
 on its card,
 under its reply with the words back in the field,
 or in a line above the message box when its card is not on the stage.
-Those words go as the card is pressed again.
+Those words go as the card is pressed again or replied to.
+A button in a card's own body hears its refusal too,
+and after a lost answer it hears nothing until a list says whether the press was made.
+The card overlay leaves with its last card only once that card's press is settled,
+since nothing else would show the refusal.
 A lost answer that no list settles is asked about again every 15 seconds while the first mate's computer is in reach, so no press waits for good.
 An older list still on its way when a newer reading overtook it can draw a card as it was for the moment until the lists behind it land.
 Closing the window drops the ledger: the next one draws the lists as they are.
@@ -108,6 +115,9 @@ Closing the window drops the ledger: the next one draws the lists as they are.
   over the real ledger,
   and what the window says of each once all has landed.
 - [`../src/renderer/src/app/predictedCards.test.ts`](../src/renderer/src/app/predictedCards.test.ts): where a refused or unconfirmed press leaves its card and words.
+- [`../src/renderer/src/cards/stageSlots.test.ts`](../src/renderer/src/cards/stageSlots.test.ts) and
+  [`../tests/browser/card-refusal-same-body.test.tsx`](../tests/browser/card-refusal-same-body.test.tsx):
+  a card pressed away comes back as the same page when refused.
 - [`../src/preload/changeDoor.test.ts`](../src/preload/changeDoor.test.ts): what the page hears of each request, and in what order.
 - [`../tests/e2e/card-presses.spec.ts`](../tests/e2e/card-presses.spec.ts):
   two apps over a held and cut link,

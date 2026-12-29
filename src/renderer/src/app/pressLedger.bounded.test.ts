@@ -17,8 +17,8 @@ import { card, resetShell, settle, throughDoor } from "./storeTestKit";
 //    that reached the window has shown it.
 // 4. A press is sent at most once.
 // 5. Every press ends, and the window then draws what the home holds.
-// 6. Once all has landed, a press that was not made says why where it was made, and one that was
-//    made says nothing.
+// 6. Once all has landed, a press that was not made says why where it was made, until its card is
+//    pressed or replied to again, and one that was made says nothing.
 // 7. A lost press the home never made ends with a list read once the link is back, never by
 //    waiting out the timer.
 //
@@ -100,7 +100,7 @@ type Pressed = {
   held?: true;
   /** The home did it. */
   made?: true;
-  /** Refused before a later press on its place was made, which takes its words down. */
+  /** Refused before a later press on its place, or a reply on its card, which takes its words down. */
   past?: true;
 };
 
@@ -165,6 +165,14 @@ class Home {
     const pressed: Pressed = { move, sent: 0 };
     for (const one of this.pressed)
       if (one.heard === "refused" && PLACE[one.move] === PLACE[move]) one.past = true;
+      // A reply takes down what its card says, never the line above the message box.
+      else if (
+        move === "reply on a" &&
+        PLACE[one.move] === "a's place" &&
+        one.move !== "bring a back" &&
+        wordsAt(one.move) !== undefined
+      )
+        one.past = true;
     this.pressed.push(pressed);
     this.pressing = pressed;
     const before = state().presses.map(({ id }) => id);

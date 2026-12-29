@@ -85,6 +85,7 @@ import { type CardStage, lendCardStage, notifyCardStage } from "../cardStage";
 import { dictationKeyTakenByPointer } from "../dictationKey";
 import { useCommandKeys } from "../keyHints";
 import { oncePressesHeard, pressesSoFar } from "../presses";
+import { pressedAway } from "../pressLedger";
 import { firstTabbable, lastTabbable } from "../regions";
 import { foldRails, readShellLayout, type ShellLayout, useShellLayout } from "../shellLayout";
 import {
@@ -220,7 +221,9 @@ function useWindowShown(): boolean {
  * replacement that is not ready yet keeps the previous drawing, inert, until
  * it is; then one move (../../cards/stageMoves: a slide for the arrows, a drop
  * for a close, else a crossfade) and one height easing. When the stack
- * empties, the last drawing drops away before the layer goes (`onEmptied`).
+ * empties, the last drawing drops away before the layer goes (`onEmptied`),
+ * and a card pressed away holds the layer, out of sight, until its press is
+ * settled (primitives/predicted-changes.md, "Refused").
  */
 export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   const prevKeys = useCommandKeys("cards.previous");
@@ -283,6 +286,8 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   const closeHeldEntry = useShellStore((s) => s.closeHeldEntry);
   const shown = stackOf({ cards, heldBackCardIds, records });
   const index = Math.min(cardIndex, shown.length - 1);
+  const pressedAwayKey = useShellStore((s) => JSON.stringify(pressedAway(s.presses)));
+  const pressedAwayIds = useMemo(() => JSON.parse(pressedAwayKey) as string[], [pressedAwayKey]);
   const layout = useShellLayout();
   // Side by side (docs/renderer.md, "Side-by-side views"): from the room a
   // full-size card leaves on the stage, the list and the conversation stand
@@ -594,6 +599,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
     card?.recordTaskId !== undefined,
     // Keep Info populated only for this task’s tab visit; leaving it disposes the document.
     selectedTask ? `record:${selectedTask}` : null,
+    { under: pressedAwayIds, stack: shown.map((entry) => entry.id) },
   );
   // The view on the stage, and the stamped change that brought it
   // (`ViewMove`): only the change its own action made plays its motion.
@@ -911,10 +917,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   useLayoutEffect(() => {
     const shell = shellRef.current;
     const key = leaving ?? emptied;
-    if (!key || !shell) {
-      if (!cardId) emptiedRef.current();
-      return;
-    }
+    if (!key || !shell) return;
     const incoming =
       leaving && incomingReady.current
         ? shell.querySelector<HTMLElement>(':scope > [data-stage-entry="shown"]')
@@ -923,8 +926,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
     let gone = false;
     const finish = () => {
       gone = true;
-      if (leaving) setSlots((s) => retireSlot(s, key));
-      else emptiedRef.current();
+      setSlots((s) => retireSlot(s, key));
     };
     if (!drawing) {
       finish();
@@ -973,6 +975,11 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
       } else if (incoming && !flight.arrived) arriving.current = flight;
     };
   }, [leaving, emptied, cardId]);
+  // A card pressed away keeps the layer, whose frames would reload anywhere else.
+  const over = !card && !stage.outgoing && stage.waiting.length === 0;
+  useLayoutEffect(() => {
+    if (over) emptiedRef.current();
+  }, [over]);
   // A cut or a return to a held drawing starts no incoming animation.
   useLayoutEffect(() => {
     if (visibleKey && !revealFlight.current) noteMotionRef.current("reveal", cardId ?? null);
@@ -1198,8 +1205,10 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
       useShellStore.setState({ cardColumnShift: cardShift });
   }, [cardShift]);
 
-  // The drawing a stack that just emptied is still dropping away, if any.
-  const exit = card ? undefined : stage.outgoing?.view;
+  // The drawing a stack that just emptied is still dropping away, or else the
+  // first of the cards that wait unseen on their press, if any.
+  const exit = card ? undefined : (stage.outgoing ?? stage.waiting[0])?.view;
+  const unseen = !card && !stage.outgoing;
   const layerCard = card ?? exit?.entry;
   const layerView = view ?? exit?.view;
   lentStage.current = null;
@@ -1517,14 +1526,15 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
         // The layer is the stack's while a card is up; once the stack empties
         // it only holds the last drawing as it drops away.
         data-card-layer={card ? "" : undefined}
-        data-card-layer-leaving={card ? undefined : ""}
+        data-card-layer-leaving={card || unseen ? undefined : ""}
+        inert={unseen}
         data-thread-home={layerView.home}
         data-card-width={layerCard.width ?? "wide"}
         data-card-size={shownCardSize(layerView.card)}
         data-card-maximized={maximized ? "" : undefined}
         {...(cardPlace ? { [COLUMN_ATTRIBUTE]: "stack" } : {})}
-        style={
-          phone
+        style={{
+          ...(phone
             ? ({
                 position: "absolute",
                 top: "calc(var(--phone-top, 0px) + var(--space-2))",
@@ -1551,8 +1561,9 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
                 ...(maximized
                   ? { "--card-max-height": maximizedHeight(drawsLane(shown.length, viewSwitch)) }
                   : {}),
-              } as CSSProperties)
-        }
+              } as CSSProperties)),
+          ...(unseen ? { visibility: "hidden", pointerEvents: "none" } : {}),
+        }}
       >
         {maximized && <FocusEdge onFocus={() => focusRound("head")} />}
         <CardStack

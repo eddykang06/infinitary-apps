@@ -1,0 +1,121 @@
+import type { Card, CardAction } from "@shared/cards";
+import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { type FakeBridge, fakeBridge } from "./bridge";
+import { seededHome, subscribed } from "./freshHome";
+import { bodyDrawn, inCardBody, inShown, stageAtRest } from "./stack";
+import { openSize, openWindow } from "./window";
+
+/**
+ * A refusal reaches the card body that asked, also once its card has fully
+ * left (primitives/predicted-changes.md, "Refused"). The ask: "card presses
+ * show at once", without a refusal's reason ever being lost to it. The body's
+ * own script writes the reason and counts its presses in a variable no draft
+ * keeps, so only the same live document can show both. The first mate's card
+ * is alone on the stage, then a second one comes forward as it leaves; the
+ * answer is held until the leaving drawing is gone.
+ */
+
+const TITLE = "Choose the survey's first harbour";
+const NEXT = "Choose the winter crew";
+const PRESS = "Use the north harbour";
+const REASON = "The request could not be completed.";
+const REPLY_REASON = "The reply could not be sent.";
+const ACTIONS: CardAction[] = [{ id: "choose", label: "Choose" }];
+const BODY = `<p>The survey boat leaves on the morning tide.</p>
+  <button id="press">${PRESS}</button><p id="said"></p>
+  <script>
+    var pressed = 0;
+    document.getElementById("press").onclick = function () {
+      pressed += 1;
+      fm.action("choose").catch(function (error) {
+        document.getElementById("said").textContent = pressed + ": " + error.message;
+      });
+    };
+  </script>`;
+
+/** Holds `channel`'s newest answer until the test refuses it, as Electron hands a rejection on, or takes it. */
+function hold(bridge: FakeBridge, channel: "inf:cards:act" | "inf:cards:reply", taken: unknown) {
+  const held = { calls: 0, refuse: (_why: string) => {}, take: () => {} };
+  bridge.answer(channel, () => {
+    held.calls += 1;
+    return new Promise<never>((resolve, reject) => {
+      held.refuse = (why) =>
+        reject(new Error(`Error invoking remote method '${channel}': Error: ${why}`));
+      held.take = () => resolve(taken as never);
+    });
+  });
+  return held;
+}
+
+const region = (title: string) => page.getByRole("region", { name: title, exact: true });
+const leavingDrawing = () => document.querySelector('[data-stage-entry="outgoing"]');
+const said = () => inCardBody(TITLE, () => document.getElementById("said")?.textContent ?? "");
+const pressInBody = () =>
+  inCardBody(TITLE, () => (document.getElementById("press") as HTMLButtonElement).click());
+
+const alerts = () =>
+  [...document.querySelectorAll('[role="alert"]')]
+    .filter((line) => line.checkVisibility({ visibilityProperty: true }))
+    .map((line) => line.textContent);
+const field = () => inShown("[data-card-reply] textarea") as HTMLTextAreaElement;
+
+test("a card's own body says why its press was refused after the card had left, alone and behind the next card", async () => {
+  const home = subscribed(await seededHome({ title: TITLE, body: BODY, actions: ACTIONS }));
+  const bridge = fakeBridge(home);
+  bridge.answer("inf:cards:seen-update", { ok: true });
+  const act = hold(bridge, "inf:cards:act", {});
+  await openSize();
+  await openWindow(bridge);
+  await bodyDrawn(TITLE);
+  await stageAtRest();
+
+  // Section: alone, the card has left for good before the refusal comes.
+  await pressInBody();
+  await expect.poll(() => act.calls).toBe(1);
+  await expect.poll(leavingDrawing).toBeNull();
+  expect(region(TITLE).query()).toBeNull();
+  act.refuse(REASON);
+  await expect.element(region(TITLE)).toBeVisible();
+  await expect.poll(said).toBe(`1: ${REASON}`);
+  await stageAtRest();
+  expect(alerts()).toEqual([REASON]);
+
+  // Section: the refusal's line gives way to a reply, whose own refusal then stands alone.
+  const reply = hold(bridge, "inf:cards:reply", { cardId: "same-body", messages: [] });
+  await userEvent.fill(field(), "Can you explain the other harbour?");
+  await userEvent.click(field());
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => reply.calls).toBe(1);
+  expect(alerts()).toEqual([]);
+  reply.refuse(REPLY_REASON);
+  await expect.poll(alerts).toEqual([REPLY_REASON]);
+
+  // Section: the next card comes forward, and the refused one still returns with the same body.
+  const [first] = home["inf:cards:list"] as Card[];
+  if (!first) throw new Error("The seeded home has no card");
+  bridge.push("inf:cards", [
+    first,
+    { ...first, id: "next", title: NEXT, body: "<p>Two crews can go.</p>" },
+  ]);
+  await expect.element(page.getByRole("button", { name: "Next card", exact: true })).toBeVisible();
+  await stageAtRest();
+  await pressInBody();
+  await expect.poll(() => act.calls).toBe(2);
+  await expect.element(region(NEXT)).toBeVisible();
+  await expect.poll(leavingDrawing).toBeNull();
+  act.refuse(REASON);
+  await expect.element(region(TITLE)).toBeVisible();
+  await expect.poll(said).toBe(`2: ${REASON}`);
+
+  // Section: a press that is made lets the body go.
+  await stageAtRest();
+  await pressInBody();
+  await expect.poll(() => act.calls).toBe(3);
+  act.refuse = () => {};
+  act.take();
+  bridge.push("inf:cards", [
+    { ...first, id: "next", title: NEXT, body: "<p>Two crews can go.</p>" },
+  ]);
+  await expect.poll(() => document.querySelector('[data-stage-entry-id="same-body"]')).toBeNull();
+});

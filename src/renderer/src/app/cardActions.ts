@@ -557,6 +557,11 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
         const pressed = await sending;
         if ("lost" in pressed) {
           sentHeld = true;
+          // The body that asked still stands behind the press, so it hears no yes before a list shows one.
+          if (source === "frame")
+            return pressed.made.then((made) => {
+              if (!made) throw new Error(m.phoneJoinUnconfirmed());
+            });
           return;
         }
         const { effect, refusal } = pressed.answer;
@@ -651,8 +656,8 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
         }
       } catch (caught) {
         if (held && !sentHeld) restoreHeld(cardId, held);
-        // A body's own button hears its refusal; one whose card left with the press came back
-        // with a new body, so the card says it too.
+        // A body's own button hears its refusal, but a body may show nothing of it, and a card that
+        // left and came back would then not say why: the card says it too.
         if (get().pendingCardActions[cardId] === request && (source !== "frame" || left)) {
           const message = caught instanceof Error ? caught.message : String(caught);
           set((s) => ({ cardActionErrors: { ...s.cardActionErrors, [cardId]: message } }));

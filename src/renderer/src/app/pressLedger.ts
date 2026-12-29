@@ -76,6 +76,17 @@ function targetOf({ intent }: Press): string {
 const captainWords = (messages: readonly CardMessage[]): number =>
   messages.filter((message) => message.who === "captain").length;
 
+/** The cards a press under way takes off the stage. */
+export const pressedAway = (presses: readonly Press[]): string[] => [
+  ...new Set(
+    presses.flatMap(({ intent }) =>
+      intent.kind === "close" || intent.kind === "choose" || intent.kind === "putAside"
+        ? [intent.card]
+        : [],
+    ),
+  ),
+];
+
 /** Where the captain's message that answered a held reply stands among the thread's. */
 export function answeredBy(
   press: Press,

@@ -59,7 +59,10 @@ export type PredictionSlice = {
 };
 
 /** What a sender gets back: the answer, or that it was lost with the press still drawn. */
-export type PressAnswer<T> = { answer: T } | { lost: true };
+export type PressAnswer<T> =
+  | { answer: T }
+  /** `made` says whether it was, once a list has settled it. */
+  | { lost: true; made: Promise<boolean> };
 
 type Heard = { cards?: Card[]; thread?: { cardId: string; messages: CardMessage[] } };
 
@@ -71,6 +74,9 @@ type Sent = {
   drawn: boolean;
   /** Puts back what the press took from its field, once a lost press turns out not to have been made. */
   unconfirmed?: (() => void) | undefined;
+  /** Whether it was made, as its end shows. */
+  made: Promise<boolean>;
+  settle: (made: boolean) => void;
   /** The captain's presses counted as this one left. */
   pressesThen: number;
   /** One of several sent together, which brings no single card forward. */
@@ -134,7 +140,7 @@ export async function sendPress<T>(
     return { answer: await answered };
   } catch (error) {
     if (sent?.outcome !== "lost") throw error;
-    if (sent.drawn) return { lost: true };
+    if (sent.drawn) return { lost: true, made: sent.made };
     throw new Error(m.phoneJoinUnconfirmed());
   }
 }
@@ -287,6 +293,7 @@ export function predictionSlice(
   const finish = ({ press, end }: EndedPress): void => {
     const sent = sentRequests.get(press.id);
     clearTimeout(sent?.timer);
+    sent?.settle(end !== "refused" && end !== "unconfirmed");
     // A list may show a press before its answer comes: the answer still tells its sender what became of it.
     if (sent?.outcome) sentRequests.delete(press.id);
     const { intent } = press;
@@ -307,12 +314,10 @@ export function predictionSlice(
     else requestCharacterNotice();
   };
 
-  /** What an earlier press on these cards was answered with no longer stands once they are pressed again. */
+  /** What an earlier press on these cards was answered with no longer stands once they are pressed or answered again. */
   const clearWords = (sent: readonly { event: SentEvent }[]): void => {
     const again = new Set(
-      sent.flatMap(({ event: { press } }) =>
-        !press || press.kind === "reply" || press.kind === "seen" ? [] : [press.card],
-      ),
+      sent.flatMap(({ event: { press } }) => (!press || press.kind === "seen" ? [] : [press.card])),
     );
     if (again.size === 0) return;
     set((s) => ({
@@ -346,8 +351,14 @@ export function predictionSlice(
     dismissPressNotice: () => set({ pressNotice: null }),
     followChange: (event) => {
       if (event.phase === "sent") {
+        let settle: Sent["settle"] = () => {};
+        const made = new Promise<boolean>((resolve) => {
+          settle = resolve;
+        });
         sentRequests.set(event.id, {
           drawn: false,
+          made,
+          settle,
           pressesThen: pressesSoFar(),
           together: gathering !== null,
         });

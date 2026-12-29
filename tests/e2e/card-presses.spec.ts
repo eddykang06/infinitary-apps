@@ -7,6 +7,7 @@ import { TaskService } from "../../src/core/tasks/taskService";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { scratchDir } from "../helpers/scratchDirs";
 import { distantLink } from "../helpers/slowLink";
+import { cardBody } from "./frames";
 import { joinAsView } from "./joinView";
 import { type LaunchedApp, launchApp } from "./launch";
 import { measured, PERF_TAG } from "./perf";
@@ -53,7 +54,21 @@ const ENDED = "Close the survey";
 const ASKED = "Is the north basin free?";
 const WORDS = "Start with the north basin";
 
-type Seed = { id: string; title: string; button?: string; taskId?: string };
+const IN_BODY = "Close it from here";
+/** Says the refusal itself, and counts its presses in a variable only this document holds. */
+const TELLING_BODY = `<p>The survey boat leaves on the morning tide.</p>
+  <button id="press">${IN_BODY}</button><p id="said"></p>
+  <script>
+    var pressed = 0;
+    document.getElementById("press").onclick = function () {
+      pressed += 1;
+      fm.action("go").catch(function (error) {
+        document.getElementById("said").textContent = pressed + ": " + error.message;
+      });
+    };
+  </script>`;
+
+type Seed = { id: string; title: string; button?: string; taskId?: string; body?: string };
 
 const CARDS: Seed[] = [
   { id: "decision", title: DECISION, button: GO },
@@ -80,7 +95,7 @@ function seed(dir: string, cards: readonly Seed[]): void {
         priority: 20,
         status: "ready",
         createdAt: Date.now() + index,
-        body: "<p>The survey boat leaves on the morning tide.</p>",
+        body: card.body ?? "<p>The survey boat leaves on the morning tide.</p>",
         actions: card.button ? [{ id: "go", label: card.button, default: true }] : [],
       });
     });
@@ -262,7 +277,7 @@ test("a press that was not made brings its card back with the words, and none is
   test.setTimeout(180_000);
   const two = await twoComputers([
     ...CARDS,
-    { id: "closed", title: CLOSED, button: ENDED, taskId: "winter-survey" },
+    { id: "closed", title: CLOSED, button: ENDED, taskId: "winter-survey", body: TELLING_BODY },
   ]);
   const { home, page, link, close } = two;
   try {
@@ -278,6 +293,22 @@ test("a press that was not made brings its card back with the words, and none is
         new CardChoiceUnavailableError("task-closed").message,
       );
       await expect(cardReply(page).field).toHaveValue(WORDS);
+    });
+
+    await test.step("a refusal that comes after the card has left reaches the body that asked, twice", async () => {
+      const body = cardBody(page, CLOSED);
+      for (const press of [1, 2]) {
+        link.hold("to the home");
+        await body.getByRole("button", { name: IN_BODY, exact: true }).click();
+        await expect(shownCard(page, CLOSED)).toHaveCount(0);
+        await expect(page.locator('[data-stage-entry="outgoing"]')).toHaveCount(0);
+        link.release();
+        await expect(shownCard(page, CLOSED)).toBeVisible();
+        // The count goes on, so the same document came back and not one built anew.
+        await expect(body.locator("#said")).toHaveText(
+          `${press}: ${new CardChoiceUnavailableError("task-closed").message}`,
+        );
+      }
     });
 
     await test.step("a press whose answer was lost stays drawn, and the first mate has it once", async () => {
