@@ -71,6 +71,8 @@ test("a crewmate works at a cloud provider after one yes, and its machine is gon
       await focusOn(key);
       await typeInto(key, KEY);
       await pressKey(key, "Enter");
+      // The menu reads E2B while the form is open, and the yes is saved before the form goes.
+      await expect(settings.locator('[data-cloud-allow="e2b"]')).toHaveCount(0);
       await expect(runsIn).toHaveValue("e2b");
       expect(standIn.machines.size).toBe(0);
       await page.locator("[data-project-back]").click();
