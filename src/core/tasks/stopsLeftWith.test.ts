@@ -89,8 +89,9 @@ function world(oldHome: { inReach: boolean }) {
     stops: ["the dev server"],
     keeps: [KEEP],
   });
+  // The newest, since a close there notes its own leftovers line before the task's close here.
   const closeLine = () => {
-    const event = tasks.timeline(TASK).find((each) => leftoversOf(each.data));
+    const event = tasks.timeline(TASK).findLast((each) => leftoversOf(each.data));
     return event && { text: event.text, report: leftoversOf(event.data) };
   };
   return { tasks, keptJobs, keptRunning, leftovers, closes, folder, leftWith, closeLine, orders };
