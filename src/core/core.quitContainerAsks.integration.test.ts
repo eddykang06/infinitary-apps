@@ -86,40 +86,52 @@ describe.skipIf(process.platform === "win32")("a container app's question as a s
   }, 60_000);
 
   // "A quit that came meanwhile starts nothing" (`CrewStarts`): the app ended the question itself, so
-  // the task must not be left saying that this computer lacks Docker.
-  it("leaves no wait on a task the quit caught while Automatic asked whether Docker is here", async () => {
-    const { host } = fakeHost(scratchDir("quit-container-asks-start-"));
-    const asks = silentDocker();
-    docker = asks;
-    const core = await startCore(host);
-    const { placed, repos, supervisor, tasks } = core.services;
-    const held = gate();
-    vi.spyOn(placed, "answersWritten").mockReturnValue(held.opened);
-    let quit: Promise<unknown> | undefined;
-    try {
-      const { repo } = await repos.setup({ kind: "init", name: "tides" });
-      repos.configure(repo.id, { runsIn: "docker" });
-      repos.setRunsOn(repo.id, AUTOMATIC_COMPUTER);
-      const task = seedTask(tasks, {
-        id: "3f9b1c70",
-        title: "Correct the tide tables",
-        repoId: repo.id,
-        status: "queued",
-        startPolicy: "on-request",
-      });
-      await supervisor.starts.startQueuedNow(task.id);
-      await vi.waitFor(() => expect(asks.running()).toHaveLength(2), { timeout: 30_000 });
-      const starting = supervisor.starts.startingBehind(task.id);
-      expect(starting).toBeDefined();
-      quit = Promise.resolve(core.dispose());
-      await starting;
-      expect(tasks.get(task.id)?.status).toBe("open");
-      expect(tasks.get(task.id)?.shape?.placement_wait ?? null).toBeNull();
-    } finally {
-      held.open();
-      await (quit ?? core.dispose());
-    }
-  }, 60_000);
+  // the task must not be left saying that this computer lacks Docker, or that its start failed.
+  it.each([
+    ["the first mate", "tool"],
+    ["the captain", "captain"],
+  ] as const)(
+    "queues for the next launch a start by %s that the quit caught asking for Docker",
+    async (_who, audience) => {
+      const { host } = fakeHost(scratchDir("quit-container-asks-start-"));
+      const asks = silentDocker();
+      docker = asks;
+      const core = await startCore(host);
+      const { placed, repos, supervisor, tasks } = core.services;
+      const held = gate();
+      vi.spyOn(placed, "answersWritten").mockReturnValue(held.opened);
+      let quit: Promise<unknown> | undefined;
+      try {
+        const { repo } = await repos.setup({ kind: "init", name: "tides" });
+        repos.configure(repo.id, { runsIn: "docker" });
+        repos.setRunsOn(repo.id, AUTOMATIC_COMPUTER);
+        const task = seedTask(tasks, {
+          id: "3f9b1c70",
+          title: "Correct the tide tables",
+          repoId: repo.id,
+          status: "queued",
+          startPolicy: "on-request",
+        });
+        const asked = supervisor.starts.startQueuedNow(task.id, { audience, direct: true });
+        await vi.waitFor(() => expect(asks.running()).toHaveLength(2), { timeout: 30_000 });
+        // The first mate's answer does not wait for the start; the captain's does.
+        const starting = audience === "tool" ? supervisor.starts.startingBehind(task.id) : asked;
+        expect(starting).toBeDefined();
+        quit = Promise.resolve(core.dispose());
+        await starting;
+        expect(tasks.get(task.id)).toMatchObject({
+          status: "open",
+          startPolicy: "when-ready",
+          startNotice: null,
+        });
+        expect(tasks.get(task.id)?.shape?.placement_wait ?? null).toBeNull();
+      } finally {
+        held.open();
+        await (quit ?? core.dispose());
+      }
+    },
+    60_000,
+  );
 
   it("is over on a computer that runs work while its stop still saves the work", async () => {
     const at = await home();

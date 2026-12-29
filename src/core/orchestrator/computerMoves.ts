@@ -676,6 +676,9 @@ export class ComputerMoves {
       );
       return false;
     }
+    // A quit ends the question to a container app here, which then reads as missing: the move waits
+    // for the next launch, which gives its stay back.
+    if (this.host.disposed()) return false;
     if (stands === "unread") {
       this.waitsForAnswer(
         taskId,

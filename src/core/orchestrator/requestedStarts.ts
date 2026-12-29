@@ -154,6 +154,11 @@ export class RequestedStarts {
         ...(panel ? { panel } : {}),
       },
     });
+    // A start the quit cut did not fail: queued, it runs at the next launch.
+    if (this.core.disposed()) {
+      this.core.options.tasks.starts.queueForStart(record.id);
+      return "";
+    }
     // A program stays open while the runner holds it; its first run is recorded on its timeline.
     const program = this.core.options.tasks.get(record.id);
     if (program?.shape?.program) {
