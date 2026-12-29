@@ -93,6 +93,7 @@ test("a project goes to a cloud provider after one yes with its key and limits, 
 
   await test.step("a key the provider refuses says so, and saves nothing", async () => {
     await pick();
+    await focusOn(key);
     await typeInto(key, "e2b_not-the-key");
     await pressKey(key, "Enter");
     await expect(form).toContainText(m.settingsCloudKeyRefused(E2B));
