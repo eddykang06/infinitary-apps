@@ -61,6 +61,7 @@ import type { QuotaRefresh } from "../quota/quotaService";
 import {
   latestSpentWindow,
   lowestLeft,
+  narrowHeldModel,
   readerHold,
   recordCutOff,
   roomOf,
@@ -364,8 +365,7 @@ export function ownAllowance(
     else sensedLeft.set(accountId, left);
     // The reading taken after a model's refusal: room in the plan means the
     // refusal was the model's, so the account is freed and only it is held.
-    if ((roomOf(windows).planLeft ?? 0) > 0 && vault.narrowToModel(accountId))
-      refusalEnded?.(accountId);
+    if (narrowHeldModel(vault, accountId, roomOf(windows))) refusalEnded?.(accountId);
     if (left !== undefined && vault.noteReading(accountId, left)) refusalEnded?.(accountId);
     const held = vault.cutOff(accountId);
     // A refusal of learned credits is held to the reading of the moment:

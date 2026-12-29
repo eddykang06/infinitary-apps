@@ -2,12 +2,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
 import type { QuotaSnapshotView } from "@shared/quota";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parseClaudeUsage } from "./providers/claude";
 import { withRejectedReadings } from "./pushedQuota";
 import {
   heldAgainst,
   lowestLeft,
+  narrowHeldModel,
   recordCutOff,
   roomOf,
   type SpentAllowanceSeams,
@@ -247,7 +248,40 @@ describe("recordCutOff", () => {
     const refusal = { class: "no_headroom", resetsAt: RESET, model: "claude-fable-5-2" } as const;
     const { seam, calls } = seams("anthropic-claude", undefined, 60);
     recordCutOff(seam, "acct_claude", refusal, NOW);
-    expect(calls).toEqual([["hold", "acct_claude", refusal, { leftPercent: 0 }]]);
+    expect(calls).toEqual([
+      [
+        "hold",
+        "acct_claude",
+        { class: "no_headroom", resetsAt: RESET },
+        { leftPercent: 0, model: "claude-fable-5-2" },
+      ],
+    ]);
+  });
+
+  // The first reading after the refusal decides: room in the plan frees the
+  // account and holds the model; a model's own weekly alone is not plan room.
+  it("narrows a model's account hold to that model only when the plan has room", () => {
+    const hold = vi.fn();
+    const noteReading = vi.fn(() => true);
+    const vault = {
+      cutOff: () => ({
+        class: "no_headroom",
+        since: 1,
+        resetsAt: RESET,
+        model: "claude-fable-5-2",
+      }),
+      modelHolds: { hold },
+      noteReading,
+    } as unknown as Parameters<typeof narrowHeldModel>[0];
+    expect(narrowHeldModel(vault, "acct_claude", { planLeft: 0, creditsLeft: 0 })).toBe(false);
+    expect(narrowHeldModel(vault, "acct_claude", { creditsLeft: 0 })).toBe(false);
+    expect(hold).not.toHaveBeenCalled();
+    expect(narrowHeldModel(vault, "acct_claude", { planLeft: 61, creditsLeft: 0 })).toBe(true);
+    expect(hold).toHaveBeenCalledWith("acct_claude", "claude-fable-5-2", {
+      resetsAt: RESET,
+      creditsLeft: 0,
+    });
+    expect(noteReading).toHaveBeenCalledWith("acct_claude", 61);
   });
 
   // #1552: before any reading of the account a Claude refusal is held

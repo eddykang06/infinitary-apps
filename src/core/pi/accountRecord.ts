@@ -162,7 +162,12 @@ export type AccountCutOff = {
 };
 
 /** What the sensor showed when a spent allowance was held (`noteCutOff`). */
-export type HoldSeen = { leftPercent?: number; creditsLeft?: number };
+export type HoldSeen = {
+  leftPercent?: number;
+  creditsLeft?: number;
+  /** The model whose refusal this hold waits to scope (`AccountCutOff.model`). */
+  model?: string;
+};
 
 /**
  * How strict each cut-off's way back is: a refusal clears only on the

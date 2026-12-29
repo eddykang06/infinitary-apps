@@ -150,12 +150,12 @@ export function spentAllowanceHold(
 ): { cutOff: CutOff; seen?: HoldSeen } {
   if (cutOff.model) {
     // A refusal that names a model is held on the account until a reading
-    // taken after it shows room in the plan (`AccountVault.narrowToModel`):
+    // taken after it shows room in the plan (`narrowHeldModel`):
     // the sensor's reading from before it can be minutes old, and the
     // refusal says nothing of whether the plan or the model is spent.
     const { model, ...account } = cutOff;
     const held = spentAllowanceHold(account, spent, 0);
-    return { ...held, cutOff: { ...held.cutOff, model } };
+    return { ...held, seen: { ...held.seen, model } };
   }
   if (spent)
     return {
@@ -170,6 +170,23 @@ export function spentAllowanceHold(
     return { cutOff, seen: { leftPercent: sensedLeft ?? 0 } };
   }
   return { cutOff };
+}
+
+/**
+ * A reading taken after a model's refusal shows room in the plan: the account
+ * hold that waited for it becomes a hold on that model alone, and the hold
+ * ends. Answers whether the account hold ended.
+ */
+export function narrowHeldModel(
+  vault: Pick<AccountVault, "cutOff" | "modelHolds" | "noteReading">,
+  accountId: string,
+  room: SensedRoom,
+): boolean {
+  const held = vault.cutOff(accountId);
+  if (!held?.model || held.resetsAt === undefined || !(room.planLeft && room.planLeft > 0))
+    return false;
+  vault.modelHolds.hold(accountId, held.model, { resetsAt: held.resetsAt, creditsLeft: 0 });
+  return vault.noteReading(accountId, room.planLeft);
 }
 
 /** What recording a cut-off on this Mac reaches (the vault, the pushed readings, the quota clock). */

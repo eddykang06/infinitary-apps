@@ -687,14 +687,6 @@ export class AccountVault {
     }
     if (cutOff.class === "no_headroom") this.forgetServedOnCredits(account);
     if (cutOff.class === "no_headroom" && spentHoldOver(cutOff, now)) return;
-    if (cutOff.class === "no_headroom" && cutOff.model && cutOff.resetsAt !== undefined) {
-      this.modelHolds.hold(accountId, cutOff.model, {
-        ...seen,
-        resetsAt: cutOff.resetsAt,
-        ...(cutOff.limit !== undefined ? { limit: cutOff.limit } : {}),
-      });
-      return;
-    }
     // A cut-off with a looser way back never replaces a stricter one that
     // stands: a refusal outlives a later lost sign-in or spent allowance
     // (a turn already in flight settling after it), or a clock or a routine
@@ -808,23 +800,6 @@ export class AccountVault {
       return undefined;
     }
     return { ...standing, stamp: { ...standing.stamp } };
-  }
-
-  /**
-   * A reading taken after a model's refusal shows the plan has room: the
-   * account hold that waited for it becomes a hold on that model alone.
-   * Answers whether a hold was narrowed.
-   */
-  narrowToModel(accountId: string): boolean {
-    const standing = this.cutOff(accountId);
-    if (standing?.class !== "no_headroom" || !standing.model || standing.resetsAt === undefined)
-      return false;
-    this.modelHolds.hold(accountId, standing.model, {
-      resetsAt: standing.resetsAt,
-      creditsLeft: 0,
-    });
-    this.clearCutOff(accountId);
-    return true;
   }
 
   /**
