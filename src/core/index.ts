@@ -30,6 +30,7 @@ import { restClock } from "./restClock";
 import { createServices } from "./services";
 import { SIGN_IN_RETURN, SIGN_IN_RETURN_WORDS, SignInReturns } from "./signInReturns";
 import { dropLeftCopy } from "./standby/leftCopy";
+import { forgetKeptLeftOut, keptLeftOutToTell } from "./standby/takeOverKept";
 import { type Standbys, standbyCopies } from "./standby/wiring";
 import { giveCacheBackAtRest } from "./storage/cacheAtRest";
 import { foldLogOffThread } from "./storage/logFold";
@@ -287,6 +288,12 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
     const computer = await ownComputerName({ packaged: host.app.packaged, env: process.env });
     services.broadcastEvent({ type: "firstmate_note", ...saidLine(moved(computer)) });
     forgetMoved(host.app.userDataDir);
+  }
+  // Said once, on the first start after a takeover from an old home that kept no way back.
+  const leftOut = paused ? null : await keptLeftOutToTell(host.app.userDataDir);
+  if (leftOut) {
+    services.broadcastEvent({ type: "firstmate_note", ...saidLine(leftOut) });
+    await forgetKeptLeftOut(host.app.userDataDir);
   }
   // The connection file (docs/custom-api.md, "Connection file").
   const customApiFile = followCustomApiFile(services.settings, services.vault, () => {

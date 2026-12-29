@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
-import { mkdir, open, readdir } from "node:fs/promises";
+import { mkdir, open, readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { HOME_MOVE_MANIFEST, type HomeMoveManifest } from "@shared/homeMove";
 import {
@@ -25,6 +25,7 @@ import { type FolderWatcher, watchFolder } from "../folderWatch";
 import { hashFile } from "../homeMove/record";
 import { privateCopyApart } from "../storage/privateCopyApart";
 import { readStandbyHome, readStandbyState, STANDBY_COPY, STANDBY_DIR } from "./keeper";
+import { takeOverKept } from "./takeOverKept";
 import { TAKE_OVER_WORDS } from "./words";
 
 /** The window's ask, in the work folder, which the work running there answers. */
@@ -342,11 +343,16 @@ export class TakeOverHere {
       signal.throwIfAborted();
       const brought = newer ? await this.bringIn(newer, ownCopy, files) : null;
       signal.throwIfAborted();
-      const paths = brought ? brought.paths : await layCopy(ownCopy, files);
+      let paths = brought ? brought.paths : await layCopy(ownCopy, files);
       const at = (path: string) => join(files, ...path.split("/"));
       // The new home keeps no copy of itself, and names the old one's way back a copy to keep.
       keepCopiesBut(at(STANDBYS_RECORD), own.deviceId, at(RETURNING_RECORD));
       takeOwnName(at(NAMES_RECORD), own.deviceId, at(RETURNING_RECORD));
+      // The old home's jobs and stops stay its own, as a move's stop leaves them.
+      paths = await takeOverKept(files, paths, {
+        computer: await wayBackOf(at(RETURNING_RECORD)),
+        name: home.name,
+      });
       const takeOver: StandbyTakeOver = {
         version: 1,
         id: ask.id,
@@ -593,6 +599,15 @@ function keepCopiesBut(file: string, own: string, returningFile: string): void {
   }
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   writePrivate(file, `${JSON.stringify(standbys)}\n`);
+}
+
+/** The old home's way back, as the copy names it; null for an old home from before, which keeps none. */
+async function wayBackOf(returningFile: string): Promise<string | null> {
+  try {
+    return returningSchema.parse(JSON.parse(await readFile(returningFile, "utf8"))).deviceId;
+  } catch {
+    return null;
+  }
 }
 
 /**

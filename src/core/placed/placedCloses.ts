@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { speaksTempCleanup } from "@shared/contractFeatures";
 import type { KeptFilesKeep } from "@shared/keptFiles";
 import { keepsAtClose, type LeftoversReport, leftoversOf } from "@shared/leftoverPrograms";
@@ -5,6 +6,7 @@ import { type WorkOrderResponse, workOrders } from "@shared/work";
 import type { TaskRetentionFields } from "../storage/taskRecords";
 import type { KeptJobs } from "../tasks/keptJobs";
 import { noteLeftovers, openSuccessor } from "../tasks/leftoverPrograms";
+import { dropStopsLeftWith } from "../tasks/stopsLeftWith";
 import { TaskService } from "../tasks/taskService";
 import type { WorkDevices } from "./workDevices";
 
@@ -37,6 +39,12 @@ export type PlacedClosesOptions = {
    * answered after the task closed, which its close sweep could not see.
    */
   decideKept?: (task: string) => unknown;
+  /**
+   * The home's task folders, where a takeover set aside the stops a task
+   * registered on the old home (`stopsLeftWith.ts`), which a close order
+   * that old home answers ran there.
+   */
+  crewmatesDir?: string;
   log: (line: string) => void;
 };
 
@@ -136,6 +144,13 @@ export class PlacedCloses {
     ]);
     const parsed = workOrders["inf:session:close"].response.safeParse(answer);
     const report = parsed.success ? parsed.data.leftovers : undefined;
+    if (parsed.success && stops && this.options.crewmatesDir)
+      await dropStopsLeftWith(join(this.options.crewmatesDir, task), deviceId).catch(
+        (caught: unknown) =>
+          this.options.log(
+            `could not drop the stops ${task} left with ${deviceId}: ${caught instanceof Error ? caught.message : String(caught)}`,
+          ),
+      );
     // An order asked again is answered as it was: its report is noted once.
     const noted = `${deviceId}:${orderId}`;
     if (report && this.options.tasks.get(task) && !this.leftoversNoted.has(noted)) {

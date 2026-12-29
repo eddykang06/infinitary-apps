@@ -305,6 +305,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
       leftComputer: (task, deviceId, report, order) =>
         this.host?.leftComputer?.(task, deviceId, report, order),
       decideKept: (task) => this.host?.decideKept?.(task),
+      crewmatesDir: options.paths.crewmatesDir,
       log: this.log,
     });
     this.copies = new PlacedCopies({

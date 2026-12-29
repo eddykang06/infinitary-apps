@@ -4,18 +4,17 @@ import type { StandbyOrderChannel, StandbyView } from "@shared/standby";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { openDatabase } from "../storage/db";
-import { keptJobsAt } from "../tasks/keptJobs";
+import { keptJobsAt, readKeptJobs } from "../tasks/keptJobs";
 import { STANDBY_COPY, STANDBY_DIR, StandbyKeeper } from "./keeper";
 import { StandbyStream } from "./stream";
 
 /**
- * Outside request #2057: Kept running lists every kept job under the
- * computer it runs on. The record of kept jobs names the jobs the home runs
- * itself as its own, which a computer taking over from its copy does not
- * run, so only a move carries it (docs/leftover-programs.md, "A first
- * mate's move").
+ * Kept running lists every kept job under the computer it runs on, after a
+ * takeover too: a copy carries the record of kept jobs, which the takeover
+ * names under the old home's way back (docs/leftover-programs.md, "A
+ * takeover").
  */
-it("leaves the record of kept jobs out of a copy, in its full copy and as it changes", async () => {
+it("carries the record of kept jobs in a copy, in its full copy and as it changes", async () => {
   const userData = scratchDir("infinitary-kept-copy-home-");
   const workDir = scratchDir("infinitary-kept-copy-there-");
   const db = openDatabase(userData);
@@ -69,6 +68,10 @@ it("leaves the record of kept jobs out of a copy, in its full copy and as it cha
   onTestFinished(() => stream.dispose());
   const copy = join(workDir, STANDBY_DIR, STANDBY_COPY);
   const holds = (...path: string[]) => existsSync(join(copy, ...path));
+  const copiedLabels = () =>
+    holds("kept", "jobs.json")
+      ? readKeptJobs(join(copy, "kept", "jobs.json")).map((job) => job.label)
+      : [];
   const inSync = () =>
     vi.waitFor(() => expect(views[0]?.state).toBe("in-sync"), { timeout: 8_000 });
 
@@ -76,7 +79,7 @@ it("leaves the record of kept jobs out of a copy, in its full copy and as it cha
   stream.name("mac-mini", true);
   await inSync();
   expect(holds("crewmates", "t1", "transcript.jsonl")).toBe(true);
-  expect(holds("kept", "jobs.json")).toBe(false);
+  expect(copiedLabels()).toEqual(["nightly photo backup"]);
 
   keep("t2", "weekly sync");
   writeFileSync(join(task, "card.html"), "<p>after the keep</p>");
@@ -85,6 +88,7 @@ it("leaves the record of kept jobs out of a copy, in its full copy and as it cha
   await vi.waitFor(() => expect(holds("crewmates", "t1", "card.html")).toBe(true), {
     timeout: 8_000,
   });
-  await inSync();
-  expect(holds("kept", "jobs.json")).toBe(false);
+  await vi.waitFor(() => expect(copiedLabels()).toEqual(["nightly photo backup", "weekly sync"]), {
+    timeout: 8_000,
+  });
 }, 20_000);

@@ -88,6 +88,7 @@ export const RECORD_ROOTS = [
   "devices/returning.json",
   "sign-in-again.json",
   "kept/jobs.json",
+  "kept/left-out.json",
 ] as const;
 
 /**
@@ -98,22 +99,12 @@ export const RECORD_ROOTS = [
 export const COPY_ONLY_ROOTS: readonly string[] = ["devices/take-over.json"];
 
 /**
- * The home's record of kept jobs (`KeptJobs`), which names the computer
- * each job runs on by its entry in this home's device list, and the home's
- * own computer as none (docs/leftover-programs.md, "A first mate's move"):
- * a move carries it, the old home's own jobs named under the entry it makes
- * for itself at the stop and the destination's own named as none in the
- * hand-over, but a copy does not, since a computer taking over from it is
- * not the one the old home's own jobs run on.
- */
-export const MOVE_ONLY_ROOTS: readonly string[] = ["kept/jobs.json"];
-
-/**
  * Whether a move carries the record's file at `path`: neither what only a
  * copy keeps, nor a task's registered stops and keeps (`stops.json`, and
  * the file a write of it renames into place), which run on the computer
  * they were registered on, so the computer the move leaves keeps them for
- * its own work (`takeStopsLeftHere`). A copy still carries a task's stops.
+ * its own work (`takeStopsLeftHere`). A copy still carries a task's stops,
+ * which a takeover sets aside for the old home (`takeOverKept`).
  */
 export function crossesInMove(path: string): boolean {
   if (COPY_ONLY_ROOTS.includes(path)) return false;

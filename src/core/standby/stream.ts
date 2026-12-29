@@ -43,7 +43,6 @@ import {
   DATABASE_SIDECARS,
   hashFile,
   listRecordInTurns,
-  MOVE_ONLY_ROOTS,
   RECORD_ROOTS,
   SKIPPED_IN_TASK,
   signInStays,
@@ -1509,7 +1508,7 @@ export class StandbyStream {
       const pages = new Set(this.pagesPaths());
       const listed = (
         await listRecordInTurns(this.host.userData, this.host.claudeDir, this.walkOptions())
-      ).filter((entry) => !pages.has(entry.path) && !MOVE_ONLY_ROOTS.includes(entry.path));
+      ).filter((entry) => !pages.has(entry.path));
       going();
       this.recordBytes =
         listed.reduce((sum, entry) => sum + entry.size, 0) +

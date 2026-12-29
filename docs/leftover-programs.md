@@ -224,7 +224,7 @@ A first mate that moves to another computer (`docs/devices.md`,
 in its kept folder at its path,
 and each task's stops and keeps with the computer that registered them.
 
-- The record of kept jobs, `kept/jobs.json`, crosses with the record (`crossesInMove`, `src/core/homeMove/record.ts`); a standby's copy never holds it (`MOVE_ONLY_ROOTS`).
+- The record of kept jobs, `kept/jobs.json`, crosses with the record (`crossesInMove`, `src/core/homeMove/record.ts`), and a copy holds it too (below, "A takeover").
   No kept folder crosses, and no task's `stops.json`.
 - At the stop,
   the old home waits for the closes' sweeps already begun,
@@ -259,11 +259,58 @@ A first mate that joins the work service a move left beside it (`docs/devices.md
 "Work a move left beside the first mate") hands that work over the same way,
 so the service's jobs keep running in their folders and are this computer's from then on.
 
-A takeover from a kept copy (`docs/devices.md`,
-"Taking over") is not a move:
-the copy holds no record of kept jobs,
-so Kept running starts with none there,
-and it holds each task's stops as the old home kept them.
+## A takeover
+
+A computer that takes over from its kept copy (`docs/devices.md`,
+"Taking over") follows the rule a move does:
+each kept job stays listed under the computer it runs on,
+and each task's stops and keeps stay with the computer that registered them,
+since a stop's command was written for that computer.
+The takeover makes this of the files it lays out from the copy,
+before they arrive (`takeOverKept`, `src/core/standby/takeOverKept.ts`):
+
+- The copy holds the record of kept jobs.
+  Each job the old home ran itself goes under the old home's way back,
+  the entry it returns as (`devices/returning.json`, `docs/devices.md`,
+  "An old home that returns"),
+  which carries the old home's own name;
+  the arrive's hand-over names this computer's own jobs as its own,
+  and a job on any other computer stays listed there.
+- Each task's `stops.json` goes,
+  and the task's folder keeps what it registered on the old home in `stops-left-with.json` (`src/core/tasks/stopsLeftWith.ts`):
+  each stop's label,
+  never its command,
+  and each keep.
+  Nothing on the new home runs them.
+- The task's close on the new home names each of those stops as not run there,
+  and records each keep as a job on the old home,
+  kept until the task's close,
+  which then decides it as it decides a job the task left on a computer it moved off (above,
+  "A job the captain asked to keep").
+
+An old home that returns steps down (`docs/devices.md`,
+"An old home that returns")
+and takes each task's stops and keeps from its set-aside record into its own work, as after a move (`takeStopsLeftHere`).
+The new home closes each such task folder as one a task left there (`PlacedCopies.retireLeftover`),
+so the stops run there,
+and that close order's answer takes what the task's folder on the new home keeps for that computer off it (`PlacedCloses.closeThere`).
+Its kept folders answer Kept running's orders,
+since no first mate lives in its data folder then.
+
+An old home that never returns stays listed under its name, out of reach:
+Check reads that it cannot reach that computer,
+a Remove that cannot reach it keeps the job listed,
+and Forget takes it off.
+Its stops never run,
+and the task's close says so.
+
+A copy from an old home that kept no way back,
+from a version before the way back,
+gives its jobs no computer to be listed under:
+they leave the list,
+and Activity names them once at the new home's first start (`kept/left-out.json`, `devicesTakeOverKeptLeftOut`).
+The task's close still names its stops and keeps as not run,
+and records none of them.
 
 ## A page's saved start
 
