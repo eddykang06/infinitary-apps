@@ -397,7 +397,7 @@ describe("extra usage in the pushed reading", () => {
   });
 
   // Reported: a credits-only model's refusal paused the whole Claude account
-  // while its plan windows had room. The refusal names the model it held.
+  // while its plan windows had room. The refusal names the model the turn asked for.
   it("names the model on every spent-allowance refusal, with or without the credits marker", () => {
     const failedOn = (name: string) => {
       const state = createNormalizerState();

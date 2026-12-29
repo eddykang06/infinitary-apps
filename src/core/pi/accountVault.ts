@@ -811,6 +811,23 @@ export class AccountVault {
   }
 
   /**
+   * A reading taken after a model's refusal shows the plan has room: the
+   * account hold that waited for it becomes a hold on that model alone.
+   * Answers whether a hold was narrowed.
+   */
+  narrowToModel(accountId: string): boolean {
+    const standing = this.cutOff(accountId);
+    if (standing?.class !== "no_headroom" || !standing.model || standing.resetsAt === undefined)
+      return false;
+    this.modelHolds.hold(accountId, standing.model, {
+      resetsAt: standing.resetsAt,
+      creditsLeft: 0,
+    });
+    this.clearCutOff(accountId);
+    return true;
+  }
+
+  /**
    * A fresh allowance reading showed this much left. A spent allowance that
    * was observed against a lower reading ends: credits were added, or the
    * vendor reset the allowance, before the reset it named. A reading lower

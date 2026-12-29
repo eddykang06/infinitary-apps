@@ -152,6 +152,12 @@ export type AccountCutOff = {
    * back before the one it named.
    */
   leftPercent?: number;
+  /**
+   * The model whose refusal this spent allowance answers (`no_headroom` only):
+   * the account is held until a reading taken after the refusal shows whether
+   * the plan itself is spent (`AccountVault.narrowToModel`).
+   */
+  model?: string;
   stamp: CredentialStamp;
 };
 

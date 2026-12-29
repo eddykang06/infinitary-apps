@@ -198,9 +198,12 @@ export function createQuotaFetcher(
     const fetchedAt = now();
     const generatedAt = new Date(fetchedAt).toISOString();
     const allowPrompt = reason === "demand";
+    // A turn's refusal needs a reading taken after it, inside the ask interval
+    // but never past Claude's saved wait, and never prompting (docs/quota.md).
+    const fresh = reason === "refusal";
     const providers = await Promise.all(
       options.auth.accounts().map((account) =>
-        fetchOneAccount(account, options, fetchedAt, allowPrompt, {
+        fetchOneAccount(account, options, fetchedAt, allowPrompt, fresh, {
           asks: claudeAsks,
           holds: claudeHolds,
         })
@@ -252,6 +255,7 @@ async function fetchOneAccount(
   options: QuotaFetcherOptions,
   now: number,
   allowPrompt: boolean,
+  fresh: boolean,
   claude: { asks: Map<string, ClaudeAsk>; holds: Map<string, ClaudeHold> },
 ): Promise<QuotaProviderView> {
   const { auth } = options;
@@ -439,7 +443,8 @@ async function fetchOneAccount(
       // A person's Recheck always asks; everything else waits out the
       // interval or Claude's saved wait, unless the login changed since.
       const last = claude.asks.get(accountId);
-      if (last && last.login === login && now < last.nextAskAt - ASK_SLACK_MS) return last.view;
+      if (!fresh && last && last.login === login && now < last.nextAskAt - ASK_SLACK_MS)
+        return last.view;
       const waiting = savedWait();
       if (waiting) return waiting;
       // A wait that is over, or another login's, ends.

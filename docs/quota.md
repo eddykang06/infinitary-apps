@@ -367,10 +367,7 @@ Three product-neutral classes ride `turn_failed.cutOff` (`src/shared/events.ts`)
   A reading whose `overageStatus` is `allowed` or `allowed_warning` is not one: extra usage still answers past the plan window there ("Credits past the allowance"), so a turn that failed on it is an ordinary failed turn.
   `rate_limit` alone is not enough: the client also types a transient capacity 429 and a model it has switched off that way, so without the vendor's rejected reading it is an ordinary failed turn, and a typed error that is not a cut-off beats a reading.
   A rejected turn names the turn's model on the cut-off (`CutOff.model`), whether or not the client typed `credits_required`: a model that runs only on extra usage may have refused it, not the plan.
-  The recorder decides the scope from the plan meter,
-  never from the marker:
-  with room in the plan's account-wide windows only that model is held,
-  and with none the account is ("A hold on one model" below).
+  The scope comes from a reading taken after the refusal, never from the meter before it or the marker ("A hold on one model" below).
   So does a loop that stopped on its own bound (`error_max_turns`, `error_max_budget_usd`, `error_max_structured_output_retries`): its requests were answered, so a reading it saw on the way is not why it stopped.
   Only an API stop (`success` with `is_error`, or `error_during_execution`) can be read as a spent allowance; the real client against a stub API returning the vendor's `rejected` headers pushes the reading before it reports the error (`claudeFirstmateSession.integration.test.ts`).
 
@@ -437,9 +434,11 @@ The fact lives on the account's registry row (`cutOff`, additive: a row an older
   crew work then waits by the account's own reading alone ("An account that takes no turn" below).
   Every other way a hold ends keeps its own way with the readings: a reset ends each at its own reset, a reading with more left ends them, credits serve past them, and another login forgets them.
 - **A hold on one model.**
-  A cut-off that names a model while the sensor's latest reading shows room in the plan's account-wide windows (`roomOf`, `spentAllowanceHold`; a model's own weekly does not count) holds only that model on the account (`AccountVault.modelHolds`, kept on the registry row as `modelHolds`, additive), never the account: the account's other models, and the crewmates on them, serve on, and the plan's window is not laid at 0% for it.
+  A cut-off that names a model holds the account first, against 0% left, and keeps the model on the hold (`spentAllowanceHold`, `AccountCutOff.model`).
+  The refusal also reads the allowance again at once (`quota.refresh("refusal")`: inside the ask interval, never past Claude's saved wait, never prompting).
+  The first reading taken after it that shows room in the plan's account-wide windows (`roomOf`; a model's own weekly does not count) narrows the hold to that model alone (`AccountVault.narrowToModel`, called by the sensor) and ends the refusal laid over the meter, so the account's other models and the crewmates on them serve on.
+  With no room in that reading the account stays held as above; an Antigravity group limit is held on its model at once, below.
   Crewmates on the held model wait without turns and go on when it ends, as on a held account (`docs/inbox.md`, "A lane on a withheld account"); a computer that runs work reports its own holds on its account rows (`AccountView.modelHolds`), so a crewmate there on the held model waits the same way (`docs/helper.md`, "Its own sign-ins").
-  With no room on the plan, or no reading, the cut-off holds the account as above.
   A cut-off that also names a model group's own spent limit (`CutOff.limit`, the group's name, from an Antigravity usage report read when the turn failed) holds that model whatever room the account's other groups have, and the account holds every other model it offers in that group too (`AntigravityHome`); a spent limit of one group never holds another group's model, so the account's other group serves on.
   Such a hold keeps its group's name (`AccountView.modelHolds[].limit`), the first mate hears the group's limit rather than usage credits, and a later usage report ends it early once every limit of that group has room.
   The hold keeps the extra usage left the reading showed, and ends at its reset, when a later reading shows more extra usage left (so Recheck allowance ends it once extra usage has room again), when the store names another login, or on the captain's "Try <provider> again".

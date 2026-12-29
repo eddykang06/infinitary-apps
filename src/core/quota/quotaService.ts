@@ -26,7 +26,7 @@ const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
  * (`demand`, the only one that may ask for access) and a changed login,
  * whose reading must be taken under the new login.
  */
-const FORCED_REASONS: ReadonlySet<string> = new Set(["demand", "account-changed"]);
+const FORCED_REASONS: ReadonlySet<string> = new Set(["demand", "account-changed", "refusal"]);
 /** A focus event only refreshes when the last snapshot is older than this. */
 const FOCUS_STALENESS_MS = 60 * 1000;
 /**

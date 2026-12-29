@@ -147,18 +147,15 @@ export function spentAllowanceHold(
   cutOff: CutOff,
   spent: SpentAllowance | undefined,
   sensedLeft: number | undefined,
-  sensedRoom?: SensedRoom,
 ): { cutOff: CutOff; seen?: HoldSeen } {
   if (cutOff.model) {
-    // A refusal that names one model's credits holds that model only while
-    // the sensor reads room in the plan's account-wide allowance; otherwise
-    // the plan is spent too, and the account is held as any spent allowance.
-    const planLeft = sensedRoom?.planLeft;
-    if (planLeft !== undefined && planLeft > 0 && cutOff.resetsAt !== undefined) {
-      return { cutOff, seen: { creditsLeft: sensedRoom?.creditsLeft ?? 0 } };
-    }
-    const { model: _model, ...account } = cutOff;
-    return spentAllowanceHold(account, spent, sensedLeft);
+    // A refusal that names a model is held on the account until a reading
+    // taken after it shows room in the plan (`AccountVault.narrowToModel`):
+    // the sensor's reading from before it can be minutes old, and the
+    // refusal says nothing of whether the plan or the model is spent.
+    const { model, ...account } = cutOff;
+    const held = spentAllowanceHold(account, spent, 0);
+    return { ...held, cutOff: { ...held.cutOff, model } };
   }
   if (spent)
     return {
@@ -184,8 +181,6 @@ export type SpentAllowanceSeams = {
    * account, before any refusal is laid over it; undefined before one.
    */
   sensedLeft(accountId: string): number | undefined;
-  /** The account's room in the sensor's own latest reading (`roomOf`); undefined before one. */
-  sensedRoom?(accountId: string): SensedRoom | undefined;
   /** `AccountVault.noteCutOff`. */
   hold(accountId: string, cutOff: CutOff, seen?: HoldSeen): void;
   /** Whether a spent allowance stands on the account after `hold`. */
@@ -219,12 +214,7 @@ export function recordCutOff(
     return;
   }
   const spent = heldAgainst(cutOff, seams.providerOf(accountId), seams.latest(), accountId, now);
-  const held = spentAllowanceHold(
-    cutOff,
-    spent,
-    seams.sensedLeft(accountId),
-    seams.sensedRoom?.(accountId),
-  );
+  const held = spentAllowanceHold(cutOff, spent, seams.sensedLeft(accountId));
   seams.hold(accountId, held.cutOff, held.seen);
   if (spent && seams.holding(accountId)) {
     seams.refuse(accountId, { windowId: spent.window.id, resetsAt: spent.resetsAt, at: now });

@@ -997,6 +997,15 @@ export class CrewTurns {
         cutOff = { ...cutOff, resetsAt: standing.resetsAt };
       }
     }
+    // The classifier names the model the turn asked for; the vault decides
+    // the scope, so a run-out it held account-wide keeps no model on the record.
+    if (cutOff?.class === "no_headroom" && cutOff.model && task.accountId) {
+      const standing = this.core.facts.serveability()?.cutOff(task.accountId);
+      if (standing?.class === "no_headroom") {
+        const { model: _model, ...accountWide } = cutOff;
+        cutOff = accountWide;
+      }
+    }
     const unread = new Set(this.undeliveredSteerRows(task));
     if (options.promptUnread) for (const id of task.turn.promptRows()) unread.add(id);
     // A quiet turn that read a row which moves the task moved it.

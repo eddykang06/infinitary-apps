@@ -239,44 +239,15 @@ describe("recordCutOff", () => {
     ]);
   });
 
-  // Reported: Claude's refusal of a model that needs usage credits paused the
-  // whole account while five-hour and weekly use had room.
-  it("holds a credits-only model's refusal on that model while the plan has room, and the account once it has none", () => {
+  // Reported: a Claude model's refusal paused the whole account while the plan
+  // had room. The recorder holds the account against 0% and keeps the model, so
+  // the first reading taken after the refusal decides the scope
+  // (`AccountVault.narrowToModel`), never the meter from before it.
+  it("holds a named model's refusal on the account against 0% whatever the earlier meter read", () => {
     const refusal = { class: "no_headroom", resetsAt: RESET, model: "claude-fable-5-2" } as const;
-    const room = seams("anthropic-claude", undefined, 60);
-    room.seam.sensedRoom = () => ({ planLeft: 60, creditsLeft: 0 });
-    recordCutOff(room.seam, "acct_claude", refusal, NOW);
-    expect(room.calls).toEqual([["hold", "acct_claude", refusal, { creditsLeft: 0 }]]);
-
-    const spent = seams("anthropic-claude", undefined, 0);
-    spent.seam.sensedRoom = () => ({ planLeft: 0, creditsLeft: 0 });
-    recordCutOff(spent.seam, "acct_claude", refusal, NOW);
-    expect(spent.calls).toEqual([
-      ["hold", "acct_claude", { class: "no_headroom", resetsAt: RESET }, { leftPercent: 0 }],
-    ]);
-  });
-
-  // The plan's own windows are the account-wide ones: a refused model's own
-  // weekly at 0% is not the plan running out.
-  it("holds only the model when just that model's own weekly is spent", () => {
-    const body = JSON.parse(
-      readFileSync(
-        join(__dirname, "../../../tests/fixtures/quota-credits/claude-usage.json"),
-        "utf8",
-      ),
-    ) as Record<string, unknown>;
-    // The reading's Fable weekly (`weekly_scoped`), spent; the plan's own weekly stays 61% used.
-    const limits = (body.limits as Record<string, unknown>[]).map((limit) =>
-      limit.kind === "weekly_scoped" ? { ...limit, percent: 100 } : limit,
-    );
-    const read = { ...body, limits };
-    const { windows } = parseClaudeUsage(read, Date.parse("2026-11-13T21:00:00Z"));
-    const refusal = { class: "no_headroom", resetsAt: RESET, model: "claude-fable-5-2" } as const;
-    const { seam, calls } = seams("anthropic-claude", undefined, lowestLeft(windows));
-    seam.sensedRoom = () => roomOf(windows);
+    const { seam, calls } = seams("anthropic-claude", undefined, 60);
     recordCutOff(seam, "acct_claude", refusal, NOW);
-    expect(lowestLeft(windows)).toBe(0);
-    expect(calls).toEqual([["hold", "acct_claude", refusal, { creditsLeft: 0 }]]);
+    expect(calls).toEqual([["hold", "acct_claude", refusal, { leftPercent: 0 }]]);
   });
 
   // #1552: before any reading of the account a Claude refusal is held
