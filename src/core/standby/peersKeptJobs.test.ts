@@ -30,11 +30,19 @@ it("lists the record of kept jobs only to a copy whose hello lists the change", 
     log: () => {},
   });
   onTestFinished(() => peers.stop());
+  // A page holds only the files hashed so far, so the listing follows `next` to its end.
   const listed = async (changes: string[]) => {
-    const answer = (await peers.answerCopy(COPY_FILES_ORDER, [{ from: 0 }], changes)) as {
-      files: { path: string }[];
-    };
-    return answer.files.map((file) => file.path).sort();
+    const paths: string[] = [];
+    let from: number | null = 0;
+    while (from !== null) {
+      const answer = (await peers.answerCopy(COPY_FILES_ORDER, [{ from }], changes)) as {
+        files: { path: string }[];
+        next: number | null;
+      };
+      paths.push(...answer.files.map((file) => file.path));
+      from = answer.next;
+    }
+    return paths.sort();
   };
 
   expect(await listed([STANDBY_PEERS_CHANGE, COPY_GATHER_CHANGE])).toEqual([
