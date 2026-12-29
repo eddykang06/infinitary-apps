@@ -313,7 +313,6 @@ export function ProjectsTab() {
     if (arrival === null) return;
     // The folder's line stands under the list, which an open page hides; AddProject takes the arrival there.
     if (arrival === PROJECTS_FOLDER_ITEM) {
-      if (page) open(null);
       return;
     }
     if (repos.length === 0) return;

@@ -35,7 +35,7 @@ export type NeededSetting = {
 };
 
 export const NEEDED_SETTINGS = {
-  "device-hours": { section: "devices", label: "settingsDevicesWorkHoursChange" },
+  "device-hours": { section: "devices", label: "settingsProjectsFolderLabel" },
   "projects-folder": {
     section: "projects",
     item: "projects-folder",
@@ -52,7 +52,7 @@ export const NEEDED_SETTINGS = {
     item: "personal-resources",
     label: "settingsSubscriptionsPersonalResourcesTitle",
   },
-  "cost-limit": { section: "subscriptions", item: "cost-limit", label: "settingsCostLimitTitle" },
+  "cost-limit": { section: "subscriptions", item: "cost-limit", label: "settingsSummaryPointTitle" },
   "summary-point": {
     section: "subscriptions",
     item: "summary-point",
@@ -61,7 +61,7 @@ export const NEEDED_SETTINGS = {
   "decision-model": {
     section: "subscriptions",
     item: "decisions",
-    label: "settingsDecisionsHeading",
+    label: "settingsLiveVoiceHeading",
   },
   "live-voice-style": "hidden",
   notifications: "acts",
