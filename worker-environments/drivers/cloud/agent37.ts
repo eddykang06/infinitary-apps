@@ -147,8 +147,12 @@ export class Agent37 implements Provider {
   /** The program inside keeps the time; Agent37 has nothing to renew. */
   async renew(): Promise<void> {}
 
+  /** Refused while the machine is falling asleep already. Asked again later, it could put one to sleep that was started since. */
   async stop(handle: string): Promise<void> {
-    await this.#settled(`/v1/instances/${encodeURIComponent(handle)}/sleep`);
+    await this.#api.ask(`/v1/instances/${encodeURIComponent(handle)}/sleep`, {
+      method: "POST",
+      allow: [409],
+    });
   }
 
   /** While a machine is falling asleep every other call to it is refused, for tens of seconds. */

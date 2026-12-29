@@ -364,11 +364,16 @@ export class CloudDriver {
     if (state === "ready") return this.get(id);
     if (state !== "stopped") throw refused("id", "this environment was never ready");
     const lease = seconds ?? facts.leaseSeconds;
+    const keptInside = this.provider.lease === "environment";
+    // Told before the machine wakes: a list or a look meanwhile stops a machine that is awake past its lease.
+    if (keptInside) await this.#ledger.setLeaseEnd(id, after(lease));
     try {
       await this.provider.start(found.handle, lease);
       await this.#keepLease(id, found.handle, lease);
       await this.#firstCommand(found.handle, facts.workspace.path);
     } catch (error) {
+      // The lease inside may still be the old one, so the next start begins again.
+      if (keptInside) await this.#ledger.setLeaseEnd(id, after(0));
       await this.#refuseDestroyed(id);
       throw error;
     }

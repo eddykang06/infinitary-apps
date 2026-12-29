@@ -432,6 +432,46 @@ describe.skipIf(process.platform === "win32")("a command inside a machine", () =
     // One served both creates and both renewals.
     expect(keepers()).toHaveLength(1);
   }, 20_000);
+
+  // Found by the kit: a list beside a start saw the machine awake past its old lease, and stopped it again.
+  it("leaves a machine that is waking awake while others list it, and starts it anew after a start that failed", async () => {
+    const { root, provider } = keeping();
+    const cloud = new MemoryCloud();
+    const memory = cloud.provider("alone", undefined, "environment");
+    let meanwhile: () => Promise<unknown> = async () => {};
+    const driver = new CloudDriver(
+      {
+        ...memory,
+        open: provider.open,
+        start: async (handle, seconds) => {
+          await memory.start(handle, seconds);
+          await meanwhile();
+        },
+        stop: async (handle) => {
+          const machine = cloud.machines.get(handle);
+          if (machine) machine.running = false;
+        },
+      },
+      cloud.ledger(),
+    );
+    await driver.create("task-1", {
+      base: { template: "base" },
+      workspace: { mode: "inside", path: join(root, "workspace") },
+      network: { egress: "open" },
+      lease: { seconds: 1 },
+      labels: { owner: "mine" },
+    });
+    const state = async () => (await driver.get("task-1")).state;
+    await vi.waitFor(async () => expect(await state()).toBe("stopped"), 10_000);
+
+    meanwhile = async () => {
+      throw new Error("lost");
+    };
+    await expect(driver.start("task-1", "mine", 600)).rejects.toThrow("lost");
+    expect(await state()).toBe("stopped");
+    meanwhile = () => driver.list("mine");
+    expect((await driver.start("task-1", "mine", 600)).state).toBe("ready");
+  }, 20_000);
 });
 const lost = Promise.reject(new LostOrOwn());
 lost.catch(() => {});
@@ -499,6 +539,21 @@ it("makes a machine of any size at an E2B account that may not resize one, and b
   expect(standIn.deleteTemplate("workenv-base-2x4096")).toBe(true);
   expect(await make(one, 4096)).toEqual({ cpus: 2, memoryMiB: 4096 });
   expect(built()).toBe(3);
+});
+
+// Found with the list beside a start: a second sleep, refused, was asked for again once the machine had woken.
+it("asks once for an Agent37 machine's sleep, which is refused while it falls asleep already", async () => {
+  const asked: string[] = [];
+  const api = createServer((request, response) => {
+    asked.push(`${request.method} ${request.url}`);
+    response.writeHead(409, { "Content-Type": "application/json" }).end("{}");
+  });
+  over.push(() => api.close());
+  await new Promise<void>((resolve) => api.listen(0, "127.0.0.1", resolve));
+  const { port } = api.address() as AddressInfo;
+  const ssh = new Ssh(scratchDir("agent37-sleep-"), () => ({}));
+  await new Agent37((use) => use(KEY), ssh, { api: `http://127.0.0.1:${port}` }).stop("m1");
+  expect(asked).toEqual(["POST /v1/instances/m1/sleep"]);
 });
 
 // Found in a trial at boat.dev, which can take hours to erase a deleted machine's data: a close waited two minutes and failed.
