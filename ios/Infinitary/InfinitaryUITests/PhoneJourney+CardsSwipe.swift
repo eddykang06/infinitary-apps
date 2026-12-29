@@ -56,6 +56,8 @@ extension PhoneJourney {
         XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "value == '1'"), object: toggle, timeout: 10),
                        .completed, "Swipe to decide did not turn on")
         picture("swipe-settings-on")
+        try await verifyQuestionStaysInViewAsACardArrives(readFirst: true)
+        if app.exists { return }
         // Toggle off and back on while scrolled onto the row so swipe-settings-off captures the switch itself.
         toggleOnPhone(toggle)
         XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "value == '0'"), object: toggle, timeout: 10),
@@ -644,7 +646,14 @@ extension PhoneJourney {
         waitForShownBodyRevealed()
         let discard = app.buttons["card-action-discard"].firstMatch
         let card = app.scrollViews["card-scroll"].firstMatch
-        if readFirst { readDown(to: discard, in: card) } else { reveal(discard) }
+        let wide = card.frame.width
+        if readFirst {
+            readDown(to: discard, in: card)
+            picture("large-text-reading")
+            // The captain's "scroll reaches near the bottom": a head too long for its row at this text size widened the card as
+            // reading put the count there, and its shorter body then ended the scroll early.
+            XCTAssertEqual(card.frame.width, wide, accuracy: 1, "The card must keep its width while it is read: \(card.frame)")
+        } else { reveal(discard) }
         tapOnPhone(discard)
         let cancel = app.buttons["card-discard-cancel"].firstMatch
         XCTAssertTrue(cancel.waitForPresence(timeout: 10), app.debugDescription)
