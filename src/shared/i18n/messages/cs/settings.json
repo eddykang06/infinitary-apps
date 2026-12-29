@@ -439,7 +439,7 @@
     "many": "{minutes} minuty bez práce",
     "other": "{minutes} minutách bez práce"
   },
-  "settingsCloudLeaseNote": "Jak dlouho cloudový sandbox běží dál poté, co v něm člen posádky naposledy pracoval. Jeho soubory zůstanou, dokud se úkol nezavře, a když práce pokračuje, znovu se spustí.",
+  "settingsCloudLeaseNote": "Jak dlouho cloudový sandbox běží dál poté, co v něm člen posádky naposledy pracoval. Když práce pokračuje, znovu se spustí. Smaže se, když se úkol zavře, u E2B a Agent37 také 14 dní po zastavení.",
   "settingsCloudLimit": "Měsíční limit",
   "settingsCloudLimitAmount": "Měsíční limit v amerických dolarech",
   "settingsCloudLimitNote": "Kolik smějí cloudové sandboxy tohoto projektu nejvýše stát za jeden kalendářní měsíc. Nad tuto částku žádný nezačne ani nepoběží dál.",

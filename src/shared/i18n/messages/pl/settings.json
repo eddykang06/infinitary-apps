@@ -439,7 +439,7 @@
     "many": "{minutes} minutach bez pracy",
     "other": "{minutes} minuty bez pracy"
   },
-  "settingsCloudLeaseNote": "Jak długo piaskownica w chmurze działa dalej, odkąd członek załogi ostatnio w niej pracował. Jej pliki zostają do zamknięcia zadania, a gdy praca trwa dalej, rusza ponownie.",
+  "settingsCloudLeaseNote": "Jak długo piaskownica w chmurze działa dalej, odkąd członek załogi ostatnio w niej pracował. Gdy praca trwa dalej, rusza ponownie. Jest usuwana po zamknięciu zadania, a w E2B i Agent37 także 14 dni po zatrzymaniu.",
   "settingsCloudLimit": "Limit miesięczny",
   "settingsCloudLimitAmount": "Limit miesięczny w dolarach amerykańskich",
   "settingsCloudLimitNote": "Ile najwięcej mogą kosztować piaskownice w chmurze tego projektu w jednym miesiącu kalendarzowym. Powyżej tej kwoty żadna nie ruszy ani nie działa dalej.",

@@ -169,6 +169,7 @@ Infinitary asks once for each project and provider, and sends nothing there befo
   It counts the provider's list prices, so taxes and other charges on your account are not in it.
 - **Stops after** is how long a sandbox runs on after the crewmate last worked in it.
   It starts again when the work goes on, and it is deleted when its task closes.
+  E2B and Agent37 also delete a sandbox 14 days after it stopped.
 
 The API key stays in [Secrets](/secrets/) on the computer where your first mate lives, so that computer runs these tasks.
 Models whose own tools work only on the computer, such as Claude's, take no tasks there.

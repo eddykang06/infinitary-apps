@@ -169,6 +169,7 @@ Infinitary fragt einmal je Projekt und Anbieter und sendet vorher nichts dorthin
   Es rechnet mit den Listenpreisen des Anbieters; Steuern und andere Kosten auf deinem Konto sind nicht enthalten.
 - **Hält an nach** ist die Zeit, die eine Sandbox weiterläuft, nachdem das Crewmitglied zuletzt darin gearbeitet hat.
   Sie startet wieder, wenn die Arbeit weitergeht, und wird gelöscht, wenn ihre Aufgabe abgeschlossen ist.
+  E2B und Agent37 löschen eine Sandbox auch 14 Tage, nachdem sie angehalten hat.
 
 Der API-Schlüssel bleibt in [Geheimnisse](/de/secrets/) auf dem Computer, auf dem dein erster Offizier lebt, deshalb führt dieser Computer diese Aufgaben aus.
 Modelle, deren eigene Werkzeuge nur auf dem Computer funktionieren, wie die von Claude, übernehmen dort keine Aufgaben.

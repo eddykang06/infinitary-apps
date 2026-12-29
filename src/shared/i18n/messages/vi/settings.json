@@ -409,7 +409,7 @@
     "plural": "minutes",
     "other": "{minutes} phút không làm việc"
   },
-  "settingsCloudLeaseNote": "Sandbox đám mây còn chạy bao lâu sau lần cuối thành viên thủy thủ đoàn làm việc trong đó. Các tệp vẫn còn cho đến khi tác vụ đóng, và nó chạy lại khi công việc tiếp tục.",
+  "settingsCloudLeaseNote": "Sandbox đám mây còn chạy bao lâu sau lần cuối thành viên thủy thủ đoàn làm việc trong đó. Nó chạy lại khi công việc tiếp tục, và bị xóa khi tác vụ đóng, hoặc tại E2B và Agent37 sau 14 ngày kể từ khi dừng.",
   "settingsCloudLimit": "Giới hạn hằng tháng",
   "settingsCloudLimitAmount": "Giới hạn hằng tháng, tính bằng đô la Mỹ",
   "settingsCloudLimitNote": "Mức tối đa mà các sandbox đám mây của dự án này có thể tốn trong một tháng dương lịch. Không sandbox nào bắt đầu hay chạy tiếp khi vượt mức này.",

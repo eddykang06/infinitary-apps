@@ -419,7 +419,7 @@
     "one": "{minutes} minute without work",
     "other": "{minutes} minutes without work"
   },
-  "settingsCloudLeaseNote": "How long a cloud sandbox runs on after the crewmate last worked in it. Its files stay until the task closes, and it starts again when the work goes on.",
+  "settingsCloudLeaseNote": "How long a cloud sandbox runs on after the crewmate last worked in it. It starts again when the work goes on, and is deleted when the task closes, or at E2B and Agent37 once it has been stopped for 14 days.",
   "settingsCloudLimit": "Monthly limit",
   "settingsCloudLimitAmount": "Monthly limit in US dollars",
   "settingsCloudLimitNote": "The most this project’s cloud sandboxes may cost in one calendar month. None starts or runs on past it.",

@@ -429,7 +429,7 @@
     "many": "{minutes} minutos sem trabalho",
     "other": "{minutes} minutos sem trabalho"
   },
-  "settingsCloudLeaseNote": "Por quanto tempo um sandbox na nuvem continua rodando depois que o tripulante trabalhou nele pela última vez. Os arquivos ficam até a tarefa ser fechada, e ele volta a rodar quando o trabalho continua.",
+  "settingsCloudLeaseNote": "Por quanto tempo um sandbox na nuvem continua rodando depois que o tripulante trabalhou nele pela última vez. Ele volta a rodar quando o trabalho continua, e é excluído quando a tarefa é fechada ou, no E2B e no Agent37, 14 dias depois de parar.",
   "settingsCloudLimit": "Limite mensal",
   "settingsCloudLimitAmount": "Limite mensal em dólares americanos",
   "settingsCloudLimitNote": "O máximo que os sandboxes na nuvem deste projeto podem custar em um mês do calendário. Nenhum começa nem continua rodando além disso.",

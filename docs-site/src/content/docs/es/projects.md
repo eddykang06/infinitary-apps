@@ -169,6 +169,7 @@ Infinitary pregunta una vez por cada proyecto y proveedor, y antes no envía nad
   Cuenta los precios de lista del proveedor, así que no incluye impuestos ni otros cargos de tu cuenta.
 - **Se detiene tras** es cuánto sigue en marcha un sandbox después de que el tripulante trabajó en él por última vez.
   Vuelve a empezar cuando el trabajo sigue, y se elimina cuando se cierra su tarea.
+  E2B y Agent37 también eliminan un sandbox 14 días después de que se detuvo.
 
 La clave de API se queda en [Secretos](/es/secrets/), en la computadora donde vive tu primer oficial, así que esa computadora ejecuta estas tareas.
 Los modelos cuyas herramientas propias solo funcionan en la computadora, como los de Claude, no toman tareas allí.

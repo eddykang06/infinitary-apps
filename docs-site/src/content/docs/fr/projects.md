@@ -169,6 +169,7 @@ Infinitary demande une fois par projet et par fournisseur, et n’y envoie rien 
   Elle compte les prix publics du fournisseur, donc ni les taxes ni les autres frais de votre compte.
 - **S’arrête après** est la durée pendant laquelle une sandbox continue de tourner après le dernier travail de l’équipier.
   Elle redémarre quand le travail reprend, et elle est supprimée à la fermeture de sa tâche.
+  E2B et Agent37 suppriment aussi une sandbox 14 jours après son arrêt.
 
 La clé API reste dans [Secrets](/fr/secrets/), sur l’ordinateur où vit votre second, c’est donc cet ordinateur qui exécute ces tâches.
 Les modèles dont les outils propres ne fonctionnent que sur l’ordinateur, comme ceux de Claude, n’y prennent aucune tâche.

@@ -409,7 +409,7 @@
     "plural": "minutes",
     "other": "작업 없이 {minutes}분 후"
   },
-  "settingsCloudLeaseNote": "선원이 마지막으로 작업한 뒤 클라우드 샌드박스가 계속 실행되는 시간이에요. 파일은 작업이 닫힐 때까지 남고, 일이 이어지면 다시 시작돼요.",
+  "settingsCloudLeaseNote": "선원이 마지막으로 작업한 뒤 클라우드 샌드박스가 계속 실행되는 시간이에요. 일이 이어지면 다시 시작되고, 작업이 닫히면 삭제돼요. E2B와 Agent37에서는 중지된 지 14일이 지나도 삭제돼요.",
   "settingsCloudLimit": "월 한도",
   "settingsCloudLimitAmount": "월 한도(미국 달러)",
   "settingsCloudLimitNote": "이 프로젝트의 클라우드 샌드박스에 한 달 동안 쓸 수 있는 최대 금액이에요. 이를 넘어서는 새로 시작하지도, 계속 실행되지도 않아요.",

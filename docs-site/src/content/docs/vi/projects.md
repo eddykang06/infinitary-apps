@@ -169,6 +169,7 @@ Infinitary hỏi một lần cho mỗi dự án và nhà cung cấp, và không 
   Mức này tính theo giá niêm yết của nhà cung cấp, nên không gồm thuế và các khoản phí khác trên tài khoản của bạn.
 - **Dừng sau** là thời gian một sandbox còn chạy sau lần cuối thành viên thủy thủ đoàn làm việc trong đó.
   Nó chạy lại khi công việc tiếp tục, và bị xóa khi tác vụ của nó đóng.
+  E2B và Agent37 cũng xóa sandbox sau 14 ngày kể từ khi nó dừng.
 
 Khóa API ở lại trong [Bí mật](/vi/secrets/) trên máy tính nơi thuyền phó của bạn sống, nên máy tính đó chạy các tác vụ này.
 Những mô hình có công cụ riêng chỉ chạy trên máy tính, như của Claude, không nhận tác vụ ở đó.

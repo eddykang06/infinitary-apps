@@ -169,6 +169,7 @@ O Infinitary pergunta uma vez por projeto e provedor, e não envia nada para lá
   Ele conta os preços de tabela do provedor, então impostos e outras cobranças da sua conta ficam de fora.
 - **Para depois de** é por quanto tempo um sandbox continua rodando depois que o tripulante trabalhou nele pela última vez.
   Ele volta a rodar quando o trabalho continua, e é excluído quando a tarefa é fechada.
+  O E2B e o Agent37 também excluem um sandbox 14 dias depois que ele parou.
 
 A chave de API fica em [Segredos](/pt-br/secrets/), no computador onde seu imediato mora, então é esse computador que roda essas tarefas.
 Modelos cujas ferramentas próprias funcionam só no computador, como os do Claude, não pegam tarefas lá.

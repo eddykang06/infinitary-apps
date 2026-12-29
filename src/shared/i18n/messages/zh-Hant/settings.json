@@ -409,7 +409,7 @@
     "plural": "minutes",
     "other": "{minutes} 分鐘沒有工作後"
   },
-  "settingsCloudLeaseNote": "船員最後一次在雲端沙盒中工作後，它還會執行多久。其中的檔案會保留到任務關閉，工作繼續時它會重新啟動。",
+  "settingsCloudLeaseNote": "船員最後一次在雲端沙盒中工作後，它還會執行多久。工作繼續時它會重新啟動，任務關閉時它會被刪除；在 E2B 和 Agent37，停止滿 14 天後也會被刪除。",
   "settingsCloudLimit": "每月上限",
   "settingsCloudLimitAmount": "每月上限（美元）",
   "settingsCloudLimitNote": "這個專案的雲端沙盒在一個曆月內最多可以花費的金額。超過後不會啟動新的，也不會繼續執行。",

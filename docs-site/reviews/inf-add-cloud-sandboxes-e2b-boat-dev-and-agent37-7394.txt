@@ -42,3 +42,14 @@ reviewed zh-hant/projects.md #working-copies read=abd3317320ce07f6 lines=abd6dbb
 reviewed zh-hant/projects.md #cloud-sandboxes read=38b61283fca01f62 lines=b172590d,c1400c8a,6cc7714b,6e0c602b,9039787e,84bd212c,99f9963c,5e7a5c9a,ebbf9244,b521527f,5b2f8318
 reviewed zh-hant/secrets.md #allow-a-use read=4ba93bef39006bf9 lines=b59657c0,6f7b3bd6,e8a4e43c
 reviewed zh-hant/what-leaves-your-computer.md #code-in-a-cloud-sandbox read=1f065148fbb5e195 lines=8ca31909,ee9cd798,c7d754f1,a5f956a8,e90ec3ed
+reviewed ar/projects.md #cloud-sandboxes read=ca7a4cfc8dbee296 lines=b172590d,c1400c8a,6cc7714b,6e0c602b,9039787e,84bd212c,99f9963c,5e7a5c9a,ebbf9244,97bd139a,b521527f,5b2f8318
+reviewed de/projects.md #cloud-sandboxes read=ca7a4cfc8dbee296 lines=b172590d,c1400c8a,6cc7714b,6e0c602b,9039787e,84bd212c,99f9963c,5e7a5c9a,ebbf9244,97bd139a,b521527f,5b2f8318
+reviewed es/projects.md #cloud-sandboxes read=ca7a4cfc8dbee296 lines=b172590d,c1400c8a,6cc7714b,6e0c602b,9039787e,84bd212c,99f9963c,5e7a5c9a,ebbf9244,97bd139a,b521527f,5b2f8318
+reviewed fr/projects.md #cloud-sandboxes read=ca7a4cfc8dbee296 lines=b172590d,c1400c8a,6cc7714b,6e0c602b,9039787e,84bd212c,99f9963c,5e7a5c9a,ebbf9244,97bd139a,b521527f,5b2f8318
+reviewed ja/projects.md #cloud-sandboxes read=ca7a4cfc8dbee296 lines=b172590d,c1400c8a,6cc7714b,6e0c602b,9039787e,84bd212c,99f9963c,5e7a5c9a,ebbf9244,97bd139a,b521527f,5b2f8318
+reviewed ko/projects.md #cloud-sandboxes read=ca7a4cfc8dbee296 lines=b172590d,c1400c8a,6cc7714b,6e0c602b,9039787e,84bd212c,99f9963c,5e7a5c9a,ebbf9244,97bd139a,b521527f,5b2f8318
+reviewed pt-br/projects.md #cloud-sandboxes read=ca7a4cfc8dbee296 lines=b172590d,c1400c8a,6cc7714b,6e0c602b,9039787e,84bd212c,99f9963c,5e7a5c9a,ebbf9244,97bd139a,b521527f,5b2f8318
+reviewed ru/projects.md #cloud-sandboxes read=ca7a4cfc8dbee296 lines=b172590d,c1400c8a,6cc7714b,6e0c602b,9039787e,84bd212c,99f9963c,5e7a5c9a,ebbf9244,97bd139a,b521527f,5b2f8318
+reviewed vi/projects.md #cloud-sandboxes read=ca7a4cfc8dbee296 lines=b172590d,c1400c8a,6cc7714b,6e0c602b,9039787e,84bd212c,99f9963c,5e7a5c9a,ebbf9244,97bd139a,b521527f,5b2f8318
+reviewed zh-hans/projects.md #cloud-sandboxes read=ca7a4cfc8dbee296 lines=b172590d,c1400c8a,6cc7714b,6e0c602b,9039787e,84bd212c,99f9963c,5e7a5c9a,ebbf9244,97bd139a,b521527f,5b2f8318
+reviewed zh-hant/projects.md #cloud-sandboxes read=ca7a4cfc8dbee296 lines=b172590d,c1400c8a,6cc7714b,6e0c602b,9039787e,84bd212c,99f9963c,5e7a5c9a,ebbf9244,97bd139a,b521527f,5b2f8318

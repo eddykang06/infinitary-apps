@@ -419,7 +419,7 @@
     "one": "{minutes} Minute ohne Arbeit",
     "other": "{minutes} Minuten ohne Arbeit"
   },
-  "settingsCloudLeaseNote": "Wie lange eine Cloud-Sandbox weiterläuft, nachdem das Crewmitglied zuletzt darin gearbeitet hat. Ihre Dateien bleiben, bis die Aufgabe abgeschlossen ist, und sie startet wieder, wenn die Arbeit weitergeht.",
+  "settingsCloudLeaseNote": "Wie lange eine Cloud-Sandbox weiterläuft, nachdem das Crewmitglied zuletzt darin gearbeitet hat. Sie startet wieder, wenn die Arbeit weitergeht, und wird gelöscht, wenn die Aufgabe abgeschlossen ist, bei E2B und Agent37 auch 14 Tage nach dem Anhalten.",
   "settingsCloudLimit": "Monatslimit",
   "settingsCloudLimitAmount": "Monatslimit in US-Dollar",
   "settingsCloudLimitNote": "Was die Cloud-Sandboxes dieses Projekts in einem Kalendermonat höchstens kosten dürfen. Darüber hinaus startet keine und läuft keine weiter.",

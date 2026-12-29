@@ -409,7 +409,7 @@
     "plural": "minutes",
     "other": "作業がないまま {minutes} 分"
   },
-  "settingsCloudLeaseNote": "乗組員が最後に作業してから、クラウドサンドボックスが動き続ける時間です。ファイルはタスクが閉じるまで残り、作業が続くと再び動き始めます。",
+  "settingsCloudLeaseNote": "乗組員が最後に作業してから、クラウドサンドボックスが動き続ける時間です。作業が続くと再び動き始め、タスクが閉じると削除されます。E2B と Agent37 では、停止から 14 日後にも削除されます。",
   "settingsCloudLimit": "月間上限",
   "settingsCloudLimitAmount": "月間上限（米ドル）",
   "settingsCloudLimitNote": "このプロジェクトのクラウドサンドボックスに、暦の 1 か月でかけられる最大の金額です。これを超えて始まることも、動き続けることもありません。",

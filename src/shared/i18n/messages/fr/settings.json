@@ -429,7 +429,7 @@
     "many": "{minutes} minutes sans travail",
     "other": "{minutes} minutes sans travail"
   },
-  "settingsCloudLeaseNote": "Combien de temps une sandbox cloud continue de tourner après le dernier travail de l’équipier. Ses fichiers restent jusqu’à la fermeture de la tâche, et elle redémarre quand le travail reprend.",
+  "settingsCloudLeaseNote": "Combien de temps une sandbox cloud continue de tourner après le dernier travail de l’équipier. Elle redémarre quand le travail reprend, et elle est supprimée à la fermeture de la tâche ou, chez E2B et Agent37, 14 jours après son arrêt.",
   "settingsCloudLimit": "Limite mensuelle",
   "settingsCloudLimitAmount": "Limite mensuelle en dollars américains",
   "settingsCloudLimitNote": "Le maximum que les sandbox cloud de ce projet peuvent coûter sur un mois civil. Aucune ne démarre ni ne continue au-delà.",
