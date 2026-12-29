@@ -899,6 +899,23 @@ export function renderBranchFromLine(source: { key: string; title: string; ref: 
 }
 
 /**
+ * The same, for a task whose source work moved on between the start taking
+ * its commit and this brief, as when the source closed meanwhile and its
+ * uncommitted edits were saved: the copy is at `startedAt`, and `ref` names
+ * the later work. The crewmate brings it in, as it does work carried from
+ * another computer. A brief read again merges nothing twice.
+ */
+export function renderBranchFromEarlierLine(source: {
+  key: string;
+  title: string;
+  ref: string;
+  startedAt: string;
+}): string {
+  // i18n-exempt: served to the task's crewmate in its brief, stays English
+  return `Your working copy starts at commit ${source.startedAt} of ${source.key} "${source.title}", not at the default branch. ${source.key}'s work has moved on since that commit was taken, and your branch lacks the rest: its last commit is at ${source.ref}. Your first step, before you read or change anything else: run git merge ${source.ref}, then continue from there. If the merge clashes, keep what ${source.key}'s last commit says.`;
+}
+
+/**
  * The line a task that combines several tasks' work reads (`merge_from`,
  * docs/programs.md, "Parts that combine"): its working copy began at the
  * branch work goes into, and it brings in each listed task's saved commit,

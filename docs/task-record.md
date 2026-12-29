@@ -608,6 +608,8 @@ deletes the branch and only then records the copy as removed,
 so a start waits for a close still putting that copy away before it reads where the work is,
 even one that began after the start did (`sourceCommitHere`,
 `src/core/orchestrator/sourceCommit.ts`).
+A source can still close once the start has taken its commit, which saves its uncommitted edits as a later one.
+The brief then names the commit the copy started at and has the crewmate merge the saved work first (`renderBranchFromEarlierLine`).
 The host checks it when it is named and again when the task starts, and refuses as tool text an unknown task, the task itself, a task in another project, a working copy on another computer that is still open or running, or a task with neither a branch nor saved work (`handOffShape` in `workShape.ts`).
 A step filed behind work with no working copy yet, open or just claimed for its start while its copy is made, may name it; work running with no working copy, such as a personal-workspace task, is refused; a start that then finds nothing to branch from fails in those words.
 A task whose crewmate has closed while its working copy is still on the computer that ran it, with nothing of it saved here yet, may be named too (`sourceComingHome`): its record closes before that computer saves its work home (`PlacedCopies.retire`), so a program's next part, or a shipping task the first mate names after a program's branch, can be filed in that gap.

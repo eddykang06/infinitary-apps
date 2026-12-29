@@ -549,6 +549,42 @@ describe("closed task worktrees always go, work saved first (real git)", {
     },
   );
 
+  // Same intent: a task can also close once a start has taken its commit. Its
+  // edits are then saved too late for the new copy, so only the brief can tell.
+  it("a task whose source closes once its commit is taken is told to bring in the edits saved since", async () => {
+    const harness = await commissionReal();
+    const { supervisor, tasks, crewmate, taskId, cwd, realWorkspace } = harness;
+    if (!realWorkspace) throw new Error("The harness has no real workspace.");
+    writeFileSync(join(cwd, "meter.txt"), "edited, never committed\n");
+    const next = supervisor.intake.plan({
+      title: "Relabel the dial",
+      intent: intentOf("relabel the dial"),
+      shape: { branch_from: tasks.get(taskId)?.key ?? taskId },
+    });
+    const make = realWorkspace.createTaskWorktree.bind(realWorkspace);
+    vi.spyOn(realWorkspace, "createTaskWorktree").mockImplementationOnce(async (...asked) => {
+      await supervisor.settling.closing.closeTask(taskId, {
+        status: "done",
+        reason: "finished",
+        actor: "firstmate",
+      });
+      return make(...asked);
+    });
+
+    await supervisor.starts.startQueuedNow(next.key);
+    await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(2), REAL_GIT_WAIT);
+
+    const copy = tasks.get(next.id)?.worktreeDir ?? "";
+    const brief = crewmate.promptCalls[1] ?? "";
+    expect(existsSync(join(copy, "meter.txt"))).toBe(false);
+    expect(brief).not.toContain("its commits are already on your branch");
+    const told = /run git (merge \S+), then/.exec(brief)?.[1] ?? "the brief names no merge";
+    await git(copy, told.split(" "));
+    expect(readFileSync(join(copy, "meter.txt"), "utf8")).toBe("edited, never committed\n");
+    await closedCopiesParked(harness);
+    await supervisor.disposeAll();
+  });
+
   it("a save that fails keeps the tree and branch, and says so in the feed", async () => {
     const harness = await commissionReal();
     const { cwd, branch, repoDir, taskId, tasks } = harness;

@@ -55,6 +55,7 @@ import {
   renderAnswerBasisSection,
   renderAnswerShapeSection,
   renderBranchFromCarriedLine,
+  renderBranchFromEarlierLine,
   renderBranchFromLine,
   renderBuiltOnLine,
   renderFiledAtLine,
@@ -297,9 +298,10 @@ export class CrewBrief {
     brief: string,
     repoId: string | null,
     pictures = "",
-    // Whether this start's working copy begins at its branch_from source,
+    // Given when this start's working copy begins at its branch_from source,
     // the base the start chose: an approved base or a review's version wins.
-    fromSource = false,
+    // `startedAt` is the commit a copy this start made here began at.
+    fromSource?: { startedAt: string | undefined },
     restart?: { id: string; ref: string },
   ): Promise<BriefPart[]> {
     const sections: BriefPart[][] = [];
@@ -409,7 +411,14 @@ export class CrewBrief {
       const machines = this.options.machines;
       if (machine === LOCAL_MACHINE_ID) {
         await this.giveHere(record, branchFrom.ref);
-        sections.push([renderBranchFromLine(source)]);
+        // A source that closes once its commit is taken saves its uncommitted
+        // edits as a later one, which the copy lacks.
+        const startedAt = fromSource?.startedAt;
+        sections.push([
+          startedAt && branchFrom.sha && branchFrom.sha !== startedAt
+            ? renderBranchFromEarlierLine({ ...source, startedAt })
+            : renderBranchFromLine(source),
+        ]);
       } else {
         if (!machines?.sourceRef)
           throw new Error("Update Infinitary on the work computer to carry starting work.");
