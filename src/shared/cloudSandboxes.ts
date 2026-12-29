@@ -40,8 +40,8 @@ export const cloudProjectSchema = cloudLimitsSchema.extend({
 });
 export type CloudProject = z.infer<typeof cloudProjectSchema>;
 
-/** The person's click: the limits, and the provider they allow with it, if any. */
-export const cloudChoiceSchema = cloudLimitsSchema.extend({
+/** The person's click: each limit it changes, and the provider they allow with it, if any. */
+export const cloudChoiceSchema = cloudLimitsSchema.partial().extend({
   allow: cloudProviderSchema.optional(),
 });
 export type CloudChoice = z.infer<typeof cloudChoiceSchema>;

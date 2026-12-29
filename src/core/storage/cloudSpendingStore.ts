@@ -1,4 +1,5 @@
 import {
+  type CloudChoice,
   type CloudLimits,
   type CloudProject,
   cloudLimitsSchema,
@@ -64,9 +65,10 @@ export class CloudSpendingStore {
     return { ...limits, allowed };
   }
 
-  /** The person's own click, with the provider they said yes to, if any. */
-  setTerms(repoId: string, limits: CloudLimits, allow?: CloudProvider): void {
+  /** The person's own click: a limit it leaves out stays, whatever the window that sent it last read. */
+  setTerms(repoId: string, { limitUsd, leaseMinutes, allow }: CloudChoice): void {
     this.db.transaction(() => {
+      const before = this.terms(repoId);
       const kept = prepared(
         this.db,
         // i18n-exempt: SQL, never shown
@@ -80,7 +82,12 @@ export class CloudSpendingStore {
         `INSERT INTO cloud_terms (repo_id, allowed_json, limit_usd, lease_minutes) VALUES (?, ?, ?, ?)
          ON CONFLICT (repo_id) DO UPDATE SET allowed_json = excluded.allowed_json,
            limit_usd = excluded.limit_usd, lease_minutes = excluded.lease_minutes`,
-      ).run(repoId, JSON.stringify(allowed), limits.limitUsd, limits.leaseMinutes);
+      ).run(
+        repoId,
+        JSON.stringify(allowed),
+        limitUsd ?? before.limitUsd,
+        leaseMinutes ?? before.leaseMinutes,
+      );
     })();
   }
 

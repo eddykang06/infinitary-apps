@@ -91,6 +91,11 @@ test("a project goes to a cloud provider after one yes with its key and limits, 
     await key.fill("");
     await typeInto(key, KEY);
     const limit = form.getByLabel(m.settingsCloudLimitAmount());
+    await limit.fill("0");
+    await pressKey(limit, "Enter");
+    await expect(form).toContainText(m.settingsBudgetAmountWrong());
+    await expect(limit).toBeFocused();
+    expect(await saved()).toEqual(before);
     await limit.fill("4.5");
     await pressKey(limit, "Enter");
     await expect(form).toHaveCount(0);
@@ -107,8 +112,13 @@ test("a project goes to a cloud provider after one yes with its key and limits, 
 
   await test.step("the limit and the lease change on their own rows", async () => {
     const limit = settings.getByLabel(m.settingsCloudLimitAmount());
+    await limit.fill("");
+    await pressKey(limit, "Enter");
+    await expect(settings).toContainText(m.settingsBudgetAmountWrong());
+    expect(await saved()).toMatchObject({ limitUsd: 4.5 });
     await limit.fill("7");
     await pressKey(limit, "Enter");
+    await expect(settings).not.toContainText(m.settingsBudgetAmountWrong());
     await settings.getByLabel(m.settingsCloudLease()).selectOption("15");
     await expect.poll(saved).toMatchObject({ limitUsd: 7, leaseMinutes: 15 });
   });

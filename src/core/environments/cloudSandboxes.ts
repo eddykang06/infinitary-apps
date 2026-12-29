@@ -85,8 +85,8 @@ export function cloudSandboxes(options: {
     addKey: keys.add,
     removeKey: keys.remove,
     project: (repoId) => spending.view(repoId),
-    choose(repoId, { allow, ...limits }) {
-      spending.setTerms(repoId, limits, allow);
+    choose(repoId, choice) {
+      spending.setTerms(repoId, choice);
       return spending.view(repoId);
     },
   };

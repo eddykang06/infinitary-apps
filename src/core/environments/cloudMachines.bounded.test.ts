@@ -94,7 +94,7 @@ class World {
 
   set() {
     const { limitUsd, leaseMinutes } = this;
-    this.store.setTerms(REPO, { limitUsd, leaseMinutes }, "e2b");
+    this.store.setTerms(REPO, { limitUsd, leaseMinutes, allow: "e2b" });
   }
 
   make(): CloudMachines {

@@ -25,7 +25,8 @@ A working copy adds nothing.
 A provider needs a yes before the project's code first goes there, so picking one opens a form in place under the row, and nothing is saved until its button.
 One sentence says what the yes covers: "This project’s code goes to E2B, which charges your account there while a sandbox runs."
 Under it stand "E2B API key" while no working key is kept, "Monthly limit in US dollars", filled with 10, and "Stops after", filled with "30 minutes without work".
-"Allow E2B" is the one filled button, disabled until the form can be sent, with Cancel beside it.
+"Allow E2B" is the one filled button, disabled until a key it needs is typed, with Cancel beside it.
+A limit that is not an amount above 0 saves nothing and says so under its field, here and in the row that takes its place.
 Focus lands on the key, Enter allows, Escape or Cancel puts the old choice back, and focus returns to the select.
 A provider the first mate chose shows the same form without Cancel, since it is already the project's choice and waits for the yes.
 A project allowed there before is asked nothing again while the key works.

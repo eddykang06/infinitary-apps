@@ -92,6 +92,21 @@ describe("a cloud provider's key", () => {
   });
 });
 
+// Found in review: a window that had read an older limit put it back as it saved the lease.
+it("changes one limit and leaves the other as another window set it", () => {
+  cloud.choose("website", { allow: "e2b", limitUsd: 40, leaseMinutes: 60 });
+  const terms = () => {
+    const { allowed, limitUsd, leaseMinutes } = cloud.project("website");
+    return { allowed, limitUsd, leaseMinutes };
+  };
+  cloud.choose("website", { limitUsd: 5 });
+  expect(terms()).toEqual({ allowed: ["e2b"], limitUsd: 5, leaseMinutes: 60 });
+  cloud.choose("website", { leaseMinutes: 15 });
+  expect(terms()).toEqual({ allowed: ["e2b"], limitUsd: 5, leaseMinutes: 15 });
+  cloud.choose("website", { allow: "boat" });
+  expect(terms()).toEqual({ allowed: ["e2b", "boat"], limitUsd: 5, leaseMinutes: 15 });
+});
+
 describe("a task that cannot start at its cloud provider", () => {
   it("names what is missing in turn: a key, the project's yes, then room under its limit", async () => {
     expect(refused()).toBe(MISSING.key);

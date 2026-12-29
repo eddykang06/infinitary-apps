@@ -14,6 +14,7 @@ import type { DeviceSignIns } from "@shared/signIns";
 import { useCallback, useEffect, useId, useState } from "react";
 import { Button, Input, SecretField } from "../design";
 import { useHereAs } from "../devices/useFirstMatePlace";
+import { typedBudgetUsd } from "./BudgetSheet";
 import { PolicyRow } from "./PolicyRow";
 import { ProjectRunsIn } from "./RunsIn";
 import { SettingError } from "./settingRows";
@@ -151,9 +152,8 @@ function AllowProvider({
   const [problem, setProblem] = useState<string | null>(
     state === "refused" ? m.settingsCloudKeyRefused({ provider: name }) : null,
   );
-  const limitUsd = usdOf(limit);
-  const allow = async () => {
-    if (limitUsd === null) return;
+  const [wrong, setWrong] = useState(false);
+  const allow = async (limitUsd: number) => {
     let next = accounts;
     if (needsKey) {
       const added = await window.infinitary.settings.addCloudKey(provider, key);
@@ -181,9 +181,15 @@ function AllowProvider({
       data-cloud-allow={provider}
       onSubmit={(event) => {
         event.preventDefault();
-        setSaving(true);
+        const limitUsd = typedBudgetUsd(limit);
+        setWrong(limitUsd === undefined);
         setProblem(null);
-        allow()
+        if (limitUsd === undefined) {
+          document.getElementById(`${id}-limit`)?.focus();
+          return;
+        }
+        setSaving(true);
+        allow(limitUsd)
           .catch(() => setProblem(m.settingsCloudFailed()))
           .finally(() => setSaving(false));
       }}
@@ -214,12 +220,16 @@ function AllowProvider({
         <label htmlFor={`${id}-limit`}>{m.settingsCloudLimitAmount()}</label>
         <Input
           id={`${id}-limit`}
-          type="number"
-          min={0.01}
-          step="any"
+          inputMode="decimal"
+          autoComplete="off"
           value={limit}
-          onChange={(event) => setLimit(event.target.value)}
+          aria-invalid={wrong || undefined}
+          onChange={(event) => {
+            setLimit(event.target.value);
+            setWrong(false);
+          }}
         />
+        <SettingError error={wrong ? m.settingsBudgetAmountWrong() : null} surface="cloud-limit" />
       </div>
       <div className="fm-usage-conn-field">
         <label htmlFor={`${id}-lease`}>{m.settingsCloudLease()}</label>
@@ -231,7 +241,7 @@ function AllowProvider({
           type="submit"
           variant="primary"
           size="sm"
-          disabled={saving || limitUsd === null || (needsKey && !key.trim())}
+          disabled={saving || (needsKey && !key.trim())}
         >
           {m.settingsCloudAllow({ provider: name })}
         </Button>
@@ -262,12 +272,12 @@ function ProviderRows({
   const { limitUsd, leaseMinutes } = project;
   const [draft, setDraft] = useState(String(limitUsd));
   useEffect(() => setDraft(String(limitUsd)), [limitUsd]);
+  const [wrong, setWrong] = useState(false);
   const [armed, setArmed] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const focusAfter = useFocusAfter(() => document.body, [armed]);
   const save = useCallback(
-    (limits: CloudLimits) => {
-      const choice: CloudChoice = { ...limits };
+    (choice: CloudChoice) => {
       setProblem(null);
       window.infinitary.settings.chooseCloud(repoId, choice).then(
         (next) => onCloud({ accounts, project: next }),
@@ -280,9 +290,9 @@ function ProviderRows({
     [accounts, limitUsd, onCloud, repoId],
   );
   const commit = () => {
-    const usd = usdOf(draft);
-    if (usd === null) setDraft(String(limitUsd));
-    else if (usd !== limitUsd) save({ limitUsd: usd, leaseMinutes });
+    const usd = typedBudgetUsd(draft);
+    setWrong(usd === undefined);
+    if (usd !== undefined && usd !== limitUsd) save({ limitUsd: usd });
   };
   return (
     <>
@@ -295,11 +305,14 @@ function ProviderRows({
             <span style={{ color: "var(--fg-3)" }}>$</span>
             <Input
               aria-label={m.settingsCloudLimitAmount()}
-              type="number"
-              min={0.01}
-              step="any"
+              inputMode="decimal"
+              autoComplete="off"
               value={draft}
-              onChange={(event) => setDraft(event.target.value)}
+              aria-invalid={wrong || undefined}
+              onChange={(event) => {
+                setDraft(event.target.value);
+                setWrong(false);
+              }}
               onBlur={commit}
               onKeyDown={(event) => {
                 if (event.key === "Enter") commit();
@@ -309,13 +322,14 @@ function ProviderRows({
           </span>
         }
       />
+      <SettingError error={wrong ? m.settingsBudgetAmountWrong() : null} surface="cloud-limit" />
       <PolicyRow
         title={m.settingsCloudLease()}
         note={m.settingsCloudLeaseNote()}
         control={
           <LeaseSelect
             value={leaseMinutes}
-            onChange={(minutes) => save({ limitUsd, leaseMinutes: minutes })}
+            onChange={(minutes) => save({ leaseMinutes: minutes })}
           />
         }
       />
@@ -400,10 +414,4 @@ function LeaseSelect({
       ))}
     </select>
   );
-}
-
-/** A typed amount the home takes as a limit, or null. */
-function usdOf(draft: string): number | null {
-  const usd = Number(draft);
-  return Number.isFinite(usd) && usd > 0 ? usd : null;
 }
