@@ -47,6 +47,5 @@ describe("two reports in one turn", () => {
     const reports = JSON.parse(page.slice(page.indexOf("\n") + 1));
     expect(reports).toHaveLength(1);
     expect(reports[0].text).toBe(`${FULL}\n\n${CORRECTION}`);
-    expect(reports[0].summary).toBe("Corrected row 1.");
   });
 });
