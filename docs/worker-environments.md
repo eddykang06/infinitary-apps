@@ -299,8 +299,7 @@ So the driver builds a template for each size it is first asked for, named such 
 | Deleted by the provider | 14 days after it stopped | not before 14 days | 14 days after it slept |
 | Kept apart by | a virtual machine | a virtual machine | a container |
 
-A destroy is done once the provider takes it, which ends the billing.
-boat.dev erases the data behind it afterwards, for up to six hours.
+A destroy is done once the provider takes it, which ends the billing. boat.dev erases the data behind it afterwards, for up to six hours.
 
 The driver runs inside the app, which alone holds the key, and each command's shell reaches it by a socket only this user can open (`ExecGate`).
 The driver makes an SSH key of its own for boat.dev and for Agent37, in the app's folder. boat.dev names each machine's host key, and Agent37's is kept from its first answer.
