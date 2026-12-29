@@ -67,7 +67,6 @@ test("a crewmate works at a cloud provider after one yes, and its machine is gon
       const runsIn = settings.getByRole("combobox", { name: m.settingsProjectsRunsIn() });
       await focusOn(runsIn);
       await runsIn.pressSequentially("E2B");
-      await page.keyboard.press("Enter");
       const key = settings.getByLabel(m.settingsCloudKeyField(E2B));
       await focusOn(key);
       await typeInto(key, KEY);

@@ -68,7 +68,6 @@ test("a project goes to a cloud provider after one yes with its key and limits, 
   const pick = async () => {
     await focusOn(runsIn);
     await runsIn.pressSequentially("E2B");
-    await page.keyboard.press("Enter");
     await expect(form).toBeVisible();
   };
 
@@ -145,7 +144,6 @@ test("a project goes to a cloud provider after one yes with its key and limits, 
     await expect(projectLine(page, repo.id)).toContainText("E2B");
     const shop = await openProject(page, other);
     await shop.getByRole("combobox", { name: m.settingsProjectsRunsIn() }).pressSequentially("E2B");
-    await page.keyboard.press("Enter");
     const asks = shop.locator('[data-cloud-allow="e2b"]');
     await expect(asks).toContainText(m.settingsCloudAllowWords(E2B));
     await expect(asks.getByLabel(m.settingsCloudKeyField(E2B))).toHaveCount(0);

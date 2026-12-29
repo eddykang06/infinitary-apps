@@ -1,5 +1,4 @@
 import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { captainTurn, renderWake } from "../../src/core/orchestrator/wakes";
 import * as m from "../../src/shared/i18n/messages.generated";
@@ -58,7 +57,6 @@ test("a project set to a container keeps the choice, and a start its runtime can
     );
     await focusOn(runsIn);
     await runsIn.pressSequentially("Podman");
-    await page.keyboard.press("Enter");
     await expect(runsIn).toHaveValue("podman");
     await page.locator("[data-project-back]").click();
     await expect(word).toBeVisible();
