@@ -444,6 +444,11 @@ The fact lives on the account's registry row (`cutOff`, additive: a row an older
   a model's own weekly does not count) narrows the hold to that model alone (`narrowHeldModel`,
   called by the sensor) and ends the refusal laid over the meter,
   so the account's other models and the crewmates on them serve on.
+  A reading that finds the plan spent leaves the plan's hold, with no model (`AccountVault.noteReading`), and no task's line then names a model: `AccountHolds.heldBy` names one only from a model hold.
+  A computer that runs work chains the refusal's read after a read in flight (`chainedReads`),
+  as the home's `QuotaService` does,
+  and marks its turn's cut-off `checking` while its hold waits (`checkingScope`),
+  so the feed line reads the same there.
   With no room in that reading the account stays held as above; an Antigravity group limit is held on its model at once, below.
   Crewmates on the held model wait without turns and go on when it ends, as on a held account (`docs/inbox.md`, "A lane on a withheld account"); a computer that runs work reports its own holds on its account rows (`AccountView.modelHolds`), so a crewmate there on the held model waits the same way (`docs/helper.md`, "Its own sign-ins").
   A cut-off that also names a model group's own spent limit (`CutOff.limit`, the group's name, from an Antigravity usage report read when the turn failed) holds that model whatever room the account's other groups have, and the account holds every other model it offers in that group too (`AntigravityHome`); a spent limit of one group never holds another group's model, so the account's other group serves on.

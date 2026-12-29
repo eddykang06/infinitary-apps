@@ -197,11 +197,13 @@ export class AccountHolds {
   private accountHold(accountId: string): LaneCutOff | undefined {
     const serveability = this.host.serveability;
     const stop = serveability?.stop?.(accountId);
-    const cutOff = serveability?.cutOff(accountId);
-    if (cutOff && stop?.class !== "paused") {
+    const standing = serveability?.cutOff(accountId);
+    // An account hold that still waits to scope a model is the account's, not that model's.
+    if (standing && stop?.class !== "paused") {
+      const { model: _waiting, ...cutOff } = standing;
       // The refusal a spent reading foretold is the same hold, already heard.
       const read = this.began.get(accountId);
-      if (cutOff.class === "no_headroom" && read?.class === "no_headroom")
+      if (standing.class === "no_headroom" && read?.class === "no_headroom")
         return { ...cutOff, since: read.since };
       this.began.delete(accountId);
       return cutOff;

@@ -273,6 +273,22 @@ describe("a typed cut-off on the account", () => {
     expect(vault.modelHolds.standing(id)).toEqual([]);
   });
 
+  // A reading after the refusal that finds the plan spent makes the hold the plan's.
+  it("drops the model a hold waited on when the next reading finds the plan spent", async () => {
+    const world = claudeWorld();
+    const { vault, id } = await signedInClaude(world);
+    const resetsAt = world.facts.now + 600 * 60_000;
+    vault.noteCutOff(
+      id,
+      { class: "no_headroom", resetsAt },
+      { leftPercent: 0, model: "claude-fable-5-2" },
+    );
+    expect(vault.noteReading(id, 0)).toBe(false);
+    const held = vault.cutOff(id);
+    expect(held).toMatchObject({ class: "no_headroom", resetsAt, leftPercent: 0 });
+    expect(held?.model).toBeUndefined();
+  });
+
   // INF-4104 piece 2: Keep going on credits, and a top-up ending the hold.
   it("saves Keep going on credits on the account and ends a spent allowance's hold when credits answer again", async () => {
     const world = claudeWorld();

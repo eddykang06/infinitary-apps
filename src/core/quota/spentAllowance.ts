@@ -175,7 +175,9 @@ export function spentAllowanceHold(
 /**
  * A reading taken after a model's refusal shows room in the plan: the account
  * hold that waited for it becomes a hold on that model alone, and the hold
- * ends. Answers whether the account hold ended.
+ * ends. A reading that finds the plan spent leaves the plan's hold
+ * (`AccountVault.noteReading` drops the model). Answers whether the account
+ * hold ended.
  */
 export function narrowHeldModel(
   vault: Pick<AccountVault, "cutOff" | "modelHolds" | "noteReading">,
@@ -191,6 +193,35 @@ export function narrowHeldModel(
     creditsLeft: room.creditsLeft,
   });
   return vault.noteReading(accountId, room.planLeft);
+}
+
+/**
+ * What a turn's record says of a refused model right after the vault recorded
+ * it: the account hold still waiting to scope the model is checking; one the
+ * plan's own (no model) names none; with no account hold the model alone is held.
+ */
+export function recordedScope(
+  cutOff: CutOff,
+  standing: { class: string; model?: string } | undefined,
+): CutOff {
+  if (cutOff.class !== "no_headroom" || !cutOff.model || standing?.class !== "no_headroom")
+    return cutOff;
+  if (standing.model) return { ...cutOff, checking: true };
+  const { model: _model, ...plan } = cutOff;
+  return plan;
+}
+
+/**
+ * The refusal of a model, as a computer that runs work records it: its hold
+ * waits to scope the model until its own reading says (`recordCutOff`).
+ */
+export function checkingScope(cutOff: CutOff): CutOff {
+  return cutOff.class === "no_headroom" &&
+    cutOff.model &&
+    cutOff.limit === undefined &&
+    cutOff.resetsAt !== undefined
+    ? { ...cutOff, checking: true }
+    : cutOff;
 }
 
 /** What recording a cut-off on this Mac reaches (the vault, the pushed readings, the quota clock). */

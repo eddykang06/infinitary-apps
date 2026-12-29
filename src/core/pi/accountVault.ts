@@ -811,21 +811,22 @@ export class AccountVault {
    * says nothing of a limit set at the provider. Answers whether a hold ended.
    */
   noteReading(accountId: string, leftPercent: number): boolean {
-    if (leftPercent > 0)
-      this.forgetServedOnCredits(this.registry.accounts.find((entry) => entry.id === accountId));
+    const account = this.registry.accounts.find((entry) => entry.id === accountId);
+    if (leftPercent > 0) this.forgetServedOnCredits(account);
     const standing = this.cutOff(accountId);
     if (standing?.class !== "no_headroom" || standing.spendingLimit) return false;
-    if (standing.leftPercent === undefined || leftPercent < standing.leftPercent) {
-      const account = this.registry.accounts.find((entry) => entry.id === accountId);
-      if (account?.cutOff) {
-        account.cutOff = { ...account.cutOff, leftPercent };
-        this.saveRegistry();
-      }
-      return false;
+    if (standing.leftPercent !== undefined && leftPercent > standing.leftPercent) {
+      this.clearCutOff(accountId);
+      return true;
     }
-    if (leftPercent === standing.leftPercent) return false;
-    this.clearCutOff(accountId);
-    return true;
+    // A reading that finds the plan spent after a model's refusal drops that model (`narrowHeldModel`).
+    if (!account?.cutOff) return false;
+    const next = { ...account.cutOff, leftPercent, ...(leftPercent === 0 && { model: undefined }) };
+    if (next.leftPercent !== account.cutOff.leftPercent || next.model !== account.cutOff.model) {
+      account.cutOff = next;
+      this.saveRegistry();
+    }
+    return false;
   }
 
   /**

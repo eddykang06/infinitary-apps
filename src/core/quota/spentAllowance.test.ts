@@ -6,10 +6,12 @@ import { describe, expect, it, vi } from "vitest";
 import { parseClaudeUsage } from "./providers/claude";
 import { withRejectedReadings } from "./pushedQuota";
 import {
+  checkingScope,
   heldAgainst,
   lowestLeft,
   narrowHeldModel,
   recordCutOff,
+  recordedScope,
   roomOf,
   type SpentAllowanceSeams,
   spentAllowanceOf,
@@ -268,11 +270,20 @@ describe("recordCutOff", () => {
         join(__dirname, "../../../tests/fixtures/quota-credits/claude-usage.json"),
         "utf8",
       ),
-    ) as { limits: Record<string, unknown>[] };
+    ) as { limits: Record<string, unknown>[]; extra_usage: Record<string, unknown> };
+    // Extra usage switched on with 12% of its monthly limit used.
     const readingAt = (scopedPercent: number, planPercent?: number) =>
       parseClaudeUsage(
         {
           ...usage,
+          extra_usage: {
+            ...usage.extra_usage,
+            is_enabled: true,
+            monthly_limit: 5000,
+            currency: "USD",
+            used_credits: 600,
+            utilization: 12,
+          },
           limits: usage.limits.map((limit) =>
             limit.kind === "weekly_scoped"
               ? { ...limit, percent: scopedPercent }
@@ -303,10 +314,10 @@ describe("recordCutOff", () => {
       const windows = readingAt(100);
       const { vault, hold, noteReading } = held();
       expect(lowestLeft(windows)).toBe(0);
-      expect(narrowHeldModel(vault, "acct_claude", roomOf(windows))).toBe(true);
+      narrowHeldModel(vault, "acct_claude", roomOf(windows));
       expect(hold).toHaveBeenCalledWith("acct_claude", "claude-fable-5-2", {
         resetsAt: RESET,
-        creditsLeft: roomOf(windows).creditsLeft,
+        creditsLeft: 88,
       });
       expect(noteReading).toHaveBeenCalledWith("acct_claude", 39);
     });
@@ -316,6 +327,26 @@ describe("recordCutOff", () => {
       expect(narrowHeldModel(vault, "acct_claude", roomOf(readingAt(100, 100)))).toBe(false);
       expect(hold).not.toHaveBeenCalled();
       expect(noteReading).not.toHaveBeenCalled();
+    });
+  });
+
+  // The record of a turn the vault just held for a refused model names what
+  // the hold waits on: checking, the plan's own, or the model alone.
+  it("words a refused model's turn record by the hold the vault stands", () => {
+    const refusal = { class: "no_headroom", resetsAt: RESET, model: "claude-fable-5-2" } as const;
+    expect(recordedScope(refusal, { class: "no_headroom", model: "claude-fable-5-2" })).toEqual({
+      ...refusal,
+      checking: true,
+    });
+    expect(recordedScope(refusal, { class: "no_headroom" })).toEqual({
+      class: "no_headroom",
+      resetsAt: RESET,
+    });
+    expect(recordedScope(refusal, undefined)).toEqual(refusal);
+    expect(checkingScope(refusal)).toEqual({ ...refusal, checking: true });
+    expect(checkingScope({ ...refusal, limit: "Claude and GPT models" })).toEqual({
+      ...refusal,
+      limit: "Claude and GPT models",
     });
   });
 

@@ -20,6 +20,7 @@ import { capWithOverflow } from "../overflow";
 import { crewmateHandoverDir } from "../paths";
 import { NotOpenThere, UseOnRefusal } from "../placed/crewMachines";
 import { localYesRefusalOf } from "../policy/localYes";
+import { recordedScope } from "../quota/spentAllowance";
 import { ClientStartShortage, LOCAL_MACHINE_ID, StoppedBeforeStartError } from "../session/session";
 import type { InboxRow } from "../storage/inboxStore";
 import { verifyHandoverFiles } from "../tasks/handoverFiles";
@@ -987,27 +988,19 @@ export class CrewTurns {
     // another computer met it on that computer's own sign-in, which records
     // it there (docs/helper.md, "Its own sign-ins"): never on this Mac's
     // account, whose Firstmate and crew keep serving.
-    if (cutOff && task.accountId && this.core.facts.machineOf(task.id) === LOCAL_MACHINE_ID)
+    // The classifier names the model the turn asked for; the vault decides the
+    // scope, so the record follows what it held. A computer that runs work
+    // marked its own (`checkingScope`).
+    if (cutOff && task.accountId && this.core.facts.machineOf(task.id) === LOCAL_MACHINE_ID) {
       this.core.options.noteCutOff?.(task.accountId, cutOff);
+      cutOff = recordedScope(cutOff, this.core.facts.serveability()?.cutOff(task.accountId));
+    }
     // A spent allowance that named no reset (xAI's 402) was held against the
     // sign-in's own reading when it was recorded: the retry waits for that.
     if (cutOff?.class === "no_headroom" && cutOff.resetsAt === undefined && task.accountId) {
       const standing = this.core.facts.serveability()?.cutOff(task.accountId);
       if (standing?.class === "no_headroom" && standing.resetsAt !== undefined) {
         cutOff = { ...cutOff, resetsAt: standing.resetsAt };
-      }
-    }
-    // The classifier names the model the turn asked for; the vault decides
-    // the scope. A hold still waiting to scope the model says it is checking;
-    // a run-out held account-wide keeps no model on the record.
-    if (cutOff?.class === "no_headroom" && cutOff.model && task.accountId) {
-      const standing = this.core.facts.serveability()?.cutOff(task.accountId);
-      if (standing?.class === "no_headroom") {
-        if (standing.model) cutOff = { ...cutOff, checking: true };
-        else {
-          const { model: _model, ...accountWide } = cutOff;
-          cutOff = accountWide;
-        }
       }
     }
     const unread = new Set(this.undeliveredSteerRows(task));
