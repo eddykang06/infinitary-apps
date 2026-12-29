@@ -10,6 +10,9 @@ export type GroupProject = Pick<ProjectView, "id" | "key" | "name">;
  */
 export const WHOLE_PROJECT_ITEM = "whole:";
 
+/** The Settings item of the folder new projects go in, a place in `SETTINGS_PLACES`. */
+export const PROJECTS_FOLDER_ITEM = "projects-folder";
+
 /**
  * One entry of Settings → Projects (INF-4220): a project of one repository
  * is that repository's row, as before; a project of several is one group

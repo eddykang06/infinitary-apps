@@ -214,14 +214,14 @@ Its story then names that setting in `needsSetting`,
 by its action catalog name (`src/shared/actions.ts`; `docs/forge.md`, "The short story").
 Once the first mate's computer runs the merged change,
 and while the setting still holds its default,
-a line under the task reads Needs “<the setting's title in Settings>”, with Open setting.
+a line under the task reads Needs “<the words Settings shows for the setting>”, with Open setting.
 That opens Settings at the setting's row,
-or at its section where it has no row of its own,
+or at Devices for the hours a computer takes work, which each computer's own row there holds,
 in the window you pressed it in,
 whichever computer that window is on;
 nothing changes a setting from the board.
 The line is one of the view's lines for the keys, and Enter on it opens the setting.
-The phones say it in the task's note with no button: Needs “<title>” in Settings on your computer.
+The phones say it in the task's note with no button: Needs “<the same words>” in Settings on your computer.
 
 The line goes once the setting differs from its default,
 whoever changed it:
@@ -235,11 +235,15 @@ and the message's seven days count from then.
 `NEEDED_SETTINGS` (`src/shared/neededSettings.ts`) says for every line of the action catalog whether a change can need it, so a new line does not compile until it answers.
 One qualifies when the first mate's computer keeps it,
 it holds one value for the whole app and it waits for you at its default.
+The hours a computer takes work are the one exception:
+each computer has its own,
+and they count as changed once any computer has hours.
 A story naming any other is refused with the reason:
 an act,
 one value per project, account or computer,
 a window's own look,
 a setting that is already on by default,
+one Settings shows only once something else is picked,
 or one that takes your approval each time.
 A name this build does not know is kept and shows no line until the running build knows it,
 since a change that adds a setting names one only its own build has.

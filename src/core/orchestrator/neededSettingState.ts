@@ -3,7 +3,6 @@ import { DEFAULT_APPROVAL_MODE } from "@shared/approvalMode";
 import { DEFAULT_COST_LIMIT } from "@shared/costLimit";
 import { DEFAULT_DECISIONS } from "@shared/decisions";
 import { DEFAULT_KEPT_FILES_LENGTH } from "@shared/keptFiles";
-import { DEFAULT_LIVE_VOICE_STYLE } from "@shared/liveVoiceStyle";
 import type { NeededSettingName } from "@shared/neededSettings";
 import { DEFAULT_SUMMARY_POINT } from "@shared/summaryPoint";
 import type { WorkHours } from "@shared/workHours";
@@ -21,7 +20,6 @@ export type NeededSettingSources = {
     | "getTaskCostLimit"
     | "getSummaryPoint"
     | "getDecisions"
-    | "getLiveVoiceStyle"
     | "neededSettingSince"
     | "setNeededSettingSince"
   >;
@@ -41,8 +39,6 @@ const AT_DEFAULT: Record<NeededSettingName, (from: NeededSettingSources) => bool
   "summary-point": ({ settings }) => settings.getSummaryPoint() === DEFAULT_SUMMARY_POINT,
   "decision-model": ({ settings }) =>
     isDeepStrictEqual(settings.getDecisions().answerer, DEFAULT_DECISIONS.answerer),
-  "live-voice-style": ({ settings }) =>
-    isDeepStrictEqual(settings.getLiveVoiceStyle(), DEFAULT_LIVE_VOICE_STYLE),
 };
 
 /**

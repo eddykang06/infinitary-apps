@@ -24,7 +24,7 @@ import {
 import { startFirstmateMove } from "./firstmateMove";
 import { FIRSTMATE_SELECT_STYLE } from "./GeneralTab";
 import { type ProjectAccountChoice, ProjectAccountChoices } from "./ProjectAccountChoices";
-import type { GroupProject } from "./projectGroups";
+import { type GroupProject, PROJECTS_FOLDER_ITEM } from "./projectGroups";
 
 /** The add row's mode that takes a folder's path on the first mate's computer. */
 const FOLDER_MODE = "folder";
@@ -88,6 +88,18 @@ export function AddProject({
   // nothing else to do yet: in a page's Add a repository, or before the first project.
   const [pressed, setPressed] = useState<boolean | null>(null);
   const choosing = into !== undefined || (pressed ?? first);
+  // The projects folder's line is drawn with the choices, so an arrival at it opens them.
+  const folderArrival = useShellStore(
+    (s) =>
+      into === undefined &&
+      s.settingsItem?.section === "projects" &&
+      s.settingsItem.item === PROJECTS_FOLDER_ITEM,
+  );
+  useEffect(() => {
+    if (!folderArrival) return;
+    useShellStore.getState().clearSettingsItem();
+    setPressed(true);
+  }, [folderArrival]);
   const [folderPath, setFolderPath] = useState("");
   const [folderAccount, setFolderAccount] = useState("");
   const [name, setName] = useState("");

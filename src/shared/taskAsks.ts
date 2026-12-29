@@ -95,7 +95,7 @@ export type TaskAsks = z.infer<typeof taskAsksSchema>;
 /**
  * Whether a merged or landed task's change is in the home's build: a build
  * fact whose build lacks it is not in effect; any other closed task is,
- * from its close, unless a setting it needs still holds its default.
+ * from its close. A setting the change needs is the caller's to check.
  */
 export function inEffect(fact: ReleaseFact | undefined): boolean {
   return !(fact?.kind === "build" && !fact.holds);

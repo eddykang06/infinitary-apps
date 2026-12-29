@@ -62,15 +62,6 @@ const CHANGES: Record<
         answerer: new SettingsStore(freshDatabase()).getDecisions().answerer,
       }),
   },
-  "live-voice-style": {
-    change: ({ settings }) =>
-      settings.setLiveVoiceStyle({
-        ...settings.getLiveVoiceStyle(),
-        speakers: { "openai/gpt-realtime": "marin" },
-      }),
-    back: ({ settings }) =>
-      settings.setLiveVoiceStyle({ ...settings.getLiveVoiceStyle(), speakers: {} }),
-  },
 };
 
 describe("a needed setting as the home reads it", () => {

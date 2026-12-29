@@ -7,9 +7,10 @@ import type { SETTINGS_SECTION_NAMES } from "./showActions";
  * setting a change needs"). Your asks says a task needs one only while the
  * home can tell that it still holds its default, so a setting qualifies
  * when it lives with the first mate, holds one value for the whole app and
- * waits for the captain at its default. Every other catalog line names the
- * ground it is left out on, so a line added to the catalog does not compile
- * until it answers here.
+ * waits for the captain at its default. device-hours is the one exception:
+ * each computer has its own, and it counts as changed once any computer has
+ * hours. Every other catalog line names the ground it is left out on, so a
+ * line added to the catalog does not compile until it answers here.
  */
 // i18n-exempt: grounds served to the crewmate naming a setting, never shown to a person
 export const NOT_NEEDED = {
@@ -18,13 +19,14 @@ export const NOT_NEEDED = {
   window: "kept by each window, so the first mate's computer cannot tell whether it changed",
   computer: "one computer's own, not the app's",
   acts: "already on or picked at its default, so no change waits for it",
+  hidden: "shown in Settings only once a live voice is picked, so its line could lead nowhere",
   approval: "takes the captain's approval of each thing it allows, not one change of a setting",
 } as const;
 
 /**
  * Where a needed setting is: the Settings place Open setting lands on, and
- * the title Settings shows it under. A section alone is named where the
- * setting has no row of its own to land on.
+ * the words Settings shows there for it. A section alone is named for
+ * device-hours, which each computer's own row holds.
  */
 export type NeededSetting = {
   section: keyof typeof SETTINGS_SECTION_NAMES;
@@ -33,8 +35,12 @@ export type NeededSetting = {
 };
 
 export const NEEDED_SETTINGS = {
-  "device-hours": { section: "devices", label: "settingsDevicesWorkHoursTitle" },
-  "projects-folder": { section: "projects", label: "settingsProjectsFolderTitle" },
+  "device-hours": { section: "devices", label: "settingsDevicesWorkHoursChange" },
+  "projects-folder": {
+    section: "projects",
+    item: "projects-folder",
+    label: "settingsProjectsFolderLine",
+  },
   "crew-actions": { section: "general", item: "crew-actions", label: "settingsCrewActions" },
   "kept-files": {
     section: "general",
@@ -57,11 +63,7 @@ export const NEEDED_SETTINGS = {
     item: "decisions",
     label: "settingsDecisionsHeading",
   },
-  "live-voice-style": {
-    section: "subscriptions",
-    item: "live-voice",
-    label: "settingsLiveVoiceHeading",
-  },
+  "live-voice-style": "hidden",
   notifications: "acts",
   "panels-switch": "acts",
   diagnostics: "acts",

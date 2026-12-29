@@ -14,6 +14,7 @@ import { InfoMark } from "./InfoMark";
 import { ProjectPage, type ProjectPageActions } from "./ProjectPage";
 import {
   type GroupProject,
+  PROJECTS_FOLDER_ITEM,
   type ProjectEntry,
   projectEntries,
   WHOLE_PROJECT_ITEM,
@@ -309,7 +310,13 @@ export function ProjectsTab() {
     s.settingsItem?.section === "projects" ? s.settingsItem.item : null,
   );
   useEffect(() => {
-    if (arrival === null || repos.length === 0) return;
+    if (arrival === null) return;
+    // The folder's line stands under the list, which an open page hides; AddProject takes the arrival there.
+    if (arrival === PROJECTS_FOLDER_ITEM) {
+      if (page) open(null);
+      return;
+    }
+    if (repos.length === 0) return;
     // `batch:<repository>` opens that repository's page at its held batch (the Batches panel).
     const heldBatch = arrival.startsWith(HELD_BATCH_ITEM)
       ? arrival.slice(HELD_BATCH_ITEM.length)
