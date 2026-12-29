@@ -114,6 +114,8 @@ import { phoneTakeOverControls } from "./phoneTakeOver";
 import { phoneTalkControls, TALK_WRITES } from "./phoneTalk";
 import { discardChart, longActivity, seedTaskList, updateTaskList } from "./phoneTaskFixtures";
 import { tasksRestCommand } from "./phoneTasksRest";
+import { writeStarterSession } from "@core/update/devStarter";
+import { execFileSync } from "node:child_process";
 import { raiseConversationCard, seedReplyReading, THREAD_WORDS } from "./replyReading";
 import { startScriptedClient } from "./scriptedClient";
 import { bundleSqlProcess } from "./sqlProcessBundle";
@@ -188,6 +190,17 @@ export async function startPhoneHome(
   // INF-5531 piece 2: the `sql` read's query process, the core's own entry built as the app builds it. Only the
   // cards-reads part asks for it, so its controls build it there, before a card first reads the record.
   let sqlEntry: string | undefined;
+  const proofRepo = join(root, "proof-repo"), proofStarter = join(root, "proof-starter");
+  mkdirSync(proofRepo, { recursive: true });
+  mkdirSync(proofStarter, { recursive: true });
+  const proofGit = (...args: string[]) =>
+    execFileSync("git", ["-C", proofRepo, "-c", "user.name=Test", "-c", "user.email=test@localhost", ...args], { encoding: "utf8" }).trim();
+  proofGit("init", "--initial-branch=main");
+  proofGit("commit", "--allow-empty", "-m", "init");
+  const proofCommit = proofGit("rev-parse", "HEAD");
+  writeStarterSession(proofStarter, { root: proofRepo, commit: proofCommit, edited: false, lockDigest: "" });
+  process.env.INFINITARY_DEV_STARTER = proofStarter;
+  (globalThis as { proof?: unknown }).proof = { repo: proofRepo, commit: proofCommit };
   const core = await startCore({
     frameLib,
     sqlProcess: {
