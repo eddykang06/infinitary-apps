@@ -1,5 +1,6 @@
 import type { ReplyRefused } from "@shared/customReplyRules";
 import { englishOf, said } from "@shared/i18n/said";
+import { seatTool } from "../axi/appToolWords";
 import { capWithOverflow } from "../overflow";
 import { LOCAL_MACHINE_ID } from "../session/session";
 import type { TaskRecord } from "../storage/taskRecords";
@@ -12,6 +13,15 @@ import { crewRefusedCard } from "./refusedAccounts";
 import { ModelWaitError, NotAcceptedError, OpenedNothingError } from "./taskMoves";
 
 export { CONTEXT_CONTINUE_TEXT };
+
+/**
+ * What a refused `unstick restart` names instead, so the first mate is left
+ * a way that works for a task that is not stuck (outside issue #529).
+ */
+function unstickElse(): string {
+  // i18n-exempt: a tool answer served to the agent, not shown to a person
+  return `unstick restart takes only a task stuck at its provider or whose conversation is full; ${seatTool("steer_crewmate")} reaches this one, and starts its next turn if it is stopped; on the captain's words, override_model_id moves it to the model they name.`;
+}
 
 /** The task's timeline line when a new conversation replaces one over the model's context limit. */
 const CONTEXT_RENEWED_NOTE = said("recordNoteCrewContextRenewed");
@@ -193,6 +203,17 @@ export class CrewRenewals {
   }
 
   /**
+   * The task's conversation is full (`TaskRuntime.contextSpent`): its open
+   * conversation's own mark, or the record's while none is open, as after
+   * a relaunch before anything woke it (outside issue #529).
+   */
+  private conversationFull(taskId: string): boolean {
+    const open = this.core.tasks.get(taskId);
+    if (open?.session) return open.contextSpent === true;
+    return this.core.options.tasks.turns.conversationFull(taskId);
+  }
+
+  /**
    * The first mate's answer to a task stuck at its provider (update_task
    * unstick): `restart` lets the conversation go and opens a fresh one told
    * why, which serves its brief and the kept guidance; `move` moves it to
@@ -221,7 +242,7 @@ export class CrewRenewals {
         text: `A provider's refusal goes with unstick move, which moves ${handle} off that provider; nothing changed.`,
       };
     if (words) return this.moveOffRefused(record, words);
-    const full = how === "restart" && this.core.tasks.get(taskId)?.contextSpent === true;
+    const full = how === "restart" && this.conversationFull(taskId);
     if (how === "move") {
       const move = this.unstickMove(taskId);
       if (!move)
@@ -242,7 +263,7 @@ export class CrewRenewals {
         // i18n-exempt: a tool answer served to the agent, not shown to a person
         text: this.core.facts.spentHold(taskId)
           ? `${handle} is held by a spent allowance, which a new conversation would meet too, so nothing changed. unstick move carries it on at its level.`
-          : `${handle} is not stuck at its provider, so nothing changed.`,
+          : `${handle} is not stuck at its provider, so nothing changed. ${unstickElse()}`,
       };
     const task = this.core.tasks.get(taskId);
     if (task?.turn.busy)

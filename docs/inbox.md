@@ -105,7 +105,11 @@ A task lane has nowhere else to go, exactly as the first mate's lane has none.
 - The feed says what happened and that the app tries again on its own, never asking anyone to try again: each failure the retry takes records its outage on its timeline row (`data.retry`: how many tries failed and since when), and the outage's rows share one fold (`providerOutageFold`, by when it began), so Activity shows one line per outage, updated by each failure and by the crewmate answering again (`answeringAgainLine`).
   A crewmate's turn the provider refused, its 400, reads "the provider refused the crewmate's request" (`crewProblem`); the first mate's own failure and a forge's answer keep `plainProblem`'s words.
   A failure the retry does not take tells the first mate instead, so its line never asks anyone to try again either: a task that fails closes, or closes as its merge when its change already merged, and its crewmate's failure is sent to the first mate (`CrewSessions.finish`); a failed turn on a task that lives on, such as a report set aside, a lost sign-in or a turn too long for its model, wakes it with that failure (`CrewTurns.turnComplete`), and a cut-off's account wake tells it once for every crewmate on that account.
-  A turn that failed on the model's context limit says instead that the crewmate goes on in a new conversation, whatever words the provider used (`contextOverflow` on its record).
+  A turn that failed on the model's context limit says instead that the crewmate goes on in a new conversation,
+  or,
+  once its fresh conversation filled too,
+  that it stopped and a message or Nudge starts a new one,
+  whatever words the provider used (`contextOverflow` and `conversationSpent` on its record).
   Words no rule names read "something went wrong - your first mate is told" on both a Failed and a Problem line, and a program's task, which has no crewmate, reads "something went wrong" on its Failed line (`unretriedProblemSaid`).
   A named line that would ask to try again, such as "could not reach the provider", ends "your first mate is told" instead, and a program's task keeps only what happened.
   The task's record and its stall card read the same choice as its newest Activity line (`failureProblem`): a failure the retry took says the app tries again on its own, or that it stopped and the first mate is choosing what to do.

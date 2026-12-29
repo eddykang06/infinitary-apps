@@ -121,9 +121,13 @@ export function raiseStallCard(
     : "";
   // A turn the app stopped under twice offers no Nudge: it would run that turn
   // again (docs/inbox.md, "A turn the app stops under twice"), as Continue would.
+  // A full conversation is never prompted again: Nudge's wake opens a new
+  // one (`CrewTurns.deliverPendingToTask`), after a relaunch too.
   const nudges = crashHeld
     ? m.cardStallCrashHeld()
-    : "Nudge tells it to finish or say what is in its way.";
+    : host.tasks.turns.conversationFull(record.id)
+      ? m.cardStallNudgeNewConversation()
+      : "Nudge tells it to finish or say what is in its way.";
   const nudge: Card["actions"][number] = {
     id: "nudge",
     label: "Nudge",

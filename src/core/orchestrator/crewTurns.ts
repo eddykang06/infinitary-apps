@@ -1273,6 +1273,8 @@ export class CrewTurns {
           typed,
           retry,
           providerError !== undefined ? serverReason : undefined,
+          // The record keeps the mark, so a relaunch still opens a new conversation.
+          task.contextSpent ? (tasks.get(task.id)?.sessionFile ?? undefined) : undefined,
         );
         return undefined;
       }

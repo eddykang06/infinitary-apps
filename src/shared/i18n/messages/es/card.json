@@ -968,6 +968,7 @@
   "cardSpentStartWaitUnread": "Esperar a {provider} las mantiene detenidas hasta que una lectura muestre que volvió su asignación; luego tu primer oficial las inicia.",
   "cardSpentTryOnce": "Si tu primer oficial llega a {provider} con otro inicio de sesión, como un token que pasa tu propia configuración, volver a intentarlo envía tus mensajes una vez; si la asignación sigue agotada, vuelve a pausarse.",
   "cardStallCrashHeld": "La app se cerró de forma inesperada dos veces durante su turno, así que no hay Empujar: tu primer oficial decide si la guía, la reinicia o la mueve.",
+  "cardStallNudgeNewConversation": "Empujar la vuelve a iniciar en una conversación nueva, con su trabajo guardado.",
   "cardStallPullRequest": "Su solicitud de incorporación de cambios es {pullRequest}.",
   "cardStandingStripLead": "{button} también pide a tu primer oficial que guarde esto como una directriz permanente para este proyecto",
   "cardStandingStripNote": "Las escrituras posteriores que cubra se envían sin preguntarte. Pide a tu primer oficial que lo retire.",

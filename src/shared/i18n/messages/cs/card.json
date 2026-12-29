@@ -1016,6 +1016,7 @@
   "cardSpentStartWaitUnread": "„Počkat na poskytovatele {provider}“ je nechá zastavené, dokud načtený stav neukáže, že je limit zpět, a pak je váš první důstojník spustí.",
   "cardSpentTryOnce": "Pokud se váš první důstojník k poskytovateli {provider} dostane přes jiné přihlášení, například token z vašeho vlastního nastavení, nový pokus vaše zprávy jednou odešle; pokud je limit stále vyčerpaný, znovu se pozastaví.",
   "cardStallCrashHeld": "Aplikace se během jeho kola dvakrát nečekaně ukončila, proto tu chybí tlačítko „Nudge“: váš první důstojník rozhodne, zda ho nasměruje, restartuje, nebo přesune.",
+  "cardStallNudgeNewConversation": "„Nudge“ ho znovu spustí v nové konverzaci, s jeho uloženou prací.",
   "cardStallPullRequest": "Jeho pull request: {pullRequest}.",
   "cardStandingStripLead": "Tlačítko {button} také požádá vašeho prvního důstojníka, aby to pro tento projekt zachoval jako trvalou zásadu",
   "cardStandingStripNote": "Pozdější zápisy, na které se vztahuje, proběhnou bez dotazu. Chcete-li ji zrušit, požádejte o to svého prvního důstojníka.",

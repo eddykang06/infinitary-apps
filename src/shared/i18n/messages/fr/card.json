@@ -968,6 +968,7 @@
   "cardSpentStartWaitUnread": "Attendre {provider} les garde arrêtées jusqu’à ce qu’une mesure montre son allocation revenue, puis votre second les démarre.",
   "cardSpentTryOnce": "Si votre second atteint {provider} avec une autre connexion, comme un jeton que votre propre configuration transmet, réessayer envoie vos messages une fois ; si l’allocation est toujours épuisée, il se remet en pause.",
   "cardStallCrashHeld": "L'app s'est arrêtée de façon inattendue deux fois pendant son tour, donc il n'y a pas de Relancer : votre second choisit de la guider, de la redémarrer ou de la déplacer.",
+  "cardStallNudgeNewConversation": "Relancer la redémarre dans une nouvelle conversation, avec son travail enregistré.",
   "cardStallPullRequest": "Sa demande de tirage est {pullRequest}.",
   "cardStandingStripLead": "{button} demande aussi à votre second de garder ceci comme consigne permanente pour ce projet",
   "cardStandingStripNote": "Les écritures suivantes qu’elle couvre partent sans vous demander. Demandez à votre second de la retirer.",
