@@ -222,8 +222,7 @@ export type TakeOverHereOptions = {
    * one is brought in first; absent, this copy is taken as it is.
    */
   copies?: {
-    /** `keepsJobs`: its copy lists `standby-kept-jobs`, so it was sent the record of kept jobs. */
-    inReach: () => { deviceId: string; name: string; gathers: boolean; keepsJobs?: boolean }[];
+    inReach: () => { deviceId: string; name: string; gathers: boolean }[];
     ask: (deviceId: string, channel: CopyOrderChannel, args: unknown[]) => Promise<unknown>;
   };
   /** The first mate started here: this computer's own work dials it from now on. */
@@ -346,15 +345,19 @@ export class TakeOverHere {
       signal.throwIfAborted();
       let paths = brought ? brought.paths : await layCopy(ownCopy, files);
       const at = (path: string) => join(files, ...path.split("/"));
-      // A copy on a computer from before was never sent the record of kept
-      // jobs, so the one this copy holds stands in for it.
-      if (newer && !newer.keepsJobs && !paths.includes(KEPT_JOBS_RECORD)) {
+      // A copy brought in without the record of kept jobs was never sent it
+      // (`KeptJobs` never deletes its file): a computer from before, or one
+      // updated after the old home was lost. This copy's own stands in when
+      // both name the same old home's way back.
+      if (brought && !paths.includes(KEPT_JOBS_RECORD)) {
         const here = join(ownCopy, ...KEPT_JOBS_RECORD.split("/"));
+        const ownWayBack = await wayBackOf(join(ownCopy, ...RETURNING_RECORD.split("/")));
         if (
-          await access(here).then(
+          (await access(here).then(
             () => true,
             () => false,
-          )
+          )) &&
+          ownWayBack === (await wayBackOf(at(RETURNING_RECORD)))
         ) {
           await mkdir(dirname(at(KEPT_JOBS_RECORD)), { recursive: true, mode: 0o700 });
           await privateCopyApart(here, at(KEPT_JOBS_RECORD));
@@ -455,16 +458,10 @@ export class TakeOverHere {
   private async newest(
     own: Where,
     claim: number,
-  ): Promise<{ deviceId: string; name: string; where: Where; keepsJobs?: boolean } | null> {
+  ): Promise<{ deviceId: string; name: string; where: Where } | null> {
     const copies = this.options.copies;
     if (!copies) return null;
-    let newest: {
-      deviceId: string;
-      name: string;
-      where: Where;
-      gathers: boolean;
-      keepsJobs?: boolean;
-    } | null = null;
+    let newest: { deviceId: string; name: string; where: Where; gathers: boolean } | null = null;
     for (const other of copies.inReach()) {
       let where: z.infer<(typeof copyOrders)[typeof COPY_WHERE_ORDER]["response"]>;
       try {

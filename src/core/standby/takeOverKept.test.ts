@@ -104,9 +104,10 @@ function keptCopy(wayBack: boolean) {
 
 /**
  * Another computer in reach whose copy is one change ahead and holds no
- * record of kept jobs, as a computer from before keeps it.
+ * record of kept jobs, as a computer from before keeps it, or one updated
+ * after the old home was lost, which lists the change but was never sent it.
  */
-function newerCopyWithoutJobs(stream: string, keepsJobs: boolean) {
+function newerCopyWithoutJobs(stream: string, wayBack: string) {
   const workDir = scratchDir("infinitary-take-over-kept-newer-");
   const copy = join(workDir, STANDBY_DIR, STANDBY_COPY);
   const put = (path: string, text: string) => {
@@ -116,7 +117,7 @@ function newerCopyWithoutJobs(stream: string, keepsJobs: boolean) {
   };
   put("firstmate.db", "");
   put("crewmates/t1/transcript.jsonl", '{"line":1}\n{"line":2}\n');
-  put("devices/returning.json", `${JSON.stringify({ version: 1, deviceId: WAY_BACK })}\n`);
+  put("devices/returning.json", `${JSON.stringify({ version: 1, deviceId: wayBack })}\n`);
   writeFileSync(
     join(workDir, STANDBY_DIR, "state.json"),
     `${JSON.stringify({ version: 1, stream, seq: 4, at: Date.now() })}\n`,
@@ -132,7 +133,7 @@ function newerCopyWithoutJobs(stream: string, keepsJobs: boolean) {
   });
   onTestFinished(() => peers.stop());
   return {
-    inReach: () => [{ deviceId: THIRD, name: "Mac Studio", gathers: true, keepsJobs }],
+    inReach: () => [{ deviceId: THIRD, name: "Mac Studio", gathers: true }],
     // As over the link: the order and its answer cross as JSON.
     ask: async (
       _deviceId: string,
@@ -224,9 +225,9 @@ describe("a takeover from a kept copy", () => {
     expect(readKeptJobs(join(copy, "kept", "jobs.json"))[0]?.computer).toBeNull();
   });
 
-  it("lists the old home's jobs from this copy when it brings in a newer copy from a computer from before", async () => {
-    const { workDir, stream } = keptCopy(false);
-    const files = await takeOver(workDir, newerCopyWithoutJobs(stream, false));
+  it("lists the old home's jobs from this copy when it brings in a newer copy that was never sent them", async () => {
+    const { workDir, stream } = keptCopy(true);
+    const files = await takeOver(workDir, newerCopyWithoutJobs(stream, WAY_BACK));
 
     expect(readFileSync(join(files, "crewmates", "t1", "transcript.jsonl"), "utf8")).toContain(
       '"line":2',
@@ -244,9 +245,9 @@ describe("a takeover from a kept copy", () => {
     expect(manifest.files.map((each) => each.path)).toContain("kept/jobs.json");
   });
 
-  it("takes a newer copy that lists the change as it is, with no record of kept jobs when it holds none", async () => {
-    const { workDir, stream } = keptCopy(false);
-    const files = await takeOver(workDir, newerCopyWithoutJobs(stream, true));
+  it("lays no record of kept jobs from this copy into a newer copy of another old home", async () => {
+    const { workDir, stream } = keptCopy(true);
+    const files = await takeOver(workDir, newerCopyWithoutJobs(stream, "way-back-of-another-home"));
 
     expect(existsSync(join(files, "kept", "jobs.json"))).toBe(false);
   });

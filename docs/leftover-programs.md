@@ -316,7 +316,7 @@ and a copy hands it to another copy only when that one lists it too:
 a computer from before would take the old home's jobs for its own on a takeover,
 and run their Check and Remove there.
 A computer that takes up the change later gets the record at its next hello.
-A takeover that brings in a newer copy from a computer from before takes the record of kept jobs from its own copy instead.
+A takeover that brings in a newer copy holding no record of kept jobs, as from a computer from before or one updated after the old home was lost, takes the record from its own copy instead, when both name the same way back.
 
 An old home that never returns stays listed under its name, out of reach:
 Check reads that it cannot reach that computer,

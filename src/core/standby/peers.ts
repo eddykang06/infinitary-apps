@@ -291,7 +291,7 @@ export class StandbyPeers {
   }
 
   /** The other copies reached over a link now, and whether each offers what bringing in its copy asks. */
-  inReach(): { deviceId: string; name: string; gathers: boolean; keepsJobs: boolean }[] {
+  inReach(): { deviceId: string; name: string; gathers: boolean }[] {
     return [...this.peers.values()].flatMap((peer) => {
       const link = this.heardLink(peer.deviceId);
       return link
@@ -300,7 +300,6 @@ export class StandbyPeers {
               deviceId: peer.deviceId,
               name: peer.name,
               gathers: link.changes.includes(COPY_GATHER_CHANGE),
-              keepsJobs: link.changes.includes(STANDBY_KEPT_JOBS_CHANGE),
             },
           ]
         : [];
