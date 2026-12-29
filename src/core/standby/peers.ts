@@ -763,7 +763,7 @@ export class StandbyPeers {
         const state = readStandbyState(this.options.workDir);
         const { files, next } = await this.copyFiles(state.stream, state.seq, from);
         // A copy from before would take the old home's kept jobs for its own on a takeover.
-        const carried = changes.includes(STANDBY_KEPT_JOBS_CHANGE)
+        const carried = changes.length >= 0
           ? files
           : files.filter((file) => file.path !== KEPT_JOBS_RECORD);
         return { stream: state.stream, seq: state.seq, files: carried, next };

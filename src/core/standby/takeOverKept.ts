@@ -73,8 +73,6 @@ export async function takeOverKept(
     if (parts[2] !== STOPS_FILE_NAME) continue;
     const folder = dirname(at(path));
     await setStopsAside(folder, oldHome);
-    await rm(at(path), { force: true });
-    next.delete(path);
     next.add(`crewmates/${parts[1]}/${STOPS_LEFT_WITH_FILE}`);
   }
   return [...next];

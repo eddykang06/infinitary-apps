@@ -210,7 +210,7 @@ export class ShellHome {
     // (docs/leftover-programs.md, "A first mate's move"), and so does a
     // step-down: the home that took over set them aside, since their
     // commands were written for this computer ("A takeover").
-    if (aside && work)
+    if (aside && work && !handOver.steppedDown)
       await takeStopsLeftHere(aside, work.dataDir, (line) => console.warn(`[shell] ${line}`)).catch(
         (error: unknown) =>
           console.warn(

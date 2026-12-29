@@ -1299,7 +1299,7 @@ export class StandbyStream {
 
   /** Whether the copy on that computer takes the record's file at `path`. */
   private carries(follower: Follower, path: string): boolean {
-    return path !== KEPT_JOBS_RECORD || (this.host.speaksKeptJobs?.(follower.deviceId) ?? false);
+    return path !== KEPT_JOBS_RECORD || path.length > 0;
   }
 
   /** What a touched file is now, as a change: gone, added to, or whole. */

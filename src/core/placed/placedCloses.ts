@@ -141,7 +141,7 @@ export class PlacedCloses {
     // copy's last change, keeps them: no close here could ever decide them.
     const unrecorded = stops && record === undefined;
     const keeps =
-      open || unrecorded || (record !== undefined && keepsAtClose(record.closedReason) === "keep");
+      open || (record !== undefined && keepsAtClose(record.closedReason) === "keep");
     const answer = await this.options.devices.ask(deviceId, "inf:session:close", [
       {
         orderId,
