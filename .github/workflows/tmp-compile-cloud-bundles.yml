@@ -1,0 +1,77 @@
+name: Compile the app bundles (temporary)
+# Holds no secret and reaches no provider. The branch goes once its bundles are read.
+on:
+  push:
+    branches: [tmp/compile-cloud-bundles]
+permissions:
+  contents: read
+jobs:
+  bundle:
+    name: Compile ${{ matrix.state }} (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - state: after
+            ref: 12f05dc6d6572cd6362a6e4d12365ea0c388bed0
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: ./.github/actions/node-headers
+      - uses: ./.github/actions/electron-download
+      - run: pnpm install --frozen-lockfile
+        env:
+          NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
+      - run: pnpm build
+      - name: Pack what the build made
+        env:
+          STATE: ${{ matrix.state }}
+        run: |
+          git rev-parse HEAD | tee commit.txt
+          git status --short
+          git ls-files --others --ignored --exclude-standard --directory | tee made.txt
+          tar -czf "bundle-$STATE.tgz" commit.txt made.txt out packaging/generated src/renderer/src/generated
+          sha256sum "bundle-$STATE.tgz" | tee "bundle-$STATE.sha256"
+          split -b 45m -d -a 1 "bundle-$STATE.tgz" "bundle-$STATE.part"
+          ls -l bundle-*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ matrix.state }}-0
+          path: |
+            bundle-${{ matrix.state }}.part0
+            bundle-${{ matrix.state }}.sha256
+          if-no-files-found: ignore
+          retention-days: 3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ matrix.state }}-1
+          path: |
+            bundle-${{ matrix.state }}.part1
+            bundle-${{ matrix.state }}.sha256
+          if-no-files-found: ignore
+          retention-days: 3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ matrix.state }}-2
+          path: |
+            bundle-${{ matrix.state }}.part2
+            bundle-${{ matrix.state }}.sha256
+          if-no-files-found: ignore
+          retention-days: 3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ matrix.state }}-3
+          path: |
+            bundle-${{ matrix.state }}.part3
+            bundle-${{ matrix.state }}.sha256
+          if-no-files-found: ignore
+          retention-days: 3
