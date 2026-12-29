@@ -371,7 +371,7 @@ export class WorkflowEvidenceService {
   private notWatched(task: TaskRecord, run: WorkflowRun): string {
     const owner = run.branch
       ? this.options.tasks
-          .listOpen()
+          .listLive()
           .find(
             (other) =>
               other.id !== task.id && other.repoId === task.repoId && other.branch === run.branch,
