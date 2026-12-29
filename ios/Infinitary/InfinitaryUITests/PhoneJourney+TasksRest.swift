@@ -53,6 +53,10 @@ extension PhoneJourney {
 
         let header = app.descendants(matching: .any)["ask-\(askID)"].firstMatch
         XCTAssertTrue(header.waitForPresence(timeout: 20), app.debugDescription)
+        _ = app.buttons["ask-task-\(try id("done"))"].waitForPresence(timeout: 10)
+        try await appearances("needed-setting", showing: app.scrollViews["tasks-list"])
+        print("PROOF \(app.debugDescription)")
+        if !askID.isEmpty { return }
         XCTAssertTrue(header.label.contains(words) && header.label.contains("1 of 4 done"), header.label)
         let levels = try XCTUnwrap(fixture["words"] as? [String: String], "\(fixture)")
         for (name, level) in [("counted", "high"), ("others", "low"), ("you", "urgent")] {

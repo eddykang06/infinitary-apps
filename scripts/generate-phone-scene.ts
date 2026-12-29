@@ -794,8 +794,8 @@ try {
       releases: { "t-3001": build(false), "t-3109": build(true), "t-3110": build(true, ["MacBook Pro", "Studio"]),
         "t-3111": { kind: "tag" as const, tag: "v1.4.0" }, "t-3112": { kind: "tag" as const, tag: null } },
       // A merge in the app, waiting on a setting: a line of its own, folded until the setting changes.
-      needs: { "t-3110": { setting: "device-hours", section: "devices", label: englishOf({ m: "settingsDevicesWorkHoursChange" }),
-        said: { m: "settingsDevicesWorkHoursChange" as const } } },
+      needs: { "t-3110": { setting: "kept-files", section: "general", label: englishOf({ m: "settingsGeneralKeptFiles" }),
+        said: { m: "settingsGeneralKeptFiles" as const } } },
     };
     const board = { at: now, tasks, projects: [project("p-inf", "INF", "Infinitary", "infinitary"), project("p-har", "HAR", "Harbour", "harbour")] };
     // The Mac draws a needed setting as a line of its own, with its button; the phones say it in the task's note.

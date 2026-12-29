@@ -1,5 +1,8 @@
 import type { Core } from "@core/index";
 import { seedTask } from "@core/tasks/seedTask";
+import { seedProject } from "@core/workspace/seedProject";
+import { seedDelivery } from "./taskDelivery";
+import { mergedStory } from "./mergedStory";
 import { taskGroupPutOffByYou, taskGroupWaitingOnOthers } from "@shared/i18n/messages.generated";
 import { taskPriorityLevelWords } from "@shared/taskPriority";
 import { clearPhoneCards } from "./phoneCrewCards";
@@ -36,12 +39,17 @@ export async function seedRestingTasks(core: Core) {
   tasks.updateFields(counted.id, { priority: 1 }, "host");
   tasks.updateFields(others.id, { priority: 3 }, "host");
   tasks.updateFields(you.id, { priority: 0 }, "host");
+  const { proof } = globalThis as unknown as { proof: { repo: string; commit: string } };
+  const db = (tasks as unknown as { writer: { db: Parameters<typeof seedProject>[0] } }).writer.db;
+  seedProject(db, { id: "repo-proof", name: "harbour", key: "HAR", path: proof.repo, setupKind: "clone", origin: "https://github.com/o/harbour.git", delivery: "direct-pr", runsOn: null });
   const done = seedTask(tasks, {
     id: "tasks-rest-done",
     title: "Measure the quay",
     status: "completed",
+    repoId: "repo-proof",
   });
-  tasks.close(done.id, { status: "done", reason: "finished", actor: "host" });
+  seedDelivery(tasks, done.id, { mergedSha: proof.commit, presentation: mergedStory(done.id, proof.commit, "kept-files") });
+  tasks.close(done.id, { status: "done", reason: "merged", actor: "host" });
   tasks.capture.openAsk({ id: "tasks-rest-ask", text: ASK_WORDS });
   for (const { id } of [counted, others, you, done])
     tasks.capture.attachAsk("tasks-rest-ask", id, "tool:spawn_crewmate", true);
