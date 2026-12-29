@@ -481,7 +481,11 @@ export class TaskEnvironments {
    * The one way a command enters: a file outside every shared folder, so that
    * no command inside can change what the computer runs.
    */
-  async #writeEnter(task: OpenTask, id: string, parameters: readonly string[]): Promise<string> {
+  async #writeEnter(
+    task: Pick<OpenTask, "taskId" | "runtime">,
+    id: string,
+    parameters: readonly string[],
+  ): Promise<string> {
     const path = this.#enterPath(task.taskId);
     await mkdir(join(this.#options.stateDir, "enter"), { recursive: true, mode: 0o700 });
     const { runtime } = task;
@@ -573,6 +577,12 @@ export class TaskEnvironments {
     const enter = this.#enterPath(taskId);
     // Nothing runs in a machine that stopped, and a stop would start it.
     const runs = !kept.home && (await pathExists(enter));
+    if (runs && isCloudProvider(kept.runtime) && !this.#live.has(taskId)) {
+      // The file names a gate that ended with the app that wrote it, and a gate opens with the driver's first answer.
+      await this.#host(kept.runtime).work.facts();
+      const { parameters = [] } = environmentGitRoute(taskId) ?? {};
+      await this.#writeEnter({ taskId, runtime: kept.runtime }, kept.id, parameters);
+    }
     return {
       name: RUNTIME_NAMES[kept.runtime],
       ...(runs ? { enter } : {}),

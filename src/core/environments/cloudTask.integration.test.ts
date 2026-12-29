@@ -54,6 +54,8 @@ let opened: TaskEnvironments[];
 let hooks: MachineHooks;
 /** The key the app holds. */
 let key: string;
+/** How often the driver has asked the provider for something. */
+let keyUses: number;
 let projectOfTask: string;
 /** The app's git endpoint, for a task's key alone. */
 let endpoint: GitHttpHost;
@@ -65,6 +67,7 @@ beforeEach(async () => {
   vi.stubEnv("TMPDIR", scratch);
   opened = [];
   key = KEY;
+  keyUses = 0;
   projectOfTask = REPO;
   mkdirSync(join(root, "scripts/drivers"), { recursive: true });
   // The folder of a used provider, by which a sweep knows to ask it.
@@ -143,7 +146,10 @@ function environments(): TaskEnvironments {
           stateDir,
           execScript: resolve("worker-environments/drivers/cloud/exec.sh"),
           owner: "this-app",
-          withKey: (use) => use(key),
+          withKey: (use) => {
+            keyUses++;
+            return use(key);
+          },
           spending,
           repoOf: () => projectOfTask,
           hooks: given,
@@ -291,6 +297,31 @@ describe.skipIf(process.platform === "win32")("a task at a cloud provider", () =
     await expect
       .poll(() => fetched(enter, cwd).catch(() => "not yet"), { timeout: 20_000, interval: 500 })
       .toBe("base\n");
+  });
+
+  // Found in the app's trial at boat.dev, where a fetch sent just after a stop at the provider never ended.
+  it("starts a machine its provider stopped early with the crewmate's next command, git's route with it", async () => {
+    const { task, cwd } = await project();
+    const { enter } = await environments().open(task);
+    expect(await fetched(enter, cwd)).toBe("base\n");
+    const [machine] = standIn.machines.values();
+    keyUses = 0;
+    if (machine) machine.endsAt = Date.now();
+    // The relay's stream ends with the machine, and the app asks the provider why.
+    await expect.poll(() => keyUses, { timeout: 5_000 }).toBeGreaterThan(0);
+    expect(await fetched(enter, cwd)).toBe("base\n");
+    expect(machineStarts()).toHaveLength(1);
+  });
+
+  // Found in the app's trial at E2B: the way in named a socket that ended with the app that wrote it.
+  it("runs a task's stop inside for a close after the app started again, and keeps what it wrote", async () => {
+    const { task, cwd, evidence } = await project();
+    await environments().open(task);
+    const closing = await environments().closing(TASK);
+    await run(closing?.enter as string, `echo stopped >'${evidence}/stop.txt'`, cwd);
+    await closing?.close();
+    expect(readFileSync(join(evidence, "stop.txt"), "utf8")).toBe("stopped\n");
+    expect(standIn.machines.size).toBe(0);
   });
 
   it("is destroyed at the next start of the app, its work home first, when its close could not reach the provider", async () => {

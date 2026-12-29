@@ -156,8 +156,20 @@ export class CloudMachines {
   }
 
   /** What only accompanies a running machine, such as git's relay. It starts nothing. */
-  quiet(id: string, words: readonly string[]): Promise<Running> {
-    return this.#of.driver.exec(id, words);
+  async quiet(id: string, words: readonly string[]): Promise<Running> {
+    const doubt = () => {
+      const machine = this.#machines.get(id);
+      if (machine) machine.doubted = true;
+    };
+    try {
+      const command = await this.#of.driver.exec(id, words);
+      // git's relay runs as long as its machine, so it is the first to tell of one its provider stopped early.
+      command.ended.catch(doubt);
+      return command;
+    } catch (error) {
+      doubt();
+      throw error;
+    }
   }
 
   /** The lease a new environment's project has now. */
