@@ -334,6 +334,8 @@ export const WORK_TOOL_REQUESTS = {
         limit: z.number().int().min(1).max(500).optional(),
         // Saves the job's whole log into task evidence (`save-job-log.md`).
         save: z.boolean().optional(),
+        // Watches a running run that is not the task's own (`read-workflow-watch.md`).
+        watch: z.boolean().optional(),
       }),
     }),
     response: toolTextSchema,

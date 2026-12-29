@@ -6,6 +6,7 @@ import { PULL_REQUEST_COMMENTS_WAKE } from "@shared/pullComments";
 import { fileSettingsSaid, noChecksSaid, repoConfiguredEvent } from "@shared/repos";
 import { pushBatch } from "../batches/combine";
 import { batchesViewOf } from "../batches/viewSources";
+import type { GitEndpoint } from "../forge/gitEndpoint/gitEndpoint";
 import type { StepRunner } from "../freeze/passSteps";
 import type { StandingDirections } from "../knowledge/directions";
 import {
@@ -57,9 +58,12 @@ export function startHomeChangeDelivery({
   boardRows,
   forgeAccounts,
   theirStories,
+  gitCreated,
 }: {
   forgeAccounts: NonNullable<ChangeDeliveryOptions["forgeAccounts"]>;
   theirStories: NonNullable<ChangeDeliveryOptions["theirStories"]>;
+  /** The branches each task created through this computer's git endpoint. */
+  gitCreated?: Pick<GitEndpoint, "createdBy">;
   tasks: TaskService;
   repos: RepoRegistry;
   forgeFor: ConstructorParameters<typeof WorkflowEvidenceService>[0]["forgeFor"];
@@ -103,6 +107,9 @@ export function startHomeChangeDelivery({
     filesElsewhere: (deviceId) => placed.copies.writesEvidenceFiles(deviceId),
     fileElsewhere: (taskId, deviceId, name, file) =>
       placed.copies.writeEvidenceFile(taskId, deviceId, name, file),
+    ...(gitCreated
+      ? { createdBranches: (taskId) => Object.values(gitCreated.createdBy(taskId)).flat() }
+      : {}),
   });
   const presentations: ChangePresentations = new ChangePresentations({
     tasks,

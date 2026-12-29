@@ -540,7 +540,7 @@ export const READ_WORKFLOW_TOOL = crewmateTool({
   label: "Read workflow evidence",
   description: [
     "Read project CI evidence via the app's sign-in. runId alone reads name, state, version, link, attempt and latest-attempt jobs/failures.",
-    "A short read watches a running run (up to 3h, 5 runs/task), waking on first failure and completion; end your turn, never sleep or loop (already-read results send no wake).",
+    "A short read watches a running run of your own (your branches, or a run you started or reran; up to 3h, 5 runs/task), waking on first failure and completion; end your turn, never sleep or loop (already-read results send no wake). Any other run is watched only with watch true, when your work waits for it.",
     "jobId with save true saves the job's whole log as a text file in your evidence folder: search it there rather than paging.",
     "jobId alone reads run/version, steps and numbered log lines from 1-based offset (default 1), up to limit and 20,000 chars (nextOffset continues; offset/limit need jobId). Logs >8 MiB are refused.",
     "GitHub runId is an Actions run; GitLab is pipeline/job; Bitbucket is build number and 1-based step.",
@@ -558,6 +558,9 @@ export const READ_WORKFLOW_TOOL = crewmateTool({
     ),
     save: Type.Optional(
       Type.Boolean({ description: "Save the job's whole log to search, not page" }),
+    ),
+    watch: Type.Optional(
+      Type.Boolean({ description: "With runId alone: watch a run that is not your own" }),
     ),
     offset: Type.Optional(Type.Integer({ minimum: 1 })),
     // The call template shows this as --limit's placeholder (64 characters at most), so a

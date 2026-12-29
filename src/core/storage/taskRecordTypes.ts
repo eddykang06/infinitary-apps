@@ -911,6 +911,13 @@ export type TaskDelivery = {
   branchAbsence?: import("@shared/mergeReview").AbsentChecksDeclaration & { branch: string };
   /** Non-PR run watches, saved until their named terminal wake or a crewmate outcome read. */
   runWatches?: RunWatch[];
+  /**
+   * The runs the task started or ran again through the app, newest last, at
+   * most `STARTED_RUNS_KEPT`: a later read of one watches it as the task's
+   * own, even where its watch was never saved or has ended (docs/forge.md,
+   * "The run watch").
+   */
+  startedRuns?: number[];
   /** Contract 4.66's unversioned kept click; retired at boot, never run. */
   mergeOrder?: MergeOrder;
   /**

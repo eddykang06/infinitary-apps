@@ -156,6 +156,8 @@ export type ReadWorkflowInput = {
   limit?: number;
   /** Save the job's whole log into task evidence instead of answering a page of it. */
   save?: boolean;
+  /** With runId alone: watch a running run that is not the task's own (docs/forge.md, "The run watch"). */
+  watch?: boolean;
 };
 
 export type DownloadArtifactInput = {

@@ -22,8 +22,10 @@ import { type JobLog, KeptJobLogs } from "../forge/jobLogs";
 import { type ForgeWorkflows, WORKFLOW_ARTIFACT_MAX_BYTES } from "../forge/workflows";
 import { zipFile } from "../forge/zipFile";
 import { isUnder, packedBytes, type ZipEntry, zipEntries, zipOf } from "../forge/zipParts";
+import type { TaskRecord } from "../storage/taskRecordTypes";
 import { evidenceDirectory, writeEvidenceFile } from "../tasks/evidenceFile";
 import { sha256OfFile } from "../tasks/handoverFiles";
+import { ownedBranches } from "../tasks/ownedBranches";
 import { TaskService } from "../tasks/taskService";
 import { ArtifactFolderError, writeArtifact } from "../workspace/artifacts";
 import type { RepoRegistry } from "../workspace/repoRegistry";
@@ -52,6 +54,9 @@ export type ArtifactElsewhere = (
   artifact: { runId: number; artifactId: number; bytes: Uint8Array; part?: string },
 ) => Promise<string>;
 
+/** How many started runs a task keeps (`TaskDelivery.startedRuns`); an older one reads as any other run. */
+const STARTED_RUNS_KEPT = 20;
+
 /** The short read stops naming jobs past this, and says how many it left out. */
 const SHORT_READ_MAX_CHARS = 20_000;
 
@@ -77,6 +82,11 @@ export class WorkflowEvidenceService {
         file: string,
       ) => Promise<string>;
       filesElsewhere?: (deviceId: string) => boolean;
+      /**
+       * The branches the task created through this computer's git endpoint,
+       * by any name (`GitEndpoint.createdBy`): a run on one is the task's own.
+       */
+      createdBranches?: (taskId: string) => readonly string[];
       now?: () => number;
     },
   ) {}
@@ -94,10 +104,17 @@ export class WorkflowEvidenceService {
           "refused",
           "save takes jobId and saves that job's whole log, without offset or limit.",
         );
+      if (input.watch !== undefined && input.jobId !== undefined)
+        throw new ForgeError(
+          "refused",
+          // i18n-exempt: served to the crew in English
+          "watch takes runId alone: it watches the run of a short read, not a job's log.",
+        );
       if (input.jobId === undefined) {
         const { run, workflows } = await this.resolveRun(context, runId);
         const list = await workflows.jobs(runId);
-        return `${formatShortRunRead(run, list)}\n${this.observe(taskId, { run, list })}`;
+        const read = { run, list };
+        return `${formatShortRunRead(run, list)}\n${this.observe(taskId, read, input.watch === true)}`;
       }
       const jobId = integer(input.jobId, "jobId");
       const offset = integer(input.offset ?? 1, "offset");
@@ -253,6 +270,11 @@ export class WorkflowEvidenceService {
     integer(runId, "runId");
     const task = this.options.tasks.get(taskId);
     if (!task || TaskService.isClosed(task)) return "The task is closed; no watch was started.";
+    const started = task.delivery?.startedRuns ?? [];
+    if (!started.includes(runId))
+      this.options.tasks.delivery.recordChangeEvidence(taskId, {
+        startedRuns: [...started, runId].slice(-STARTED_RUNS_KEPT),
+      });
     const watches = task.delivery?.runWatches ?? [];
     const existing = watches.find((w) => w.runId === runId);
     if (!existing && watches.length >= RUN_WATCH_LIMIT)
@@ -278,13 +300,20 @@ export class WorkflowEvidenceService {
     return `The app watches run ${runId} for up to 3 hours, not counting time it waits in its CI's queue behind another run of the project and never past 24 hours, and wakes you once on its first failed job and once when it ends. End your turn and wait; never sleep or loop on reads.`;
   }
 
-  private observe(taskId: string, { run, list }: RunReading): string {
+  /**
+   * A short read's watch. The task's own run is watched by the read alone;
+   * any other only when the read asks, so a look at another task's run never
+   * keeps this one waiting or wakes it for that run (INF-17847).
+   */
+  private observe(taskId: string, { run, list }: RunReading, asked: boolean): string {
     const task = this.options.tasks.get(taskId);
     if (!task || TaskService.isClosed(task)) return "The task is closed; no watch was started.";
     recordRunFailures(this.options.tasks, taskId, { run, list });
     const watches = task.delivery?.runWatches ?? [];
     const existing = watches.find((w) => w.runId === run.id);
     const now = (this.options.now ?? Date.now)();
+    if (!existing && !asked && !runFinished(run) && !this.ownRun(task, run))
+      return this.notWatched(task, run);
     if (runFinished(run)) {
       if (existing) {
         recordRunChecks(this.options.tasks, taskId, run, now);
@@ -324,6 +353,36 @@ export class WorkflowEvidenceService {
         { news: false },
       );
     return "The app watches this run for up to 3 hours, not counting time it waits in its CI's queue behind another run of the project and never past 24 hours, and wakes you once on its first failed job and once when it ends. A failure you already read sends no early wake. End your turn and wait; never sleep or loop on reads.";
+  }
+
+  /** A run on a branch the task owns, pushed or created, or one it started or ran again. */
+  private ownRun(task: TaskRecord, run: WorkflowRun): boolean {
+    if (task.delivery?.startedRuns?.includes(run.id)) return true;
+    if (!run.branch) return false;
+    const own = new Set([
+      ...ownedBranches(this.options.tasks, task.id),
+      ...(task.delivery?.formerBranches ?? []).map((former) => former.branch),
+      ...(this.options.createdBranches?.(task.id) ?? []),
+    ]);
+    return own.has(run.branch);
+  }
+
+  /** Why a read of another task's or the project's run saved no watch, and how to ask for one. */
+  private notWatched(task: TaskRecord, run: WorkflowRun): string {
+    const owner = run.branch
+      ? this.options.tasks
+          .listOpen()
+          .find(
+            (other) =>
+              other.id !== task.id && other.repoId === task.repoId && other.branch === run.branch,
+          )
+      : undefined;
+    // i18n-exempt: served to the crew in English
+    const where = run.branch
+      ? `branch ${run.branch}, ${owner ? `${owner.key}'s branch` : "no branch of this task"}`
+      : "no branch of this task";
+    // i18n-exempt: served to the crew in English
+    return `Not watched: this run is on ${where}, and this task did not start it, so your work does not wait on it and no wake will come for it. If your work does wait for it to end, such as a batch, release or default-branch run, read it again with watch true and the app watches it for you.`;
   }
 
   async download(taskId: string, input: DownloadArtifactInput): Promise<string> {
