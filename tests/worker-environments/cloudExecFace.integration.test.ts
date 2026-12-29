@@ -555,6 +555,19 @@ it("makes a machine of any size at an E2B account that may not resize one, and b
   expect(built()).toBe(3);
 });
 
+// "The task's browser reaches a page inside over the stream, never through a provider's public address" (INF-18980).
+it("leaves no page inside an E2B machine open to whoever has its address", async () => {
+  const standIn = new CloudStandIn("true");
+  const api = await standIn.open(scratchDir("e2b-private-"));
+  over.push(() => standIn.close());
+  const size = { cpus: 2, memoryMiB: 512 };
+  const machine = { key: "one", template: "base", size, leaseSeconds: 60, tags: {} };
+  const e2b = new E2b((use) => use(KEY), { api, machines: api });
+  const { handle } = await e2b.create(machine);
+  const headers = { "E2b-Sandbox-Id": handle, "E2b-Sandbox-Port": "3000" };
+  expect((await fetch(`${api}/page.html`, { headers })).status).toBe(403);
+});
+
 // Found with the list beside a start: a second sleep, refused, was asked for again once the machine had woken.
 it("asks once for an Agent37 machine's sleep, which is refused while it falls asleep already", async () => {
   const asked: string[] = [];

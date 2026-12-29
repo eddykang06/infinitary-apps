@@ -108,6 +108,9 @@ export class E2b implements Provider {
           autoPause: true,
           pausedRetentionSeconds: KEPT_SECONDS,
           metadata: tags,
+          // E2B otherwise serves every port inside, one on localhost too, to anyone who has its address.
+          // This asks for a token there, and leaves the way to E2B's own program inside as it is.
+          network: { allowPublicTraffic: false },
         },
         allow,
       });

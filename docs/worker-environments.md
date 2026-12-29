@@ -304,7 +304,9 @@ A destroy is done once the provider takes it, which ends the billing. boat.dev e
 The driver runs inside the app, which alone holds the key, and each command's shell reaches it by a socket only this user can open (`ExecGate`).
 The driver makes an SSH key of its own for boat.dev and for Agent37, in the app's folder. boat.dev names each machine's host key, and Agent37's is kept from its first answer.
 A session needs no journal where its stream lives as long as the command, as all three do; the kit checks the journal over each of them.
-A page a crewmate starts inside opens in the task's browser over the same stream, and the driver never asks a provider for a public address.
+A page a crewmate starts inside opens in the task's browser over the same stream, and no driver asks a provider for a public address.
+E2B gives every port inside one by default, so the driver makes each machine there with `allowPublicTraffic` off.
+At boat.dev a port has none until somebody inside opens it, and at Agent37 one answers only to the account's key.
 
 ### How it ends
 

@@ -36,6 +36,8 @@ type Machine = {
   state: "running" | "stopped";
   madeAt: number;
   endsAt?: number;
+  /** E2B answers anyone at the address of a port inside, unless the machine was made without it. */
+  open?: boolean;
 };
 
 /** The parts of the three providers' requests this reads. */
@@ -46,6 +48,7 @@ type Sent = {
   cpuCount?: number;
   memoryMB?: number;
   metadata?: Record<string, string>;
+  network?: { allowPublicTraffic?: boolean };
   type?: string;
   ttlSeconds?: number;
   labels?: Record<string, string>;
@@ -205,6 +208,11 @@ export class CloudStandIn {
   async #route(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const { method = "GET", headers } = request;
     const url = new URL(request.url ?? "/", "http://stand-in");
+    const { "e2b-sandbox-id": inside, "e2b-sandbox-port": port = "49983" } = headers;
+    if (inside && port !== "49983") {
+      const open = this.machines.get(String(inside))?.open;
+      return reply(response, open ? 200 : 403, {});
+    }
     if (url.pathname.startsWith("/process.Process/")) return this.#process(url, request, response);
     if (headers["x-api-key"] !== KEY && headers.authorization !== `Bearer ${KEY}`) {
       return reply(response, 401, { message: "no such key" });
@@ -264,6 +272,7 @@ export class CloudStandIn {
       const { cpus, memoryMiB } = template;
       const { metadata: tags = {} } = body;
       const machine = await this.#create(key, { cpus, memoryMiB, tags }, body.timeout);
+      machine.open = body.network?.allowPublicTraffic ?? true;
       return reply(response, 201, shown(machine));
     }
     const [id, what] = first === "v2" ? [third, fourth] : [second, third];
