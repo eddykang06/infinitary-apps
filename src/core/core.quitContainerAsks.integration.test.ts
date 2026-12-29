@@ -1,5 +1,6 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { AUTOMATIC_COMPUTER } from "@shared/placement";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeHost } from "../../tests/helpers/bootedCore";
 import { fakeSessionFactory } from "../../tests/helpers/fakeSession";
@@ -10,21 +11,22 @@ import { startHelper } from "./helper/run";
 import { JOINING_FILE } from "./homeMove/joinHere";
 import { configureSettingsPath } from "./hostEnv";
 import { startCore } from "./index";
+import { seedTask } from "./tasks/seedTask";
 
 // The rule: once the quit begins, the app asks no container app anything new and ends what it was
 // asking (docs/worker-environments.md). A quit's other steps can take seconds, so each stop here
 // is held at one of them while the question must already be over.
 const { home, runs } = helperHomeFixture();
 
-/** A Docker that never answers, asked by the start's sweep of the profile at `dataDir`. */
-function silentDocker(dataDir: string) {
+/** A Docker that never answers, which the start's sweep asks once the profile at `dataDir` has used it. */
+function silentDocker(dataDir?: string) {
   const bin = scratchDir("quit-container-asks-bin-");
   const pids = join(bin, "pids");
   const docker = join(bin, "docker");
   writeFileSync(docker, `#!/bin/sh\nsleep 60 &\necho "$$ $!" >>"${pids}"\nwait\n`);
   chmodSync(docker, 0o755);
   configureSettingsPath([bin]);
-  mkdirSync(join(dataDir, "environments", "docker"), { recursive: true });
+  if (dataDir) mkdirSync(join(dataDir, "environments", "docker"), { recursive: true });
   return {
     running: () =>
       existsSync(pids)
@@ -77,6 +79,42 @@ describe.skipIf(process.platform === "win32")("a container app's question as a s
       quit = Promise.resolve(core.dispose());
       await vi.waitFor(() => expect(asks.running()).toEqual([]), { timeout: 10_000 });
       expect(asks.asked()).toBe(1);
+    } finally {
+      held.open();
+      await (quit ?? core.dispose());
+    }
+  }, 60_000);
+
+  // "A quit that came meanwhile starts nothing" (`CrewStarts`): the app ended the question itself, so
+  // the task must not be left saying that this computer lacks Docker.
+  it("leaves no wait on a task the quit caught while Automatic asked whether Docker is here", async () => {
+    const { host } = fakeHost(scratchDir("quit-container-asks-start-"));
+    const asks = silentDocker();
+    docker = asks;
+    const core = await startCore(host);
+    const { placed, repos, supervisor, tasks } = core.services;
+    const held = gate();
+    vi.spyOn(placed, "answersWritten").mockReturnValue(held.opened);
+    let quit: Promise<unknown> | undefined;
+    try {
+      const { repo } = await repos.setup({ kind: "init", name: "tides" });
+      repos.configure(repo.id, { runsIn: "docker" });
+      repos.setRunsOn(repo.id, AUTOMATIC_COMPUTER);
+      const task = seedTask(tasks, {
+        id: "3f9b1c70",
+        title: "Correct the tide tables",
+        repoId: repo.id,
+        status: "queued",
+        startPolicy: "on-request",
+      });
+      await supervisor.starts.startQueuedNow(task.id);
+      await vi.waitFor(() => expect(asks.running()).toHaveLength(2), { timeout: 30_000 });
+      const starting = supervisor.starts.startingBehind(task.id);
+      expect(starting).toBeDefined();
+      quit = Promise.resolve(core.dispose());
+      await starting;
+      expect(tasks.get(task.id)?.status).toBe("open");
+      expect(tasks.get(task.id)?.shape?.placement_wait ?? null).toBeNull();
     } finally {
       held.open();
       await (quit ?? core.dispose());

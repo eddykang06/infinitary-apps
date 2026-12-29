@@ -1368,6 +1368,8 @@ export class CrewStarts {
               "agent",
             );
       if (automatic && !selected) {
+        // A quit ends the question to a container app, which then reads as missing here: no wait to save.
+        if (this.core.disposed()) return;
         // Automatic declines a task that changed while computers were
         // compared, which is no wait for room.
         if (moved()) return this.dispatchOnce(taskId, options);
