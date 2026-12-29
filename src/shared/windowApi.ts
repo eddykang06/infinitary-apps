@@ -1185,13 +1185,13 @@ export type FirstmateApi = SignInsApi & {
     setSummaryPoint: (point: SummaryPoint) => Promise<SummaryPointView>;
     getWebSearch: () => Promise<WebSearchView>;
     setWebSearch: (row: WebSearchRow, allowed: boolean) => Promise<WebSearchView>;
-    /** Keeps the key in Secrets and adds the service to the Web search list. */
     /** The person's keys at cloud providers (docs/worker-environments.md, "Cloud sandboxes"). */
     getCloudAccounts: () => Promise<CloudAccounts>;
     addCloudKey: (provider: CloudProvider, key: string) => Promise<CloudKeyAdded>;
     removeCloudKey: (provider: CloudProvider) => Promise<CloudAccounts>;
     getCloudProject: (repoId: string) => Promise<CloudProject>;
     chooseCloud: (repoId: string, choice: CloudChoice) => Promise<CloudProject>;
+    /** Keeps the key in Secrets and adds the service to the Web search list. */
     addWebSearchService: (service: SearchService, key: string) => Promise<WebSearchAdded>;
     removeWebSearchService: (service: SearchService) => Promise<WebSearchView>;
     getNotifications: () => Promise<boolean>;

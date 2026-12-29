@@ -1059,7 +1059,7 @@ function Kept({ forProgram, copy }: { forProgram: boolean; copy: React.ReactNode
   );
 }
 
-/** What each app service's kept entry says, and where in Settings → Intelligence it is managed. */
+/** What each app service's kept entry says, and where in Settings it is managed. */
 const KEPT_FOR: Record<
   SecretConsumer,
   { note: () => string; open: () => void; where?: () => string }
