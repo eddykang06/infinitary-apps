@@ -15,6 +15,7 @@ import {
   cardLeave,
   cardReply,
   cardThread,
+  clickInBody,
   noteDone,
   pagerAt,
   SHOWN_ENTRY,
@@ -299,7 +300,7 @@ test("a press that was not made brings its card back with the words, and none is
       const body = cardBody(page, CLOSED);
       for (const press of [1, 2]) {
         link.hold("to the home");
-        await body.getByRole("button", { name: IN_BODY, exact: true }).click();
+        await clickInBody(body.getByRole("button", { name: IN_BODY, exact: true }));
         await expect(shownCard(page, CLOSED)).toHaveCount(0);
         await expect(page.locator('[data-stage-entry="outgoing"]')).toHaveCount(0);
         link.release();
