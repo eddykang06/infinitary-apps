@@ -16,7 +16,6 @@ import type { Ssh, SshAddress } from "./ssh.ts";
 const ADDRESS = "https://boat.dev/api/v1";
 const POLL_MS = 1000;
 const READY_POLLS = 180;
-const REMOVED_POLLS = 120;
 
 const USUAL: Size = { cpus: 4, memoryMiB: 8192 };
 /** Published sizes and their US dollars for an hour. */
@@ -125,22 +124,18 @@ export class Boat implements Provider {
     return all.filter(({ tags }) => tags[tag] === value);
   }
 
+  /**
+   * A taken delete cannot be cancelled, ends the billing and takes the machine
+   * out of every list at once. boat.dev erases the data behind it for up to six
+   * hours after its last upload, which no close waits for.
+   */
   async remove(handle: string): Promise<void> {
     this.#addresses.delete(handle);
-    const { status, body } = await this.#api.ask(`/sandboxes/${encodeURIComponent(handle)}`, {
+    await this.#api.ask(`/sandboxes/${encodeURIComponent(handle)}`, {
       method: "DELETE",
       headers: { "X-Ascii-Confirm-Delete": handle },
       allow: [404],
     });
-    if (status === 404) return;
-    const { operation } = body as { operation: { id: string; status: string } };
-    for (let poll = 0, now = operation.status; now !== "completed"; poll++) {
-      if (poll === REMOVED_POLLS) throw providerFailed("the machine is not deleted yet", true);
-      await pause(POLL_MS);
-      const answer = await this.#api.ask(`/deletion-operations/${operation.id}`, { allow: [404] });
-      if (answer.status === 404) return;
-      now = (answer.body as { operation: { status: string } }).operation.status;
-    }
   }
 
   async start(handle: string, leaseSeconds: number): Promise<void> {

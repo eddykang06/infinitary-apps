@@ -452,7 +452,10 @@ export class CloudDriver {
     if (over || (found !== "unknown" && !found.running)) {
       return providerFailed("the environment has stopped", false);
     }
-    return error;
+    // What the network itself throws has no name of ours, and a new try can get through.
+    return error instanceof EnvironmentError
+      ? error
+      : providerFailed("the connection was lost", true);
   }
 }
 

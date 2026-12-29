@@ -454,7 +454,7 @@ export class TaskEnvironments {
     });
   }
 
-  /** A machine that started again runs none of its programs, git's relay among them. */
+  /** A machine that stopped lost its streams, git's among them, though a relay inside can run on. */
   async #woke(id: string): Promise<void> {
     const taskId = taskOfEnvironment(id);
     const live = this.#live.get(taskId);
@@ -510,6 +510,11 @@ export class TaskEnvironments {
     let stopped = false;
     let running: { kill: (signal: NodeJS.Signals) => boolean } | undefined;
     let last: number | null | undefined;
+    let heard = 0;
+    const connect = () => {
+      heard += 1;
+      return carrier.connect();
+    };
     const hold = async () => {
       while (!stopped) {
         const { child, ended } = await host.exec(id, await this.#inside.carry("git", route.port));
@@ -520,10 +525,7 @@ export class TaskEnvironments {
           this.#options.log?.(`git relay: ${text.trim()}`);
         });
         if (child.stdout && child.stdin)
-          await carryServices(
-            { output: child.stdout, input: child.stdin },
-            { git: carrier.connect },
-          );
+          await carryServices({ output: child.stdout, input: child.stdin }, { git: connect });
         const end = await ended;
         last = end.code;
         // No environment left, or an image that has nothing to relay with: trying again changes neither.
@@ -546,7 +548,12 @@ export class TaskEnvironments {
       over = true;
     });
     while (!over && Date.now() < deadline) {
-      if (await answersInside(this.#dial(host, id, route.port))) return stop;
+      const before = heard;
+      if (await answersInside(this.#dial(host, id, route.port))) {
+        // A relay from before a wake can hold the port and answer, and its connections reach nobody.
+        for (let turn = 0; turn < 10 && heard === before; turn++) await pause(100);
+        if (heard > before) return stop;
+      }
       await pause(100);
     }
     stop();

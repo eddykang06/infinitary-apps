@@ -21,7 +21,7 @@ const WORTH_MS = 60_000;
 
 /** What the app does as a machine starts and stops, for the task it belongs to. Each is awaited. */
 export type MachineHooks = {
-  /** It runs again after it had stopped, with its files and none of its programs. */
+  /** It runs again after it had stopped, with its files. What ran in it can be gone, or run on with its streams lost. */
   woke(id: string): Promise<void>;
   /** Its lease is about to end: bring what only it holds here. `still` says whether nothing has worked in it since. */
   rest(id: string, still: () => boolean): Promise<void>;

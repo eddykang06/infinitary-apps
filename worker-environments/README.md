@@ -313,6 +313,8 @@ Each line is one frame, in both directions:
 ```
 
 The relay opens a connection, each side sends any number of data frames, and each side sends one end.
+A machine that was paused, or whose stream was cut, can still run the relay from before.
+So a relay that starts ends the one that holds its port, and the orchestrator counts a service as ready once a connection from inside reaches it.
 [`helpers/relay.sh`](helpers/relay.sh) is a relay for images with BusyBox.
 [`helpers/relay.pl`](helpers/relay.pl) is the same relay for images with Perl.
 [`helpers/dial.sh`](helpers/dial.sh) goes the other way: it joins its own streams to one port on loopback inside, for a server that a command started.

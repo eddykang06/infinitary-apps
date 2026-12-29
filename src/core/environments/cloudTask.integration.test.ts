@@ -1,10 +1,18 @@
 import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { text } from "node:stream/consumers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apartExec } from "../../../tests/helpers/apartExec";
 import { freePort, gitRouteHere } from "../../../tests/helpers/containersHere";
+import { type GitHttpHost, startGitHttpHost } from "../../../tests/helpers/gitHttpHost";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { CloudStandIn, KEY } from "../../../tests/worker-environments/cloudStandIn";
 import { configureGitRoute } from "../hostEnv";
@@ -47,6 +55,8 @@ let hooks: MachineHooks;
 /** The key the app holds. */
 let key: string;
 let projectOfTask: string;
+/** The app's git endpoint, for a task's key alone. */
+let endpoint: GitHttpHost;
 
 beforeEach(async () => {
   const scratch = realpathSync(scratchDir("cloud-task-"));
@@ -60,13 +70,16 @@ beforeEach(async () => {
   // The folder of a used provider, by which a sweep knows to ask it.
   mkdirSync(join(root, "state/e2b"), { recursive: true });
   symlinkSync(resolve("worker-environments/helpers"), join(root, "scripts/helpers"));
-  standIn = new CloudStandIn(machinesHere());
+  endpoint = await startGitHttpHost((sent) => sent === `Basic ${btoa("infinitary:the-tasks-key")}`);
+  endpoint.setRoot(join(root, "hosted"));
+  const { port } = new URL(endpoint.origin);
+  standIn = new CloudStandIn(machinesHere(port, String(await freePort())));
   address = await standIn.open(join(root, "ssh"));
   db = openInMemoryDatabase();
   spending = new CloudSpendingStore(db);
   spending.setTerms(REPO, { limitUsd: 10, leaseMinutes: 15, allow: "e2b" });
   writeFileSync(join(root, "key"), "the-tasks-key\n");
-  gitRouteHere(await freePort(), join(root, "key"));
+  gitRouteHere(Number(port), join(root, "key"));
 });
 
 afterEach(async () => {
@@ -74,6 +87,7 @@ afterEach(async () => {
   configureInsideCopies(undefined);
   configureGitRoute(undefined);
   await standIn.close();
+  await endpoint.close();
   db.close();
   vi.unstubAllEnvs();
 });
@@ -81,15 +95,16 @@ afterEach(async () => {
 /**
  * The stand-in's container runtime, whose machines are folders here
  * (`apartExec`). The driver's words come through the stream and not on the
- * command line, so they are turned as they are read.
+ * command line, so they are turned as they are read. A machine has a loopback
+ * of its own, so the app's `port` is `inside` there.
  */
-function machinesHere(): string {
+function machinesHere(port: string, inside: string): string {
   const outside = join(root, "tasks");
   const exec = join(root, "machine.sh");
   apartExec(exec, outside);
   const runtime = join(root, "runtime");
   // The bracket keeps apartExec from turning this name too.
-  const read = `base64 -d | sed 's#${outside.slice(0, -1)}[s]#${outside}#g')`;
+  const read = `base64 -d | sed 's#${outside.slice(0, -1)}[s]#${outside}#g; s#:${port}/#:${inside}/#g; s#'${port}'#'${inside}'#g')`;
   const lines = [
     "#!/bin/sh",
     '[ "$1" = exec ] || exit 0',
@@ -184,6 +199,17 @@ async function run(enter: string, command: string, cwd: string): Promise<string>
   return out;
 }
 
+/** What git inside gets from a code host, by the app's own route. */
+async function fetched(enter: string, cwd: string): Promise<string> {
+  const hosted = join(root, "hosted/forge/github.com/someone");
+  if (!existsSync(hosted)) {
+    mkdirSync(hosted, { recursive: true });
+    await git(hosted, ["clone", "--quiet", "--bare", join(root, "website"), "website.git"]);
+  }
+  const from = "https://github.com/someone/website.git";
+  return run(enter, `git fetch -q ${from} main && git log -1 --format=%s FETCH_HEAD`, cwd);
+}
+
 /** Its lease ends: the work comes home, and then the provider stops it. */
 async function leaseEnds(): Promise<void> {
   await hooks.rest(environmentId(), () => true);
@@ -243,6 +269,28 @@ describe.skipIf(process.platform === "win32")("a task at a cloud provider", () =
     await next.close(TASK);
     expect(await commits()).toBe("second\nfirst");
     expect(standIn.machines.size).toBe(0);
+  });
+
+  // Found in review: E2B freezes a machine with its programs, so git's relay from before still held its port.
+  it("fetches with git after its machine woke with the old relay still running", async () => {
+    const { task, cwd } = await project();
+    const first = await environments().open(task);
+    expect(await fetched(first.enter, cwd)).toBe("base\n");
+    await leaseEnds();
+    const { enter } = await environments().open(task);
+    expect(await fetched(enter, cwd)).toBe("base\n");
+    expect(machineStarts()).toHaveLength(1);
+  });
+
+  it("fetches with git again after its stream was cut with the old relay still running", async () => {
+    const { task, cwd } = await project();
+    const { enter } = await environments().open(task);
+    const [machine] = standIn.machines.values();
+    if (machine) standIn.cutStreams(machine);
+    // The app starts the relay again after a moment, and until then a fetch fails.
+    await expect
+      .poll(() => fetched(enter, cwd).catch(() => "not yet"), { timeout: 20_000, interval: 500 })
+      .toBe("base\n");
   });
 
   it("is destroyed at the next start of the app, its work home first, when its close could not reach the provider", async () => {

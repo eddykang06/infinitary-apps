@@ -66,6 +66,8 @@ test("a project goes to a cloud provider after one yes with its key and limits, 
   const form = settings.locator('[data-cloud-allow="e2b"]');
   const key = form.getByLabel(m.settingsCloudKeyField(E2B));
   const pick = async () => {
+    // A menu takes letters that follow the last ones within a second as more of the same name, until it loses focus.
+    await runsIn.blur();
     await focusOn(runsIn);
     await runsIn.pressSequentially("E2B");
     await expect(form).toBeVisible();

@@ -16,6 +16,7 @@ import { buffer, text } from "node:stream/consumers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WebSocketServer } from "ws";
 import { Agent37 } from "../../worker-environments/drivers/cloud/agent37.ts";
+import { Boat } from "../../worker-environments/drivers/cloud/boat.ts";
 import { CloudDriver, type Running } from "../../worker-environments/drivers/cloud/driver.ts";
 import { E2b } from "../../worker-environments/drivers/cloud/e2b.ts";
 import { ExecGate } from "../../worker-environments/drivers/cloud/gate.ts";
@@ -492,7 +493,29 @@ it("makes a machine of any size at an E2B account that may not resize one, and b
   ]);
   expect(await make(one, 4096)).toEqual({ cpus: 2, memoryMiB: 4096 });
   expect(await make(e2b(), 4096)).toEqual({ cpus: 2, memoryMiB: 4096 });
-  expect(standIn.calls.filter((call) => call === "POST /v3/templates")).toHaveLength(2);
+  const built = () => standIn.calls.filter((call) => call === "POST /v3/templates").length;
+  expect(built()).toBe(2);
+  // Found in review: a size whose template the person deleted failed until the app restarted.
+  expect(standIn.deleteTemplate("workenv-base-2x4096")).toBe(true);
+  expect(await make(one, 4096)).toEqual({ cpus: 2, memoryMiB: 4096 });
+  expect(built()).toBe(3);
+});
+
+// Found in a trial at boat.dev, which can take hours to erase a deleted machine's data: a close waited two minutes and failed.
+it("is done with a boat.dev machine once its delete is taken", async () => {
+  const standIn = new CloudStandIn("true");
+  const folder = scratchDir("boat-delete-");
+  const api = `${await standIn.open(folder)}/api/v1`;
+  over.push(() => standIn.close());
+  const boat = new Boat((use) => use(KEY), new Ssh(folder, () => ({})), api);
+  const size = { cpus: 2, memoryMiB: 4096 };
+  const tags = { of: "me" };
+  const machine = { key: "one", template: "boat", size, leaseSeconds: 60, tags };
+  const { handle } = await boat.create(machine);
+  expect(await boat.list("of", "me")).toHaveLength(1);
+  await boat.remove(handle);
+  expect(await boat.list("of", "me")).toEqual([]);
+  expect(await boat.inspect(handle)).toBeUndefined();
 });
 
 // Found in review: a command whose input E2B lost waited for it, and the app with it, for ever.

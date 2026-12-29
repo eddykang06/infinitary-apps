@@ -389,13 +389,26 @@ const numbered: Check[] = [
         ]);
         const streams = { output: child.stdout as Readable, input: child.stdin as Writable };
         const carried = carryServices(streams, { page: port });
-        return async () => {
-          child.kill("SIGTERM");
-          await Promise.all([ended, carried]);
+        let over = false;
+        void ended.then(() => {
+          over = true;
+        });
+        return {
+          over: () => over,
+          stop: async () => {
+            child.kill("SIGTERM");
+            await Promise.all([ended, carried]);
+          },
         };
       };
-      const stops = await Promise.all([relay("page", 8791), relay("not-granted", 8792)]);
+      // What a machine that was paused, or whose stream was cut, can still run.
+      const before = await relay("not-granted", 8791);
+      const relays = [before];
       try {
+        const held = async () => (await bench.run(id, ["sh", "-c", LISTENS(8791)])).code === 0;
+        await until(held, 10, "the first relay's port");
+        relays.push(...(await Promise.all([relay("page", 8791), relay("not-granted", 8792)])));
+        await until(async () => before.over(), 20, "the end of the relay that was replaced");
         const listening = async () =>
           (await bench.run(id, ["sh", "-c", `${LISTENS(8791)} && ${LISTENS(8792)}`])).code === 0;
         await until(listening, 10, "the relay's port");
@@ -411,7 +424,7 @@ const numbered: Check[] = [
         expect(other.code !== 0 && other.stdout === "", "a service nobody granted answered");
         return "two connections at once, and a service without a grant stayed closed";
       } finally {
-        await Promise.all(stops.map((stop) => stop()));
+        await Promise.all(relays.map(({ stop }) => stop()));
         server.close();
       }
     },

@@ -14,6 +14,8 @@ import { promisify } from "node:util";
  * refused. What it leaves out: a provider's own network, prices, limits and
  * timing (but for E2B's list, which leaves a new machine out for a while, and
  * its templates, which take a while to build), a real SSH server, and Agent37's sleep after a time without traffic.
+ * A stop at E2B and boat.dev freezes a machine with its programs and cuts its
+ * streams, as both did in trials; at Agent37 it ends them.
  *
  * `node cloudStandIn.ts <runtime> <folder> [image]` serves until it is ended,
  * and prints its address. The folder gets an `ssh` that leads to a machine's
@@ -32,6 +34,8 @@ type Machine = {
   cpus: number;
   memoryMiB: number;
   state: "running" | "stopped";
+  /** Whether a stop keeps what runs in it. */
+  freezes: boolean;
   madeAt: number;
   endsAt?: number;
 };
@@ -61,7 +65,12 @@ export class CloudStandIn {
   /** E2B's templates by name. Those of the person's own are built from another, and ready once asked about twice. */
   readonly #templates = new Map([["base", { cpus: 2, memoryMiB: 512, asked: 2 }]]);
   readonly #made = new Map<string, Promise<Machine>>();
-  readonly #processes = new Map<string, ChildProcessWithoutNullStreams>();
+  /** E2B's own program inside keeps a command running after its caller is gone, and reads what it says. */
+  readonly #processes = new Map<
+    string,
+    { child: ChildProcessWithoutNullStreams; caller: ServerResponse }
+  >();
+  #folder = "";
   readonly #server = createServer({ requestTimeout: 0 }, (request, response) => {
     this.#route(request, response).catch((error: Error) => {
       if (response.headersSent) response.destroy();
@@ -78,14 +87,29 @@ export class CloudStandIn {
   /** Serves on loopback, and writes the `ssh` of this stand-in in `folder`. */
   async open(folder: string): Promise<string> {
     mkdirSync(folder, { recursive: true });
+    this.#folder = folder;
     const lines = [
       "#!/bin/sh",
       'for word in "$@"; do',
       `  case $word in HostKeyAlias=*) machine=\${word#HostKeyAlias=} ;; esac`,
       "  script=$word",
       "done",
-      `'${this.#runtime}' exec -i "stand-in-$machine" /bin/sh -c "\${script#sudo -n }"`,
+      `cuts='${folder}'/cuts-$machine`,
+      'before=$(cat "$cuts" 2>/dev/null)',
+      "exec 3<&0",
+      `'${this.#runtime}' exec -i "stand-in-$machine" /bin/sh -c "\${script#sudo -n }" <&3 3<&- &`,
+      "client=$!",
+      "exec 3<&-",
+      "trap 'kill \"$client\" 2>/dev/null' TERM INT HUP",
+      "(",
+      '  while [ "$(cat "$cuts" 2>/dev/null)" = "$before" ]; do sleep 0.2; done',
+      '  kill -KILL "$client" 2>/dev/null',
+      ") >/dev/null 2>&1 &",
+      "watch=$!",
+      'wait "$client"',
       "code=$?",
+      'kill "$watch" 2>/dev/null',
+      '[ "$(cat "$cuts" 2>/dev/null)" = "$before" ] || exit 255',
       // A lost connection is what a machine that stopped looks like from outside.
       `'${this.#runtime}' exec "stand-in-$machine" true </dev/null >/dev/null 2>&1 || exit 255`,
       "exit $code",
@@ -100,6 +124,7 @@ export class CloudStandIn {
   async close(): Promise<void> {
     clearInterval(this.#clock);
     await Promise.all([...this.machines.values()].map((machine) => this.#remove(machine)));
+    for (const { child } of this.#processes.values()) child.kill();
     this.#server.closeAllConnections();
     this.#server.close();
   }
@@ -118,24 +143,43 @@ export class CloudStandIn {
 
   async #stop(machine: Machine): Promise<void> {
     machine.state = "stopped";
-    await this.#run("kill", machine.name).catch(() => {});
+    await this.#run(machine.freezes ? "pause" : "kill", machine.name).catch(() => {});
+    this.cutStreams(machine);
+  }
+
+  /** The network between a machine's commands and their callers fails. The commands run on. */
+  cutStreams({ id }: Machine): void {
+    writeFileSync(join(this.#folder, `cuts-${id}`), randomUUID());
+    for (const [name, { caller }] of this.#processes) {
+      if (name.startsWith(`${id} `)) caller.destroy();
+    }
+  }
+
+  /** The person deletes a template of their account. */
+  deleteTemplate(name: string): boolean {
+    return this.#templates.delete(name);
   }
 
   async #start(machine: Machine, seconds?: number): Promise<void> {
-    if (machine.state === "stopped") await this.#run("start", machine.name);
+    if (machine.state === "stopped") {
+      await this.#run(machine.freezes ? "unpause" : "start", machine.name);
+    }
     machine.state = "running";
     if (seconds) machine.endsAt = Date.now() + seconds * 1000;
   }
 
   async #remove(machine: Machine): Promise<void> {
     this.machines.delete(machine.id);
+    if (machine.state === "stopped" && machine.freezes) {
+      await this.#run("unpause", machine.name).catch(() => {});
+    }
     await this.#run("rm", "-f", machine.name).catch(() => {});
   }
 
   /** A repeat with the same key gives the first one's machine. */
   #create(
     key: string,
-    { cpus, memoryMiB, tags }: Pick<Machine, "cpus" | "memoryMiB" | "tags">,
+    { cpus, memoryMiB, tags, freezes }: Pick<Machine, "cpus" | "memoryMiB" | "tags" | "freezes">,
     seconds?: number,
   ): Promise<Machine> {
     const made = this.#made.get(key);
@@ -152,6 +196,7 @@ export class CloudStandIn {
         cpus,
         memoryMiB,
         state: "running",
+        freezes,
         madeAt: Date.now(),
       };
       if (seconds) machine.endsAt = Date.now() + seconds * 1000;
@@ -223,7 +268,11 @@ export class CloudStandIn {
       }
       const { cpus, memoryMiB } = template;
       const { metadata: tags = {} } = body;
-      const machine = await this.#create(key, { cpus, memoryMiB, tags }, body.timeout);
+      const machine = await this.#create(
+        key,
+        { cpus, memoryMiB, tags, freezes: true },
+        body.timeout,
+      );
       return reply(response, 201, shown(machine));
     }
     const [id, what] = first === "v2" ? [third, fourth] : [second, third];
@@ -251,7 +300,11 @@ export class CloudStandIn {
         archiveAfter: new Date(machine.endsAt ?? 0).toISOString(),
       },
     });
-    const [, , , , id, what] = url.pathname.split("/");
+    const [, , , kind, id, what] = url.pathname.split("/");
+    // The erasing after a delete can take hours, so here it never ends.
+    if (kind === "deletion-operations") {
+      return reply(response, 200, { operation: { id, status: "pending" } });
+    }
     if (!id && method === "GET") {
       const [name = "", value] = (url.searchParams.get("label") ?? "").split("=");
       const all = [...this.machines.values()].filter(({ tags }) => tags[name] === value);
@@ -266,14 +319,14 @@ export class CloudStandIn {
       return reply(
         response,
         201,
-        shown(await this.#create(key, { cpus, memoryMiB, tags }, ttlSeconds)),
+        shown(await this.#create(key, { cpus, memoryMiB, tags, freezes: true }, ttlSeconds)),
       );
     }
     const machine = this.machines.get(id);
     if (!machine) return reply(response, 404, { message: "no such sandbox" });
     if (method === "DELETE") {
       await this.#remove(machine);
-      return reply(response, 202, { operation: { id: `delete-${id}`, status: "completed" } });
+      return reply(response, 202, { operation: { id: `delete-${id}`, status: "pending" } });
     }
     if (what === "sshkey") {
       return reply(response, 200, {
@@ -300,7 +353,7 @@ export class CloudStandIn {
     }
     if (!id) {
       const { cpu: cpus, memory } = body.resources ?? { cpu: 2, memory: 4 };
-      const wanted = { cpus, memoryMiB: memory * 1024, tags: body.metadata ?? {} };
+      const wanted = { cpus, memoryMiB: memory * 1024, tags: body.metadata ?? {}, freezes: false };
       return reply(response, 201, shown(await this.#create(key, wanted)));
     }
     const machine = this.machines.get(id);
@@ -322,7 +375,7 @@ export class CloudStandIn {
     const sent = await buffer(request);
     if (!url.pathname.endsWith("/Start")) {
       const { process, input } = JSON.parse(sent.toString());
-      const child = this.#processes.get(`${machine.id} ${process.pid}`);
+      const child = this.#processes.get(`${machine.id} ${process.pid}`)?.child;
       if (!child) return reply(response, 404, { message: "no such process" });
       if (input) {
         const bytes = Buffer.from(input.stdin, "base64");
@@ -335,9 +388,10 @@ export class CloudStandIn {
     const child = spawn(this.#runtime, ["exec", "-i", machine.name, cmd, ...args]);
     const pid = child.pid ?? 0;
     const name = `${machine.id} ${pid}`;
-    this.#processes.set(name, child);
+    this.#processes.set(name, { child, caller: response });
     child.stdin.on("error", () => {});
     const tell = (message: object, flags = 0) => {
+      if (response.destroyed) return;
       const json = Buffer.from(JSON.stringify(message));
       const head = Buffer.alloc(5);
       head[0] = flags;

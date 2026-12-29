@@ -283,7 +283,10 @@ So the driver builds a template for each size it is first asked for, named such 
 - **The work comes home before the end.**
   Three minutes before it, or a quarter of a shorter lease, `rest` brings the files and commits here and notes it in `environment.json` as `home`.
   Until a command runs again, the app reads the task here and leaves the machine stopped.
-- **The next command starts a stopped machine again**, with its files. What was running in it can be gone.
+- **The next command starts a stopped machine again**, with its files.
+  What was running in it can be gone, or can still be running with nobody reading it: E2B freezes a machine with its programs, and boat.dev often does.
+  A crewmate's own command can run on so too.
+  Git's relay is the app's to replace: a new one ends the one from before, and counts as ready once a connection inside reaches the app through it.
   When the limit has no room, the command fails and says so.
 
 ### How each is reached
@@ -295,6 +298,9 @@ So the driver builds a template for each size it is first asked for, named such 
 | Costs while stopped | no | no | yes, for its disk |
 | Deleted by the provider | 14 days after it stopped | not before 14 days | 14 days after it slept |
 | Kept apart by | a virtual machine | a virtual machine | a container |
+
+A destroy is done once the provider takes it, which ends the billing.
+boat.dev erases the data behind it afterwards, for up to six hours.
 
 The driver runs inside the app, which alone holds the key, and each command's shell reaches it by a socket only this user can open (`ExecGate`).
 The driver makes an SSH key of its own for boat.dev and for Agent37, in the app's folder. boat.dev names each machine's host key, and Agent37's is kept from its first answer.

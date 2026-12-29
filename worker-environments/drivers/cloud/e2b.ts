@@ -97,19 +97,28 @@ export class E2b implements Provider {
   }
 
   async create({ key, template, size, leaseSeconds, tags }: NewMachine): Promise<Found> {
-    const templateID = await this.#templateOf(template, size);
-    const { body } = await this.#api.ask("/v2/sandboxes", {
-      method: "POST",
-      headers: { "Idempotency-Key": key },
-      body: {
-        templateID,
-        timeout: leaseSeconds,
-        // The end of a lease keeps the files, so that work still inside can be brought out.
-        autoPause: true,
-        pausedRetentionSeconds: KEPT_SECONDS,
-        metadata: tags,
-      },
-    });
+    const make = async (from: Promise<string>, key: string, allow: readonly number[] = []) =>
+      this.#api.ask("/v2/sandboxes", {
+        method: "POST",
+        headers: { "Idempotency-Key": key },
+        body: {
+          templateID: await from,
+          timeout: leaseSeconds,
+          // The end of a lease keeps the files, so that work still inside can be brought out.
+          autoPause: true,
+          pausedRetentionSeconds: KEPT_SECONDS,
+          metadata: tags,
+        },
+        allow,
+      });
+    const from = this.#templateOf(template, size);
+    let { status, body } = await make(from, key, [404]);
+    if (status === 404) {
+      // The person can delete a template of ours in their account, so it is looked for once more.
+      // Under the first key E2B may only repeat its first answer.
+      for (const [name, sized] of this.#sized) if (sized === from) this.#sized.delete(name);
+      ({ body } = await make(this.#templateOf(template, size), `${key}-again`));
+    }
     const { sandboxID } = body as Listed;
     const found = await this.inspect(sandboxID);
     if (!found) throw providerFailed("the machine is gone", true);
