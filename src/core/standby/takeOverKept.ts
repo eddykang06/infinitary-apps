@@ -92,7 +92,7 @@ async function nameJobs(file: string, oldHome: OldHome): Promise<string[]> {
   const { computer } = oldHome;
   const named = computer
     ? withComputer(jobs, null, computer)
-    : jobs.filter((job) => job.computer !== null);
+    : jobs;
   await writeFile(file, keptJobsText(named), { mode: 0o600 });
   return computer ? [] : own.map((job) => job.label);
 }

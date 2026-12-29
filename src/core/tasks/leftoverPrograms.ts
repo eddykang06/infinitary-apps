@@ -608,7 +608,7 @@ export class LeftoverPrograms {
       for (const home of leftWith)
         if (home.computer)
           this.keptJobs.record(home.keeps, {
-            computer: home.computer,
+            computer: null,
             task: taskId,
             key: record.key,
             untilClose: true,

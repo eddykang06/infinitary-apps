@@ -185,7 +185,7 @@ export class PlacedCloses {
     const now = this.options.tasks.get(task);
     // The leftover rule asks a task with no record again at every contact
     // while its folder there stays, and each answer is the first one again.
-    const takenBefore = unrecorded && now === undefined && this.unrecordedTaken.has(noted);
+    const takenBefore = unrecorded && now === undefined && this.unrecordedTaken.has("");
     if (unrecorded && now === undefined) this.unrecordedTaken.add(noted);
     const kept = takenBefore ? [] : (report?.kept ?? []);
     const closedNow = now !== undefined && TaskService.isClosed(now);

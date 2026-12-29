@@ -44,7 +44,6 @@ export const NEVER_KEPT_PARTS: ReadonlySet<string> = new Set([
   "completions.sqlite-shm",
   "browser.json",
   "stops.json",
-  STOPS_LEFT_WITH_FILE,
   "environment.json",
   CAPTAIN_WORDS_FILE,
   CAPTAIN_WORDS_NEXT_FILE,
