@@ -449,7 +449,7 @@ describe("a phone's cards reach it sealed through the push relay", () => {
     const read = async (id: string) => {
       const shown = (await core.dispatch("inf:cards:list", [])).find((entry) => entry.id === id);
       if (!shown?.lifecycleId || !shown.currentUpdateId) throw new Error("the card has an update");
-      return ["inf:cards:seen-update", [id, shown.lifecycleId, shown.currentUpdateId]] as const;
+      return [id, shown.lifecycleId, shown.currentUpdateId];
     };
     try {
       await mac.invoke("inf:window:someone-here", [true]);
@@ -457,7 +457,7 @@ describe("a phone's cards reach it sealed through the push relay", () => {
       await card("card-leaving-read", "Review the footer links");
       const beforeLeaving = await read("card-leaving-read");
       await Promise.all([
-        mac.invoke(...beforeLeaving),
+        mac.invoke("inf:cards:seen-update", beforeLeaving),
         mac.invoke("inf:window:someone-here", [false]),
       ]);
       // A card with nobody there goes at once, so a push of the read one would be here before it.
@@ -468,7 +468,7 @@ describe("a phone's cards reach it sealed through the push relay", () => {
       await mac.invoke("inf:window:someone-here", [true]);
       await card("card-closing-read", "Choose the press photo");
       const beforeClosing = await read("card-closing-read");
-      void mac.invoke(...beforeClosing).catch(() => {});
+      void mac.invoke("inf:cards:seen-update", beforeClosing).catch(() => {});
       await mac.close();
       await waitFor(() => !core.services.someoneHere.any(), 10_000);
       await card("card-after-closing", "Name the release");
