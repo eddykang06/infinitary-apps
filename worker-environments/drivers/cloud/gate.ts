@@ -39,11 +39,13 @@ export class ExecGate {
   readonly path: string;
   readonly #folder: string;
   readonly #driver: Pick<CloudDriver, "exec">;
+  readonly #unfetchedMs: number;
   readonly #commands = new Map<string, Command>();
   #server: Server | undefined;
 
-  constructor(driver: Pick<CloudDriver, "exec">) {
+  constructor(driver: Pick<CloudDriver, "exec">, unfetchedMs = UNFETCHED_MS) {
     this.#driver = driver;
+    this.#unfetchedMs = unfetchedMs;
     // A socket's path has room for about a hundred characters.
     this.#folder = mkdtempSync(join(tmpdir(), "we-gate-"));
     this.path = join(this.#folder, "gate");
@@ -107,8 +109,13 @@ export class ExecGate {
     const command: Command = { ...running, fetched: new Set() };
     this.#commands.set(token, command);
     command.timer = setTimeout(() => {
-      if (command.fetched.size < 2) void command.stop();
-    }, UNFETCHED_MS);
+      const { fetched, stdout, stderr } = command;
+      if (fetched.size === 2) return;
+      // An output that waits for a reader keeps its command from ending, whatever became of it at the provider.
+      if (!fetched.has("out")) stdout.resume();
+      if (!fetched.has("err")) stderr.resume();
+      void command.stop();
+    }, this.#unfetchedMs);
     command.timer.unref();
     const gone = () => setTimeout(() => this.#forget(token), UNASKED_MS).unref();
     command.ended.then(gone, gone);

@@ -8,7 +8,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, request } from "node:http";
 import { type AddressInfo, connect, type Socket } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { PassThrough } from "node:stream";
@@ -630,6 +630,41 @@ it("ends a command at E2B whose input was lost, and lets one that closed its inp
   closed.stdin.write("a line\n");
   expect(await closed.ended).toBe(3);
 });
+
+// Found in review: a caller that ended while its command started left it "running" for ever, and its machine's lease renewed with it.
+it.skipIf(process.platform === "win32")(
+  "ends a command whose output nobody came for, however much it wrote",
+  async () => {
+    const written = 400_000;
+    const folder = scratchDir("exec-unfetched-");
+    const far = ["#!/bin/sh", `head -c ${written} /dev/zero >&2 &`, `head -c ${written} /dev/zero`];
+    writeFileSync(join(folder, "ssh"), [...far, "wait", ""].join("\n"), { mode: 0o755 });
+    const ssh = new Ssh(join(folder, "state"), () => ({ PATH: `${folder}:${process.env.PATH}` }));
+    const address = { host: "127.0.0.1", port: 9, user: "user", hostKey: "ssh-ed25519 AAAA" };
+    const part = Buffer.alloc(written / 4).toString("base64");
+    const parts = [{ stdout: part }, { stderr: part }].flatMap((data) => Array(4).fill({ data }));
+    const e2b = await e2bAnswering(
+      200,
+      {},
+      parts.map((event) => ({ event })),
+    );
+    e2b.stdin.write("a line\n");
+    for (const stream of [await ssh.open("m1", address, "true"), e2b]) {
+      const ended = stream.ended.then(
+        () => "ended",
+        () => "ended",
+      );
+      const exec = async () => ({ ...stream, stop: async () => stream.drop() });
+      const gate = new ExecGate({ exec }, 100);
+      over.push(() => gate.close());
+      await gate.open();
+      const body = `${Buffer.from("an-environment").toString("base64")}\n0\n`;
+      request({ socketPath: gate.path, path: "/exec", method: "POST" }).end(body);
+      const waiting = new Promise((resolve) => setTimeout(resolve, 3000, "still running"));
+      expect(await Promise.race([ended, waiting])).toBe("ended");
+    }
+  },
+);
 
 // Found in review: two commands at once could read a half-written host key, and a dead link held one for hours.
 it.skipIf(process.platform === "win32")(
