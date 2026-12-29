@@ -609,7 +609,7 @@ export class CrewBrief {
         await this.giveHere(record, sha);
         // A part whose copy could not go names its branch still; one with no
         // commit past where this task starts brings nothing in.
-        if (record.worktreeDir && (await isAncestor(record.worktreeDir, sha, "HEAD"))) {
+        if ((await this.copyHere(record, sha))?.holds) {
           leftOut.push({ task: source.task, why: "nothing-saved" });
           continue;
         }
@@ -651,11 +651,20 @@ export class CrewBrief {
     source: { key: string; title: string; ref: string },
     work: string | null,
   ): Promise<string> {
-    const copy = record?.worktreeDir;
-    const head = copy && work ? await resolveCommit(copy, "HEAD") : null;
-    return copy && work && head && !(await isAncestor(copy, work, head))
-      ? renderBranchFromEarlierLine({ ...source, startedAt: head })
+    const copy = work ? await this.copyHere(record, work) : undefined;
+    return copy && !copy.holds
+      ? renderBranchFromEarlierLine({ ...source, startedAt: copy.head })
       : renderBranchFromLine(source);
+  }
+
+  /** The commit a task's copy here is at, and whether it holds `work`; undefined when no copy here can be read. */
+  private async copyHere(
+    record: TaskRecord | undefined,
+    work: string,
+  ): Promise<{ head: string; holds: boolean } | undefined> {
+    const folder = record?.worktreeDir;
+    const head = folder ? await resolveCommit(folder, "HEAD") : null;
+    return folder && head ? { head, holds: await isAncestor(folder, work, head) } : undefined;
   }
 
   /** Where a source's work is here now, past a retire that is putting it away (`sourceCommitHere`). */
