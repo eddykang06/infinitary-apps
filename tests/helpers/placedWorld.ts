@@ -512,6 +512,8 @@ export async function world(
     runsHere?: boolean;
     /** Where the computer's task browsers report on the home. */
     browsers?: Parameters<typeof startPlacedHome>[0]["browsers"];
+    /** The devices list does not have the computer on this Mac. */
+    unlisted?: boolean;
     /** The home's files command, over a scratch home folder (docs/files.md). */
     files?: Parameters<typeof startPlacedHome>[0]["files"];
     /** The program process the home's crew runs programs in (docs/programs.md). */
@@ -572,7 +574,7 @@ export async function world(
       onProblem: () => {},
       interfaces: () => ({}),
       ownUid: 501,
-      ...(options.ubuntu ? { joinsFromAnotherMac: true } : {}),
+      ...(options.ubuntu || options.unlisted ? { joinsFromAnotherMac: true } : {}),
     });
     return pairing;
   };
@@ -610,7 +612,7 @@ export async function world(
   let runJobs: JobManager | undefined;
   /** The computer refuses to open a conversation, as one with no sign-in for its provider does. */
   let refusing = false;
-  let workOrderRefusal: Error | undefined;
+  let workOrderRefusal: { error: Error; channel: string | undefined } | undefined;
   /** The contract the running computer's hello names. */
   let protocolVersion = options.protocolVersion;
   /** The contract changes the running computer's hello lists. */
@@ -813,7 +815,8 @@ export async function world(
           ordered.push(channel);
           if (channel === "inf:session:open")
             openedSpecs.push((args as [{ spec: PlacedSpec }])[0].spec);
-          if (workOrderRefusal) return Promise.reject(workOrderRefusal);
+          if (workOrderRefusal && (workOrderRefusal.channel ?? channel) === channel)
+            return Promise.reject(workOrderRefusal.error);
           const answered = answer(channel, args);
           answering.add(answered);
           const settle = () => answering.delete(answered);
@@ -938,8 +941,9 @@ export async function world(
     refuseOpens: (on: boolean) => {
       refusing = on;
     },
-    refuseWorkOrders: (reason: string) => {
-      workOrderRefusal = new Error(reason);
+    /** The computer refuses every order from now on, or only those on `channel`. */
+    refuseWorkOrders: (reason: string, channel?: string) => {
+      workOrderRefusal = { error: new Error(reason), channel };
     },
     /** The open tasks the computer's resource sample reads, once its conversations started. */
     openTasks: () => runTasks?.open(),

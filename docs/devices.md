@@ -770,6 +770,7 @@ A connection forwarded through SSH reaches this Mac from its own loopback, so fo
 This Mac leaves a fresh token in a file of its own under `/tmp`, which only this Mac has and which every user on this Mac can read, and the look reads that path there.
 The token read back means the other end is this Mac, as the captain's user or another one; anything else is another Mac.
 The file goes once the look ends, holds no secret, and nothing names this Mac's hardware.
+The files command leaves the same folder for a computer that runs work to list (`docs/files/another-user.md`, "How the home knows").
 The link carries what the look found (`locality`), and pairing reads it in place of where the device's socket dialed from.
 So the user Infinitary runs as on this Mac is still refused (`same-user`), another user here is still this Mac, and another Mac whose user has the same number joins.
 It guards a mistake, as `same-user` always has: code already running as the captain could answer either way.

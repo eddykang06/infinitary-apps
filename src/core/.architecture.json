@@ -793,6 +793,11 @@
       "why": "reads another computer's path by that computer's own rules"
     },
     {
+      "from": "files",
+      "to": "devices",
+      "why": "leaves the folder that tells whether a computer reads this one's disk"
+    },
+    {
       "from": "tasks",
       "to": "folderMove",
       "why": "reads a kept job's folder name by its own computer's path rules"

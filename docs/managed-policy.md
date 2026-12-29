@@ -351,6 +351,7 @@ One owner keeps it on every computer, `LocalYes` (`src/core/policy/localYes.ts`)
 What waits for it:
 
 - a home's order to a computer that runs work, read in `startHelper`'s `onInvoke` before it reaches its owner (`gateHomeOrder`, `src/core/policy/localYesOrders.ts`): opening a crew conversation and giving it words (`inf:session:open`, `prompt`, `steer`), every file order but letting a copy go, and each of the four update orders;
+  the files command of a task there starts with one file order (`docs/files/another-user.md`, "How the home knows"), so it waits for the same yes;
 - a home's update over Remote Login (`update --from-home`,
   `docs/helper.md`,
   "Started by the home"),

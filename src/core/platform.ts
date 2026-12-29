@@ -45,3 +45,20 @@ export function thisDeviceSystem(
   const chip = deviceChipOf(arch);
   return { ...(system ? { system } : {}), ...(chip ? { chip } : {}) };
 }
+
+/** Windows' own shared app data folder, where it is installed in the usual place. */
+export const WINDOWS_PROGRAM_DATA = "C:\\ProgramData";
+
+/**
+ * A folder every user of this computer can read and make a folder in, for a
+ * thing that must be seen from any account here: `/tmp`, or on Windows,
+ * which has none, its shared app data folder. Another account reads what is
+ * left in that one by the rights it inherits, since Node sets no mode there.
+ */
+export function everyUsersFolder(
+  platform: NodeJS.Platform = hostPlatform(),
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  if (platform !== "win32") return "/tmp";
+  return env.ProgramData || env.ALLUSERSPROFILE || WINDOWS_PROGRAM_DATA;
+}
