@@ -4885,14 +4885,42 @@ Local-only routing reads the task's delivery policy even when the project has an
 Both keep a completion binding of revision, head and content hash, separate from a hosted publication.
 Their cards use the same story renderer, radar, facts, required actions and merge line; self-merging notes use the same story and stay off the stack until their merge, then show once saying it merged (`docs/card-authoring.md`).
 A newer revision or moved head invalidates the prior completion.
-A local story never leaves this computer, so when the task's delivery moves from local-only to where its project lives, the next revision is prepared at the destination read there, which the author declares publishable for that audience (INF-12624).
-It keeps the revision numbers and the first Before base, the local completion binding ends with it, and from then on that host's project must match as for any hosted story; a local story of another project, and a hosted story's next revision for a local merge, are still refused as a changed project.
+A local story never leaves this computer,
+so when the task's delivery moves from local-only to where its project lives,
+the next revision is prepared at the destination read there,
+which the author declares publishable for that audience.
+It keeps the revision numbers and the first Before base,
+the local completion binding ends with it,
+and from then on that host's project must match as for any hosted story;
+a local story of another project is still refused as a changed project.
 `open_change` and `show_merge_card` given no story refuse the local revision after such a move, saying to prepare the story again (`localStoryWords`, `MergeCardSteps`).
+The reverse move works the same way:
+once a task with a hosted or branch story moves to local-only,
+the next revision is kept for the task's own local merge,
+with the same revision numbers and first Before base,
+and binds the local completion;
+the hosted revisions and their publication stay as they were,
+and a local story for another project is refused.
+`show_merge_card` given no story refuses the hosted revision after that move, saying to prepare the story again.
+A pull request the task opened before the move stays open until the merge:
+the local merge card's change reference names it and says the merge closes it (`settleChangeClosesOnMerge`),
+and the local land closes it through discard's close (`TaskClose.closeOpenPullRequest`,
+`ChangeMerge.close`),
+which reaches a local-only task's own pull request (`locate`'s `close` purpose),
+so where the project lives it shows as closed,
+never as merged.
+The merge stands when that close fails: the task's record and the feed say the pull request is still open, and the task that closes it is filed, as for a discard.
 The offer and final merge boundary bind the story's version, never its words (INF-3623): a story revised at the clicked version lands as the newest one, and only another commit stops the click; the local land checks its retained files and committed head before dispatch.
 A branch or local attempt waiting for its turn keeps the binding on its existing pending-settle record, so a restart never takes a later commit as the approved one.
 A plain branch still fast-forwards the remote default branch without force; local-only still merges locally, without a remote push.
 Neither acquires a hosted request number or the kept-approval repair lineage that requires one.
-Evidence: `changePresentations.test.ts` and `tests/e2e/story-destinations.spec.ts` drive the four destinations through preparation, publication or local readiness, cards and their existing merge owners; `changePresentations.deliveryMove.test.ts` prepares and publishes a local story's next revision after the task's delivery moves, and `changePublication.deliveryMove.test.ts` walks `show_merge_card` from the local merge card to the pull request's.
+Evidence:
+`changePresentations.test.ts` and `tests/e2e/story-destinations.spec.ts` drive the four destinations through preparation,
+publication or local readiness,
+cards and their existing merge owners;
+`changePresentations.deliveryMove.test.ts` prepares a story's next revision after the task's delivery moves either way,
+and `changePublication.deliveryMove.test.ts` walks `show_merge_card` from the local merge card to the pull request's and back,
+and closes the pull request a local-only task kept.
 
 ### On gitlab.com
 

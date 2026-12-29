@@ -926,7 +926,13 @@ export class SettleFacts {
         "change",
         link ? `<a href="${link}">${label}</a>` : label,
         undefined,
-        draft ? ` · ${saidMark(said("settleChangeDraft"))}` : "",
+        draft
+          ? ` · ${saidMark(said("settleChangeDraft"))}`
+          : // A pull request opened before the task's delivery moved to
+            // local-only: the local merge closes it (`landTaskOnce`).
+            !opensPullRequest(delivery) && factsDelivery?.prNumber !== undefined
+            ? ` · ${saidMark(said("settleChangeClosesOnMerge"))}`
+            : "",
       );
     }
     // What the whole offered change adds and deletes (INF-820), read from

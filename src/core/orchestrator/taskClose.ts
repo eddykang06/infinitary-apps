@@ -291,8 +291,13 @@ export class TaskClosing {
     const closed = this.host.tasks.get(record.id) ?? record;
     const prUrl = closed.delivery?.prUrl;
     const prNumber = closed.delivery?.prNumber;
+    // A local merge closed the pull request it kept from before its delivery
+    // moved to local-only, and merged none.
     const pullRequest =
-      outcome === "merged" && prUrl && prNumber !== undefined
+      outcome === "merged" &&
+      prUrl &&
+      prNumber !== undefined &&
+      (closed.delivery?.landedMode ?? "pr") === "pr"
         ? `<p>Merged <a class="inf-mono" href="${escapeCardText(prUrl)}">PR #${prNumber}</a>.</p>`
         : "";
     this.host.cards.addFirstmateCard({
@@ -360,7 +365,13 @@ export class TaskClosing {
     taskId: string,
     options: { line?: boolean } = {},
   ): Promise<PrOutcome & { repair?: string }> {
-    if (!opensPullRequest(this.host.taskDelivery(taskId)) || !this.host.closePullRequest) {
+    // A pull request opened before the task's delivery moved to local-only
+    // is still the task's own, so it closes too.
+    const kept = this.host.tasks.get(taskId)?.delivery?.prNumber !== undefined;
+    if (
+      (!opensPullRequest(this.host.taskDelivery(taskId)) && !kept) ||
+      !this.host.closePullRequest
+    ) {
       return { ok: true, text: "" };
     }
     const result = await this.host.closePullRequest(taskId).catch((caught): PrOutcome => {
