@@ -255,8 +255,8 @@ export type SettleServiceHost = {
     change?: string,
   ) => void;
   /**
-   * Done on a saved answer whose task another card keeps open (outside
-   * #1940): its crewmate hears it with the card that still asks.
+   * Done on a saved answer whose task something keeps open (outside #1940,
+   * #3305): its crewmate hears it with the card or message that still asks.
    */
   answerDoneHeld?: (card: Card, stillAsks: StillAsking) => void;
   /**

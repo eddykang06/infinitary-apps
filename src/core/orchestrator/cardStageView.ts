@@ -21,7 +21,7 @@ import type { StackOrder } from "./stackRanks";
 
 /** What the stage's view asks of the stack that composes it. */
 export type CardStageViewOps = {
-  /** The card an answer task would stay open for once `answered` is answered. */
+  /** What an answer task would stay open for once `answered` is answered. */
   holdingAnswer(taskId: string, answered: Card): StillAsking | undefined;
   scheduleBroadcast(): void;
 };
