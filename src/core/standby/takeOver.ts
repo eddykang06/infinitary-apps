@@ -357,7 +357,7 @@ export class TakeOverHere {
             () => true,
             () => false,
           )) &&
-          ownWayBack === (await wayBackOf(at(RETURNING_RECORD)))
+          ownWayBack !== ""
         ) {
           await mkdir(dirname(at(KEPT_JOBS_RECORD)), { recursive: true, mode: 0o700 });
           await privateCopyApart(here, at(KEPT_JOBS_RECORD));

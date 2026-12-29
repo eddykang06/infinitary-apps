@@ -155,7 +155,7 @@ export class PlacedCloses {
     ]);
     const parsed = workOrders["inf:session:close"].response.safeParse(answer);
     const report = parsed.success ? parsed.data.leftovers : undefined;
-    if (parsed.success && stops && this.options.crewmatesDir)
+    if (parsed.success && stops && this.options.crewmatesDir && task === "")
       await dropStopsLeftWith(join(this.options.crewmatesDir, task), deviceId).catch(
         (caught: unknown) =>
           this.options.log(
