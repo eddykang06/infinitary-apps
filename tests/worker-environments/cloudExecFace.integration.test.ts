@@ -434,26 +434,29 @@ describe.skipIf(process.platform === "win32")("a command inside a machine", () =
   }, 20_000);
 
   // Found by the kit: a list beside a start saw the machine awake past its old lease, and stopped it again.
-  it("leaves a machine that is waking awake while others list it, and starts it anew after a start that failed", async () => {
-    const { root, provider } = keeping();
+  it("leaves a machine that is waking awake while others list it, and starts it anew after a start that failed or never finished", async () => {
+    const { root, file, provider } = keeping();
     const cloud = new MemoryCloud();
     const memory = cloud.provider("alone", undefined, "environment");
     let meanwhile: () => Promise<unknown> = async () => {};
-    const driver = new CloudDriver(
-      {
-        ...memory,
-        open: provider.open,
-        start: async (handle, seconds) => {
-          await memory.start(handle, seconds);
-          await meanwhile();
+    const ledger = cloud.ledger();
+    const run = () =>
+      new CloudDriver(
+        {
+          ...memory,
+          open: provider.open,
+          start: async (handle, seconds) => {
+            await memory.start(handle, seconds);
+            await meanwhile();
+          },
+          stop: async (handle) => {
+            const machine = cloud.machines.get(handle);
+            if (machine) machine.running = false;
+          },
         },
-        stop: async (handle) => {
-          const machine = cloud.machines.get(handle);
-          if (machine) machine.running = false;
-        },
-      },
-      cloud.ledger(),
-    );
+        ledger,
+      );
+    const driver = run();
     await driver.create("task-1", {
       base: { template: "base" },
       workspace: { mode: "inside", path: join(root, "workspace") },
@@ -470,7 +473,18 @@ describe.skipIf(process.platform === "win32")("a command inside a machine", () =
     await expect(driver.start("task-1", "mine", 600)).rejects.toThrow("lost");
     expect(await state()).toBe("stopped");
     meanwhile = () => driver.list("mine");
-    expect((await driver.start("task-1", "mine", 600)).state).toBe("ready");
+    expect((await driver.start("task-1", "mine", 1)).state).toBe("ready");
+
+    // The app ends once the machine is awake, before the lease inside is set, and its next run takes over.
+    await vi.waitFor(async () => expect(await state()).toBe("stopped"), 10_000);
+    await new Promise<void>((awake) => {
+      meanwhile = () => new Promise(() => awake());
+      void driver.start("task-1", "mine", 600);
+    });
+    meanwhile = async () => {};
+    const next = run();
+    expect((await next.start("task-1", "mine", 600)).state).toBe("ready");
+    expect(Number(readFileSync(file, "utf8")) * 1000).toBeGreaterThan(Date.now() + 500_000);
   }, 20_000);
 });
 const lost = Promise.reject(new LostOrOwn());

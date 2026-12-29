@@ -78,6 +78,8 @@ export class CloudDriver {
   readonly #ledger: Ledger;
   readonly #creating = new Map<string, Promise<Environment>>();
   readonly #workspaces = new Map<string, string>();
+  /** Awake before the ledger tells their new lease, so nobody who asks about them stops them for the old one. */
+  readonly #starting = new Set<string>();
 
   constructor(provider: Provider, ledger: Ledger) {
     this.provider = provider;
@@ -271,7 +273,7 @@ export class CloudDriver {
     const ready = !known || (await this.#ledger.marked(id, "ready")) !== undefined;
     const leaseEndsAt = (await this.#ledger.leaseEnd(id)) ?? found.endsAt;
     const over = found.running && this.#leaseOver(leaseEndsAt);
-    if (over) await this.provider.stop?.(found.handle);
+    if (over && !this.#starting.has(id)) await this.provider.stop?.(found.handle);
     let state: Environment["state"] = "creating";
     if (failed !== undefined) state = "failed";
     else if (!found.running || over) state = "stopped";
@@ -364,18 +366,16 @@ export class CloudDriver {
     if (state === "ready") return this.get(id);
     if (state !== "stopped") throw refused("id", "this environment was never ready");
     const lease = seconds ?? facts.leaseSeconds;
-    const keptInside = this.provider.lease === "environment";
-    // Told before the machine wakes: a list or a look meanwhile stops a machine that is awake past its lease.
-    if (keptInside) await this.#ledger.setLeaseEnd(id, after(lease));
+    this.#starting.add(id);
     try {
       await this.provider.start(found.handle, lease);
       await this.#keepLease(id, found.handle, lease);
       await this.#firstCommand(found.handle, facts.workspace.path);
     } catch (error) {
-      // The lease inside may still be the old one, so the next start begins again.
-      if (keptInside) await this.#ledger.setLeaseEnd(id, after(0));
       await this.#refuseDestroyed(id);
       throw error;
+    } finally {
+      this.#starting.delete(id);
     }
     return this.get(id);
   }
