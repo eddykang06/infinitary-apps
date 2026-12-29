@@ -11,7 +11,7 @@ describe("chainedReads", () => {
       started.push(reason);
       return new Promise<string>((resolve) => gates.push(() => resolve(reason)));
     };
-    const reads = chainedReads(read, (reason) => reason.startsWith("refusal:"));
+    const reads = chainedReads(read);
     return { reads, started, gates };
   };
 
@@ -33,7 +33,7 @@ describe("chainedReads", () => {
   it("shares the read in flight with every other reason", async () => {
     const { reads, started, gates } = setup();
     const first = reads("pushed");
-    expect(reads("account-changed")).toBe(first);
+    expect(reads("interval")).toBe(first);
     gates[0]?.();
     await first;
     expect(started).toEqual(["pushed"]);

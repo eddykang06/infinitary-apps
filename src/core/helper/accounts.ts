@@ -316,7 +316,7 @@ export async function startComputerAccounts(
         return stamped();
       });
   };
-  const readAllowance = chainedReads(read, (reason) => reason.startsWith(REFUSAL_REASON));
+  const readAllowance = chainedReads(read);
 
   // A custom connection's allowance reader, as the home's own
   // (docs/custom-api.md, "An allowance reader"): a Save that changes it reads
