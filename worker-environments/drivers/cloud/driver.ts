@@ -35,6 +35,11 @@ exit 0
 type Facts = Omit<Environment, "state" | "leaseEndsAt" | "failure"> & { leaseSeconds: number };
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+/** What a shell gives for a command ended with KILL, as the program that keeps a lease inside ends them. */
+const KILLED = 137;
+/** How long before the end in the ledger the one inside can come: it is set first, and its answer takes a while to arrive. */
+const LEASE_LAG_MS = 5_000;
+
 const after = (seconds: number) => new Date(Date.now() + seconds * 1000).toISOString();
 
 function tagsOf(facts: Facts): Record<string, string> {
@@ -244,7 +249,7 @@ export class CloudDriver {
         mark: mark(),
         workspace,
       });
-      if (code === 0) continue;
+      if ((await this.#ownCode(id, code)) === 0) continue;
       const message = `${command} ended with ${code}: ${stderr.trim().slice(-500)}`;
       await this.#fail(id, { kind: "spec", field: "setup", message });
     }
@@ -281,9 +286,9 @@ export class CloudDriver {
   }
 
   /** Whether a lease kept inside ran out while the provider still shows its machine awake. */
-  #leaseOver(leaseEndsAt: string | undefined): boolean {
+  #leaseOver(leaseEndsAt: string | undefined, lag = 0): boolean {
     if (this.provider.lease !== "environment" || !leaseEndsAt) return false;
-    return Date.parse(leaseEndsAt) <= Date.now();
+    return Date.parse(leaseEndsAt) - lag <= Date.now();
   }
 
   async get(id: string): Promise<Environment> {
@@ -391,9 +396,12 @@ export class CloudDriver {
       if (!(await ending())) await ending();
       stream.drop();
     };
-    const ended = stream.ended.catch(async (error: unknown) => {
-      throw await this.#why(id, handle, error);
-    });
+    const ended = stream.ended.then(
+      (code) => this.#ownCode(id, code),
+      async (error: unknown) => {
+        throw await this.#why(id, handle, error);
+      },
+    );
     ended.catch(() => {});
     return { ...stream, ended, stop };
   }
@@ -408,6 +416,14 @@ export class CloudDriver {
       this.#workspaces.set(id, path);
     }
     return path;
+  }
+
+  /** A command's own code, unless the end of its lease ended it, which is its environment's end. */
+  async #ownCode(id: string, code: number): Promise<number> {
+    if (code === KILLED && this.#leaseOver(await this.#ledger.leaseEnd(id), LEASE_LAG_MS)) {
+      throw providerFailed("the environment has stopped", false);
+    }
+    return code;
   }
 
   /** What a lost stream means: the environment's own end, or what the provider told. */

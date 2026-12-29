@@ -16,7 +16,7 @@ import { buffer, text } from "node:stream/consumers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WebSocketServer } from "ws";
 import { Agent37 } from "../../worker-environments/drivers/cloud/agent37.ts";
-import type { CloudDriver, Running } from "../../worker-environments/drivers/cloud/driver.ts";
+import { CloudDriver, type Running } from "../../worker-environments/drivers/cloud/driver.ts";
 import { E2b } from "../../worker-environments/drivers/cloud/e2b.ts";
 import { ExecGate } from "../../worker-environments/drivers/cloud/gate.ts";
 import {
@@ -28,6 +28,7 @@ import type { Provider } from "../../worker-environments/drivers/cloud/provider.
 import { LostOrOwn, Ssh, type SshAddress } from "../../worker-environments/drivers/cloud/ssh.ts";
 import { providerFailed } from "../../worker-environments/lib/protocol.ts";
 import { scratchDir } from "../helpers/scratchDirs";
+import { MemoryCloud } from "./memoryCloud";
 
 /**
  * Intent: "E2B uses its own process stream. boat.dev and Agent37 use SSH for
@@ -251,6 +252,26 @@ function here(turned: (script: string) => string = (script) => script, env = pro
   return { provider: { open } as Provider, children };
 }
 
+/** `here` for a machine that keeps its lease inside, whose files and processes are a folder's. */
+function keeping() {
+  const root = scratchDir("lease-inside-");
+  const [file, bin, noted] = [join(root, "lease"), join(root, "bin"), join(root, "keeper")];
+  mkdirSync(bin);
+  const setsid = `#!/bin/sh\necho $$ >'${noted}'\nexec "$@"\n`;
+  writeFileSync(join(bin, "setsid"), setsid, { mode: 0o755 });
+  over.push(() => process.kill(Number(readFileSync(noted, "utf8")), "SIGKILL"));
+  const { provider } = here(
+    (script) =>
+      script
+        .replaceAll("/tmp/.workenv-lease", file)
+        .replaceAll("/proc/[", `${root}/proc/[`)
+        .replaceAll("#/proc/", `#${root}/proc/`)
+        .replaceAll("/etc/hosts", join(root, "hosts")),
+    { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+  );
+  return { root, file, noted, provider };
+}
+
 describe.skipIf(process.platform === "win32")("a command inside a machine", () => {
   // Found in review: setup steps and the first command read a lost connection as "ended with 255".
   it("gives the command's own code, 255 among them, and tells a lost connection as the provider's failure", async () => {
@@ -282,22 +303,12 @@ describe.skipIf(process.platform === "win32")("a command inside a machine", () =
   // Found in review: with its file gone, the program that keeps a lease inside held the machine awake for ever.
   it("ends its commands at the lease's end, whatever a command did to the lease's file", async () => {
     const machine = (spoil: ((file: string) => void) | undefined, seconds: number) => {
-      const root = scratchDir("lease-inside-");
-      const [file, bin, noted] = [join(root, "lease"), join(root, "bin"), join(root, "keeper")];
-      mkdirSync(bin);
-      const setsid = `#!/bin/sh\necho $$ >'${noted}'\nexec "$@"\n`;
-      writeFileSync(join(bin, "setsid"), setsid, { mode: 0o755 });
-      over.push(() => process.kill(Number(readFileSync(noted, "utf8")), "SIGKILL"));
+      const { root, file, noted, provider } = keeping();
       const command = spawn("sleep", ["60"]);
       over.push(() => command.kill("SIGKILL"));
       const about = join(root, "proc", String(command.pid));
       mkdirSync(about, { recursive: true });
       writeFileSync(join(about, "environ"), "WORKENV_EXEC=ab12\0");
-      const { provider } = here(
-        (script) =>
-          script.replaceAll("/tmp/.workenv-lease", file).replaceAll("/proc/", `${root}/proc/`),
-        { ...process.env, PATH: `${bin}:${process.env.PATH}` },
-      );
       const ended = new Promise<string | null>((done) => {
         command.once("close", (_code, signal) => done(signal));
       });
@@ -320,6 +331,45 @@ describe.skipIf(process.platform === "win32")("a command inside a machine", () =
       spoiled.map(() => "SIGKILL"),
     );
     expect(renewed.command.signalCode).toBeNull();
+  }, 20_000);
+
+  // Found in review: a crewmate read the end of its machine's lease as its own command killed.
+  it("tells a command and a setup step the lease's end ended as the environment's end, and one killed before as its own code", async () => {
+    const { root, provider } = keeping();
+    const cloud = new MemoryCloud();
+    const driver = new CloudDriver(
+      { ...cloud.provider("alone", undefined, "environment"), open: provider.open },
+      cloud.ledger(),
+    );
+    const spec = {
+      base: { template: "base" },
+      workspace: { path: join(root, "workspace") },
+      network: { egress: "open" as const },
+      lease: { seconds: 600 },
+      labels: { owner: "mine" },
+    };
+    // It notes its variables where the keeper of this stand-in looks for them.
+    const waits = (name: string) =>
+      `mkdir -p '${root}'/proc/$$; echo "WORKENV_EXEC=$WORKENV_EXEC" >'${root}'/proc/$$/environ; : >'${root}/${name}'; exec sleep 60`;
+    const begun = (name: string) =>
+      vi.waitFor(() => expect(existsSync(join(root, name))).toBe(true), 10_000);
+    const stopped = {
+      failure: { kind: "provider", message: "the environment has stopped", retry: false },
+    };
+
+    await driver.create("task-1", spec);
+    const killed = await driver.exec("task-1", ["/bin/sh", "-c", "kill -KILL $$"]);
+    expect(await killed.ended).toBe(137);
+    const running = await driver.exec("task-1", ["/bin/sh", "-c", waits("command")]);
+    await begun("command");
+    await driver.renew("task-1", "mine", 1);
+    await expect(running.ended).rejects.toMatchObject(stopped);
+
+    const creating = driver.create("task-2", { ...spec, setup: [waits("setup")] });
+    creating.catch(() => {});
+    await begun("setup");
+    await driver.renew("task-2", "mine", 1);
+    await expect(creating).rejects.toMatchObject(stopped);
   }, 20_000);
 });
 const lost = Promise.reject(new LostOrOwn());

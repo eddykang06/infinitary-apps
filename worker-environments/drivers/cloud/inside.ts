@@ -67,8 +67,8 @@ async function begin(
   const script = [
     ...Object.entries(variables).map(([name, value]) => `export ${name}=${quoted(value)}`),
     ...(workspace ? [`cd -- ${quoted(workspace)} || exit 1`] : []),
-    // A shell gives a command that is missing its usual 127.
     "trap : TERM",
+    // A shell gives a command that is missing its usual 127.
     `(exec ${words.map(quoted).join(" ")})`,
     "code=$?",
     ...(record ? [`[ "$code" -ne ${LostOrOwn.CODE} ] || : >${record}`] : []),
