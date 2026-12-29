@@ -1,4 +1,5 @@
 import { englishOf } from "@shared/i18n/said";
+import type { ModelSlotsView } from "@shared/modelSlots";
 import { NEEDED_SETTING_NAMES, neededSetting } from "@shared/neededSettings";
 import { beforeAll, expect, test } from "vitest";
 import { useShellStore } from "../../src/renderer/src/app/store";
@@ -9,15 +10,20 @@ import { shown } from "./devicesTab";
 import { freshHome, subscribed } from "./freshHome";
 import { openSize, openWindow } from "./window";
 
-/**
- * Intent: INF-16976's approved plan, part 3: Your asks reads "Needs and the
- * setting's label", and "Open setting: Settings opens at that setting"
- * (docs/task-board.md, "A setting a change needs"). A phone has no button,
- * so the words must be ones the person finds in Settings.
- */
+const SLOTS: ModelSlotsView = {
+  usingDefaults: false,
+  byName: [],
+  models: [
+    { provider: "xai", providerLabel: "Grok", id: "grok-5", label: "Grok 5", slots: ["medium"] },
+  ],
+};
+
 beforeAll(async () => {
   await openSize();
-  await openWindow(fakeBridge(subscribed(freshHome())));
+  const bridge = fakeBridge(subscribed(freshHome()));
+  // Decisions is drawn once a subscription brings a model, as it has for anyone with merged work.
+  bridge.answer("inf:models:slots", SLOTS);
+  await openWindow(bridge);
 });
 
 /** The two that Settings draws in a box of their own, not in a listed place's row. */
@@ -39,6 +45,12 @@ function draws(selector: string, words: string): boolean {
   );
 }
 
+/**
+ * Intent: INF-16976's approved plan, part 3: Your asks reads "Needs and the
+ * setting's label", and "Open setting: Settings opens at that setting"
+ * (docs/task-board.md, "A setting a change needs"). A phone has no button,
+ * so the words must be ones the person finds in Settings.
+ */
 test.each([...NEEDED_SETTING_NAMES])(
   "%s opens Settings where the words naming it are drawn",
   async (name) => {
