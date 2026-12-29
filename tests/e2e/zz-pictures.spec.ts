@@ -192,7 +192,7 @@ test("pictures", async () => {
     const ask = boardEntry(page).locator('[data-board-ask="ask-computers"]');
     await expect(ask.locator("[data-board-ask-line]").first()).toBeVisible();
     await resizeWindow(app, page, { width: 960, height: 800 });
-    const width = () => ask.evaluate((el) => el.closest(".fm-board-rows")?.clientWidth ?? -1);
+    const width = () => ask.locator(".fm-board-rows").evaluate((el) => el.clientWidth);
     let zoom = 1;
     while ((await width()) >= 560 && zoom < 1.6) {
       zoom += 0.1;
@@ -200,6 +200,7 @@ test("pictures", async () => {
       await shown.evaluate((one, z) => one.webContents.setZoomFactor(z), zoom);
       await page.waitForTimeout(500);
     }
+    expect(await width()).toBeLessThan(560);
     await page.waitForTimeout(3000);
     console.log("NARROW", await width(), "zoom", zoom, await ask.innerText());
     for (const theme of ["dark", "light"] as const) {
