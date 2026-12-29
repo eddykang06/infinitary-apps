@@ -13,13 +13,15 @@ import { SomeoneHere } from "./someoneHere";
  * The rule (INF-20630, from docs/phone-push.md, "When the computer sends"): once a card's newest
  * version was read, no phone and no paired browser is sent a notification for it, in whatever order
  * its stack is broadcast, it is read and revised, people leave and come back, and a post its service
- * refused is tried again. Every order of the events below runs through the real notifier, hold,
- * presence reading and both senders. The stack, what the two services answer and the wait before a
- * later try are the test's own.
+ * refused is tried again. A card back unchanged from its critique is news again until it is read
+ * once more (docs/delivery-rigor.md, "Critiquing a plan"). Every order of the events below runs
+ * through the real notifier, hold, presence reading and both senders. The stack, whether a card was
+ * read since it came back (`cardEvidence.quiet.test.ts` checks the record's answer), what the two
+ * services answer and the wait before a later try are the test's own.
  */
 
 const EVENTS = ["broadcast", "broadcast", "read", "left", "answer", "later"] as const;
-const MORE = ["came back", "revised"] as const;
+const MORE = ["came back", "revised", "critiqued"] as const;
 type Event = (typeof EVENTS)[number] | (typeof MORE)[number];
 /** The two kinds of answer that leave a browser's push waiting for a later try. */
 const ANSWERS = [429, "unreached"] as const;
@@ -91,7 +93,9 @@ describe("a card that was read", () => {
     vi.stubGlobal("fetch", ((url, init) => fetching(url, init)) as typeof fetch);
     const afterRead: string[] = [];
     const unsent: string[] = [];
+    const returnUnsent: string[] = [];
     const whileUnread = { phone: 0, browser: 0 };
+    const afterReturn = { phone: 0, browser: 0 };
     let tried = 0;
 
     for (const answer of ANSWERS)
@@ -99,6 +103,8 @@ describe("a card that was read", () => {
         tried += 1;
         const name = `${answer}: ${order.join(", ")}`;
         let read = false;
+        // To whom the card was posted since it came back from its critique, while it was never read after.
+        let sinceReturn: Set<string> | undefined;
         let stack = [card(READ), card(UNREAD)];
         const got = { phone: new Set<string>(), browser: new Set<string>() };
         let waiting: (() => void)[] = [];
@@ -111,6 +117,10 @@ describe("a card that was read", () => {
           if (!id) throw new Error("a post names no card of this test");
           got[to].add(id);
           if (id !== READ) return;
+          if (sinceReturn) {
+            sinceReturn.add(to);
+            afterReturn[to] += 1;
+          }
           if (read) afterRead.push(`${to}, ${name}`);
           else whileUnread[to] += 1;
         };
@@ -161,22 +171,42 @@ describe("a card that was read", () => {
             },
           },
           relay: RELAY,
-          browsers,
+          browsers: {
+            any: () => browsers.any(),
+            send: (notice, unread) => {
+              // The phone is sent the same notice first: while its refused grant is renewed it has no address, and is owed none.
+              if (notice.cardId === READ && !phone) sinceReturn?.add("phone");
+              browsers.send(notice, unread);
+            },
+          },
           stack: () => stack,
+          readSinceReturn: () => read,
           every: () => () => {},
         });
         notifier.observe([]);
 
-        const change = (seen: boolean) => {
-          read = seen;
-          stack = stack.map((each) =>
-            each.id === READ ? { ...each, currentUpdateSeen: seen } : each,
-          );
+        const change = (to: Partial<Card>) => {
+          stack = stack.map((each) => (each.id === READ ? { ...each, ...to } : each));
         };
         const events: Record<Event, () => void> = {
           broadcast: () => notifier.observe(stack),
-          read: () => change(true),
-          revised: () => change(false),
+          read: () => {
+            read = true;
+            sinceReturn = undefined;
+            change({ currentUpdateSeen: true });
+          },
+          revised: () => {
+            read = false;
+            change({ currentUpdateSeen: false });
+          },
+          // Read, sent to its critique and back asking the same, so its earlier read still counts for its window.
+          critiqued: () => {
+            change({ currentUpdateSeen: true, awaiting: "close-out" });
+            notifier.observe(stack);
+            read = false;
+            sinceReturn = new Set();
+            change({ awaiting: undefined });
+          },
           left: () => someoneHere.own(false),
           "came back": () => someoneHere.own(true),
           answer: () => {
@@ -201,15 +231,20 @@ describe("a card that was read", () => {
         browsers.close();
         notifier.stop();
         if (!got.phone.has(UNREAD) || !got.browser.has(UNREAD)) unsent.push(name);
+        if (sinceReturn && sinceReturn.size < 2)
+          returnUnsent.push(`${[...sinceReturn].join() || "neither"}, ${name}`);
       }
 
     expect(afterRead).toEqual([]);
     // The card nobody read reaches both in every order, and the other one does too before it is read:
     // posting nothing afterwards is the read's doing.
     expect(unsent).toEqual([]);
+    expect(returnUnsent).toEqual([]);
     expect(whileUnread.phone).toBeGreaterThan(1_000);
     expect(whileUnread.browser).toBeGreaterThan(1_000);
-    // Seven events, two of them alike, in two sets with two answers each.
-    expect(tried).toBe((5_040 / 2) * 2 * 2);
-  }, 60_000);
+    expect(afterReturn.phone).toBeGreaterThan(1_000);
+    expect(afterReturn.browser).toBeGreaterThan(1_000);
+    // Seven events, two of them alike, in three sets with two answers each.
+    expect(tried).toBe((5_040 / 2) * 3 * 2);
+  }, 120_000);
 });

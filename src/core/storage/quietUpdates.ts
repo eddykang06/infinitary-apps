@@ -32,11 +32,23 @@ export class QuietUpdates {
     );
   }
 
-  /** The updates a sighting reads this one through: the quiet run it ends, newest first. */
-  through(cardId: string, lifecycleId: string, updateId: string): string[] {
+  /**
+   * `read`, by a sighting since the card last came back to the stage. A plan
+   * card back from its critique asks what it asked, so it reads as read at
+   * once, while its return is still news to a phone or a paired browser.
+   */
+  readSinceReturn(cardId: string, lifecycleId: string, updateId: string): boolean {
+    const left = this.leftStage(cardId, lifecycleId);
+    return this.through(cardId, lifecycleId, updateId, left).some((id) =>
+      this.seen(cardId, lifecycleId, id),
+    );
+  }
+
+  /** The updates a sighting reads this one through: the quiet run it ends, newest first, of those released after position `after`. */
+  through(cardId: string, lifecycleId: string, updateId: string, after = 0): string[] {
     const update = this.released(cardId, lifecycleId, updateId);
     if (!update) return [updateId];
-    const from = this.start(cardId, lifecycleId, update);
+    const from = Math.max(this.start(cardId, lifecycleId, update), after);
     const rows = prepared(
       this.db,
       // i18n-exempt: SQL, never shown
@@ -108,6 +120,29 @@ export class QuietUpdates {
           AND json_extract(payload_json, '$.state') = 'available' AND seq < ?
         ORDER BY seq DESC LIMIT 1`,
     ).get(cardId, lifecycleId, seq) as Released | undefined;
+  }
+
+  /**
+   * Where the version the stage showed last began to wait, which takes the
+   * card off it; a newer version waits beside the one shown. 0 when none did.
+   */
+  private leftStage(cardId: string, lifecycleId: string): number {
+    const row = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown
+      `SELECT gone.seq FROM card_observations gone
+        WHERE gone.card_id = ? AND gone.lifecycle_id = ? AND gone.kind = 'availability'
+          AND json_extract(gone.payload_json, '$.state') = 'waiting'
+          AND gone.offer_id = (
+            SELECT shown.offer_id FROM card_observations shown
+              WHERE shown.card_id = gone.card_id AND shown.lifecycle_id = gone.lifecycle_id
+                AND shown.kind = 'availability'
+                AND json_extract(shown.payload_json, '$.state') = 'available'
+                AND shown.seq < gone.seq
+              ORDER BY shown.seq DESC LIMIT 1)
+        ORDER BY gone.seq DESC LIMIT 1`,
+    ).get(cardId, lifecycleId) as { seq: number } | undefined;
+    return row?.seq ?? 0;
   }
 
   /** Whether anyone but the app wrote in the card's thread between two positions. */

@@ -483,6 +483,9 @@ so none is part of what the card asks (`docs/delivery-rigor.md`,
 A note asks nothing, and a card whose button merges or discards work acts on the version it shows, so neither has a quiet revision.
 An update released on the stage is quiet when what it asks is what the update released before it on the lifecycle asked, and nobody but the app wrote in the thread between the two (`QuietUpdates` in `src/core/storage/quietUpdates.ts`, a reader of the observations `CardStore` writes).
 The captain read a quiet update when they read any update of the quiet run it ends, back to the last update that was not quiet (`QuietUpdates.read`), so `currentUpdateSeen` holds for it on every view, the phone's push included (`docs/card-evidence.md`, "What the captain saw"), and a sighting of an earlier update in that run still counts as seeing the card when a message's work ends (`seenCards`).
+A card that left the stage and came back asking the same still notifies a phone and a paired browser.
+Its return from a critique is one such case.
+Only a sighting since the return counts there (`QuietUpdates.readSinceReturn`, `docs/phone-push.md`).
 A card the captain put aside stays aside through a revision that would be quiet against the update the stage last released, with no answer, whoever wrote it (`QuietUpdates.next`, read by the revision's `aside` and by the close-out's release).
 A write that changes nothing on the card is no revision but its author showing the card again, so it brings the card back as a revision that is not quiet does.
 

@@ -73,7 +73,9 @@ An ended card has no availability observation to name.
 The ending of one standing in for its task's closing note carries an identifier of its own,
 and a sighting of it is saved on the card's row as `ended.read` with no observation (`EndedCards.noteRead`);
 every other ended card comes with `currentUpdateSeen` true and no identifier.
-A quiet update records no sighting of its own; the window reports one only for an update that does not read as seen.
+The release of a quiet update records no sighting.
+A window and an iPhone report each update they draw in front, quiet or not (`useSeenReport`, `markSeen`); an Android phone reports only one that does not read as seen.
+A notice to a phone or a paired browser counts only the sightings since the card last came back to the stage (`docs/phone-push.md`, "When the computer sends").
 A released revision or final author answer gets a new identifier, including an unchanged-body, unchanged-offer answer; status pushes, repeated close-outs and redraws do not.
 `inf:cards:seen-update(cardId, lifecycleId, updateId)` rejects stale lifecycle/update reports, deduplicates accepted sightings and broadcasts the new snapshot.
 The existing `inf:cards:seen(cardId, offerId)` still records historical offers for revision highlights, but cannot acknowledge a released answer without its identifier.

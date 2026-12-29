@@ -563,6 +563,8 @@ export function cardNotifiers(options: {
    * read is asked of it each time a notice goes, never of the last broadcast, which follows a read by up to 60 ms.
    */
   stack: () => readonly Card[];
+  /** Whether a card that reads as read was seen since it last came back to the stage (`QuietUpdates.readSinceReturn`). */
+  readSinceReturn: (card: Card) => boolean;
   /** What the record knows about a card, for both notifiers' words. */
   facts?: CardNotifierOptions["facts"];
   /**
@@ -625,9 +627,17 @@ export function cardNotifiers(options: {
     : undefined;
   // The stack is read from the record, which closes once the first mate ends, while a later try or a
   // window's last word can still come: it reads as empty then, so no card goes.
-  let ended = false;
-  const stack = () => (ended ? [] : options.stack());
-  const unread = (cardId: string) => !withdrawable(stack().find((card) => card.id === cardId));
+  let stopped = false;
+  const stack = () => (stopped ? [] : options.stack());
+  // Whether a card needs no notice any more. One back from its critique reads as read through a sighting
+  // from before it left, while its return is the news, so only a sighting since then spends its notice.
+  const done = (card: Card | undefined) =>
+    withdrawable(
+      card?.currentUpdateSeen && !card.ended && !stopped
+        ? { ...card, currentUpdateSeen: options.readSinceReturn(card) }
+        : card,
+    );
+  const unread = (cardId: string) => !done(stack().find((card) => card.id === cardId));
   const pushes = new PhonePushes({
     ...relayAccess,
     targets: () => phones.pushTargets(),
@@ -656,7 +666,7 @@ export function cardNotifiers(options: {
     },
     stack,
     words: (card, kind) => noticeFor(card, kind, facts),
-    done: withdrawable,
+    done,
   });
   someoneHere.onLeft(() => hold.left());
   const phone = new CardNotifier({
@@ -685,7 +695,7 @@ export function cardNotifiers(options: {
       readLetters();
     },
     stop: () => {
-      ended = true;
+      stopped = true;
       stopReading?.();
       stopReading = undefined;
     },

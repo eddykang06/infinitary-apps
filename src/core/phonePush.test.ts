@@ -1161,6 +1161,7 @@ describe("each phone's box of letters", () => {
       },
       relay: "https://push.getinfinitary.com/v1/push",
       stack: () => [],
+      readSinceReturn: () => true,
       every: (run) => {
         passes.push(run);
         return () => {
@@ -1211,6 +1212,7 @@ describe("the phone sender beside a window that has the focus", () => {
         if (closed) throw new Error("the record is closed");
         return stage;
       },
+      readSinceReturn: () => true,
       every: () => () => {},
     });
     /** Ends the first mate, and its record with it. */
@@ -1303,6 +1305,7 @@ describe("the push of a card the first mate's computer wrote itself", () => {
       },
       relay: "https://push.getinfinitary.com/v1/push",
       stack: () => stage,
+      readSinceReturn: () => true,
       every: () => () => {},
       homeName: () => "Mac mini",
     });
@@ -1369,6 +1372,7 @@ describe("the widget's facts before the first board is built", () => {
       },
       relay: "https://push.getinfinitary.com/v1/push",
       stack: () => stage,
+      readSinceReturn: () => true,
       every: () => () => {},
       board: () => board,
     });

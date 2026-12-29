@@ -42,7 +42,7 @@ export function startHomeNotifier({
   browsers?: Parameters<typeof cardNotifiers>[0]["browsers"];
   tasks: Pick<TaskService, "get">;
   repos: Pick<RepoRegistry, "get">;
-  cardStore: Pick<CardStore, "messages">;
+  cardStore: Pick<CardStore, "messages" | "quiet">;
   /** The stack the views draw, as it stands now (`EndedCards.stack`); read only once a card was offered. */
   stack: () => readonly Card[];
   /** The task board as a phone reads it, for the widget's facts each push carries; none before it is built. */
@@ -60,6 +60,10 @@ export function startHomeNotifier({
     ...(remoteAccessSignal ? { remoteAccessSignal } : {}),
     ...(browsers ? { browsers } : {}),
     stack,
+    readSinceReturn: ({ id, lifecycleId, currentUpdateId }) =>
+      lifecycleId !== undefined &&
+      currentUpdateId !== undefined &&
+      cardStore.quiet.readSinceReturn(id, lifecycleId, currentUpdateId),
     board,
     homeName,
     // The words' typed facts (INF-5030's plan): the task's project, its title
