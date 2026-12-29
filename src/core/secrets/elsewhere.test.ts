@@ -10,7 +10,7 @@ import {
 } from "@shared/secrets";
 import type { PlacedSecretUseInput } from "@shared/workSecrets";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { openEnvironmentHere } from "../../../tests/helpers/containersHere";
+import { closeHere, openEnvironmentHere } from "../../../tests/helpers/containersHere";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { earlierAllow } from "../../../tests/helpers/earlierDecision";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -18,7 +18,6 @@ import { CONTRACT_CHANGES } from "../connection/contractChanges";
 import type { TaskEnvironments } from "../environments/taskEnvironments";
 import { SecretUsesThere } from "../helper/secretUses";
 import { SessionHostSecrets } from "../helper/sessionHostSecrets";
-import { configureGitRoute } from "../hostEnv";
 import { decisionMessage } from "./approvals";
 import { ProtectedSecrets } from "./protected";
 import type { EndedUseReceipt } from "./requests";
@@ -140,10 +139,7 @@ async function program() {
 }
 
 const opened: TaskEnvironments[] = [];
-afterEach(() => {
-  for (const one of opened.splice(0)) one.dispose();
-  configureGitRoute(undefined);
-});
+afterEach(() => closeHere(opened));
 
 /**
  * The same command for a task in an environment on that computer, as its
