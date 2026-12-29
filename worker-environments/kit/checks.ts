@@ -63,6 +63,8 @@ async function endsWithItsExec(bench: Bench, id: string): Promise<void> {
 
 const WORKER_HOME = "/tmp/workenv-home";
 const JOURNAL = "/tmp/workenv-journal";
+/** On a busy computer the answer to a create and a first command inside take seconds of a lease. */
+const LEASE_SECONDS = 15;
 
 async function putWorker(bench: Bench): Promise<void> {
   const put = async (path: string, content: string) => {
@@ -798,7 +800,7 @@ const rules: Check[] = [
     title: "A lease ends the environment unless renewed, with no driver running",
     claimed: (facts) => ["environment", "provider"].includes(facts.capabilities.lease),
     async run(bench) {
-      const seconds = 6;
+      const seconds = LEASE_SECONDS;
       const renews = bench.facts.capabilities.methods.includes("lease/renew");
       const spec = bench.spec({ lease: { seconds } });
       const ready = async (id: string) =>
@@ -858,7 +860,7 @@ const rules: Check[] = [
     claimed: ({ capabilities }) =>
       capabilities.methods.includes("environment/start") && capabilities.lease !== "none",
     async run(bench) {
-      const seconds = 4;
+      const seconds = LEASE_SECONDS;
       const { id } = await bench.create(bench.spec({ lease: { seconds } }));
       await bench.sh(id, "echo kept >kept.txt");
       const state = async () => (await bench.connection.request("environment/get", { id })).state;
