@@ -645,7 +645,7 @@ describe("CardService what changed since the captain looked", () => {
 
   it("compares with the version last seen, so unseen revisions accumulate", () => {
     let clock = 1000;
-    const { cardStore, make } = setup(openInMemoryDatabase(), () => clock);
+    const { cardStore, make } = setup(undefined, () => clock);
     const cards = make();
     const id = cards.addFirstmateCard(note(v1));
     // Never seen: a card revised before the captain saw it is simply new.
@@ -964,7 +964,8 @@ describe("CardService quiet revisions", () => {
   });
 
   it("keeps a crewmate's card the captain put aside where it was, and counts their sighting through a recheck", () => {
-    const { make, tasks, cardStore } = setup();
+    let clock = 1_000;
+    const { make, tasks, cardStore } = setup(undefined, () => clock);
     seedTask(tasks, { id: "reviewer", title: "Review the export fix", status: "idle" });
     const cards = make();
     const emit = (body: string, more: { actions?: typeof actions } = {}) =>
@@ -977,6 +978,7 @@ describe("CardService quiet revisions", () => {
     cards.seenUpdate(id, first.lifecycleId!, first.currentUpdateId!);
     cards.setMinimized(id, true);
 
+    clock = 61_000;
     emit(review("Reviewed again at 96c7082."));
     expect(head().minimized).toBe(true);
     end();
@@ -984,10 +986,7 @@ describe("CardService quiet revisions", () => {
     expect(head().currentUpdateId).not.toBe(first.currentUpdateId);
     expect(head().currentUpdateSeen).toBe(true);
     // Read before the recheck, which is the version that counts as seen.
-    const recheck = cardStore.offer(id, head().offerId!)!.at;
-    expect(cardStore.seenCards("reviewer")).toEqual([
-      { cardId: id, at: expect.any(Number), written: recheck },
-    ]);
+    expect(cardStore.seenCards("reviewer")).toEqual([{ cardId: id, at: 1_000, written: 61_000 }]);
 
     emit(review("Reviewed again at 96c7082.", "The header row is fixed too."), {
       actions: [...actions, { id: "merge-anyway", label: "Merge with the finding" }],

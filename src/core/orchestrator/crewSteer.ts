@@ -1076,9 +1076,11 @@ export class CrewSteer {
       }
       // A card's outcome steered as the first mate's is no message of theirs.
       if (response?.mode !== "expected")
-        return given.actor === "firstmate" && given.via !== "card"
-          ? this.core.options.inbox.enqueue(taskId, durable, undefined, FROM_FIRSTMATE)
-          : this.enqueueSteer(taskId, durable);
+        return this.enqueueSteer(
+          taskId,
+          durable,
+          given.actor === "firstmate" && given.via !== "card",
+        );
       const requested = this.core.options.inbox.requestResponse(
         taskId,
         renderWake(body),
@@ -1300,12 +1302,15 @@ export class CrewSteer {
 
   /**
    * A steer's durable row. A host steer that goes out once per fact (the
-   * check watch's) records its name with the row (`enqueueSteerOnce`).
+   * check watch's) records its name with the row (`enqueueSteerOnce`), and
+   * so does one the app sends for the first mate (a kept direction): that is
+   * no question of theirs, so it never carries their mark.
    */
-  private enqueueSteer(taskId: string, body: WakeBody): number {
+  private enqueueSteer(taskId: string, body: WakeBody, fromFirstmate: boolean): number {
+    const { inbox } = this.core.options;
     return typeof body !== "string" && body.once !== undefined
-      ? this.core.options.inbox.enqueueSteerOnce(taskId, { ...body, once: body.once })
-      : this.core.options.inbox.enqueue(taskId, body);
+      ? inbox.enqueueSteerOnce(taskId, { ...body, once: body.once })
+      : inbox.enqueue(taskId, body, undefined, fromFirstmate ? FROM_FIRSTMATE : undefined);
   }
 
   /**
