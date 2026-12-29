@@ -346,13 +346,11 @@ export class TakeOverHere {
       let paths = brought ? brought.paths : await layCopy(ownCopy, files);
       const at = (path: string) => join(files, ...path.split("/"));
       // The new home keeps no copy of itself, and names the old one's way back a copy to keep.
-      keepCopiesBut(at(STANDBYS_RECORD), own.deviceId, at(RETURNING_RECORD));
-      takeOwnName(at(NAMES_RECORD), own.deviceId, at(RETURNING_RECORD));
+      const wayBack = await wayBackOf(at(RETURNING_RECORD));
+      keepCopiesBut(at(STANDBYS_RECORD), own.deviceId, wayBack);
+      takeOwnName(at(NAMES_RECORD), own.deviceId, wayBack);
       // The old home's jobs and stops stay its own, as a move's stop leaves them.
-      paths = await takeOverKept(files, paths, {
-        computer: await wayBackOf(at(RETURNING_RECORD)),
-        name: home.name,
-      });
+      paths = await takeOverKept(files, paths, { computer: wayBack, name: home.name });
       const takeOver: StandbyTakeOver = {
         version: 1,
         id: ask.id,
@@ -577,7 +575,7 @@ export async function layCopy(from: string, to: string): Promise<string[]> {
  * computer, and the old home's own way back, so a returned old home keeps a
  * copy once it found the new one.
  */
-function keepCopiesBut(file: string, own: string, returningFile: string): void {
+function keepCopiesBut(file: string, own: string, wayBack: string | null): void {
   let standbys: {
     version: 1;
     standbys: { deviceId: string; copyAt: number | null }[];
@@ -590,13 +588,9 @@ function keepCopiesBut(file: string, own: string, returningFile: string): void {
     standbys = { version: 1, standbys: [] };
   }
   standbys.standbys = standbys.standbys.filter((each) => each.deviceId !== own);
-  try {
-    const returning = returningSchema.parse(JSON.parse(readFileSync(returningFile, "utf8")));
-    if (!standbys.standbys.some((each) => each.deviceId === returning.deviceId))
-      standbys.standbys.push({ deviceId: returning.deviceId, copyAt: null });
-  } catch {
-    // An old home from before keeps no way back.
-  }
+  // An old home from before keeps no way back.
+  if (wayBack && !standbys.standbys.some((each) => each.deviceId === wayBack))
+    standbys.standbys.push({ deviceId: wayBack, copyAt: null });
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   writePrivate(file, `${JSON.stringify(standbys)}\n`);
 }
@@ -616,7 +610,7 @@ async function wayBackOf(returningFile: string): Promise<string | null> {
  * the old home's own goes to its way back. A file that cannot be read is
  * left as it is, as the home that wrote it would.
  */
-function takeOwnName(file: string, own: string, returningFile: string): void {
+function takeOwnName(file: string, own: string, wayBack: string | null): void {
   let names: ReturnType<typeof readNames>;
   try {
     names = readNames(file);
@@ -624,11 +618,6 @@ function takeOwnName(file: string, own: string, returningFile: string): void {
     return;
   }
   if (!names) return;
-  let oldHome: string | undefined;
-  try {
-    oldHome = returningSchema.parse(JSON.parse(readFileSync(returningFile, "utf8"))).deviceId;
-  } catch {
-    // An old home from before keeps no way back, so its own name has no entry to go to.
-  }
-  writePrivate(file, `${JSON.stringify(handedOver(names, own, oldHome))}\n`);
+  // An old home from before keeps no way back, so its own name has no entry to go to.
+  writePrivate(file, `${JSON.stringify(handedOver(names, own, wayBack ?? undefined))}\n`);
 }

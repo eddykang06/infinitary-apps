@@ -1,6 +1,14 @@
 # Kept jobs and stops in a takeover
 
-A copy kept on another computer holds `kept/jobs.json` from now on, as any record file (`RECORD_ROOTS`, `src/core/homeMove/record.ts`), and still holds each task's `crewmates/<task>/stops.json`.
+A copy kept on a computer whose version lists `standby-kept-jobs` holds `kept/jobs.json` from now on,
+as any record file (`RECORD_ROOTS`,
+`src/core/homeMove/record.ts`),
+and still holds each task's `crewmates/<task>/stops.json`.
+A copy kept on an older computer never gets `kept/jobs.json`,
+from the home or from another copy,
+since that computer would take the old home's jobs for its own on a takeover;
+once it lists the change,
+its next hello brings the record in.
 A takeover rewrites the files it lays out from the copy, never the copy itself (docs/leftover-programs.md,
 "A takeover"):
 

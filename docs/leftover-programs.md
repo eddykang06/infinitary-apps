@@ -295,6 +295,25 @@ so the stops run there,
 and that close order's answer takes what the task's folder on the new home keeps for that computer off it (`PlacedCloses.closeThere`).
 Its kept folders answer Kept running's orders,
 since no first mate lives in its data folder then.
+A task the new home has no record of,
+such as one the old home started after its copy's last change,
+gets a close order that keeps its kept jobs running:
+no close on the new home could ever decide them,
+so they stay listed under the old home for good,
+and Activity names the stops that ran there and the jobs it keeps (`feedUnrecordedTaskStops`, `feedUnrecordedTaskJobs`).
+
+The rule holds in every order of takeover, close and return:
+a stop or kept job the old home registered runs its command only on the old home,
+and a kept job there goes only by a close that discards its task.
+`src/core/tasks/takeoverCommandsStay.bounded.test.ts` runs every case of way back or none,
+the task open, merged, discarded or never recorded on the new home,
+and the old home returning before the close, after it or never.
+
+A copy carries the record of kept jobs only to a computer whose version lists `standby-kept-jobs` (`src/shared/contract-changes/standby-kept-jobs.md`),
+and a copy hands it to another copy only when that one lists it too:
+a computer from before would take the old home's jobs for its own on a takeover,
+and run their Check and Remove there.
+A computer that takes up the change later gets the record at its next hello.
 
 An old home that never returns stays listed under its name, out of reach:
 Check reads that it cannot reach that computer,

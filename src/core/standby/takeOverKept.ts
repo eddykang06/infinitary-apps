@@ -1,16 +1,15 @@
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { type Said, said } from "@shared/i18n/said";
-import { taskStopsFileSchema } from "@shared/leftoverPrograms";
 import { z } from "zod";
-import { KEPT_JOBS_FILE, keptJobSchema, keptJobsText } from "../tasks/keptJobs";
+import { KEPT_JOBS_FILE, keptJobsText, readKeptJobs, withComputer } from "../tasks/keptJobs";
 import {
   readStopsLeftWith,
   STOPS_LEFT_WITH_FILE,
   type StopsLeftWith,
   writeStopsLeftWith,
 } from "../tasks/stopsLeftWith";
-import { STOPS_FILE_NAME } from "../tasks/taskStops";
+import { readStops, STOPS_FILE_NAME } from "../tasks/taskStops";
 
 /**
  * What a takeover makes of the old home's kept jobs and of the stops its
@@ -26,8 +25,6 @@ import { STOPS_FILE_NAME } from "../tasks/taskStops";
 /** The record's path of the kept jobs a takeover could name under no computer, which Activity says once. */
 export const KEPT_LEFT_OUT = "kept/left-out.json";
 const KEPT_JOBS_PATH = `kept/${KEPT_JOBS_FILE}`;
-
-const keptJobsFileSchema = z.object({ jobs: z.array(keptJobSchema) });
 
 const leftOutSchema = z.object({
   version: z.literal(1),
@@ -89,31 +86,19 @@ export async function takeOverKept(
  * and their labels are answered for Activity to name.
  */
 async function nameJobs(file: string, oldHome: OldHome): Promise<string[]> {
-  let jobs: z.infer<typeof keptJobSchema>[];
-  try {
-    jobs = keptJobsFileSchema.parse(JSON.parse(await readFile(file, "utf8"))).jobs;
-  } catch {
-    return [];
-  }
+  const jobs = readKeptJobs(file);
   const own = jobs.filter((job) => job.computer === null);
   if (!own.length) return [];
   const { computer } = oldHome;
   const named = computer
-    ? jobs.map((job) => (job.computer === null ? { ...job, computer } : job))
+    ? withComputer(jobs, null, computer)
     : jobs.filter((job) => job.computer !== null);
   await writeFile(file, keptJobsText(named), { mode: 0o600 });
   return computer ? [] : own.map((job) => job.label);
 }
 
 async function setStopsAside(folder: string, oldHome: OldHome): Promise<void> {
-  let file: z.infer<typeof taskStopsFileSchema>;
-  try {
-    file = taskStopsFileSchema.parse(
-      JSON.parse(await readFile(join(folder, STOPS_FILE_NAME), "utf8")),
-    );
-  } catch {
-    return;
-  }
+  const file = readStops(folder);
   const entry: StopsLeftWith = {
     computer: oldHome.computer,
     name: oldHome.name.slice(0, 160),

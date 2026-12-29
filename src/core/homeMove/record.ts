@@ -32,6 +32,12 @@ export const HOME_ARRIVING_DIR = "home-arriving";
 export const ARRIVING_FILES = "files";
 
 /**
+ * The home's record of kept jobs (`KeptJobs`), which a copy carries only to
+ * a computer that lists `standby-kept-jobs` (`StandbyStream`).
+ */
+export const KEPT_JOBS_RECORD = "kept/jobs.json";
+
+/**
  * The record a home move carries (docs/devices.md, "Moving the first
  * mate"): the first mate's own data - its database and knowledge, the
  * crew's conversations, cards, evidence and kept answers, integrations'
@@ -87,7 +93,7 @@ export const RECORD_ROOTS = [
   "devices/take-over.json",
   "devices/returning.json",
   "sign-in-again.json",
-  "kept/jobs.json",
+  KEPT_JOBS_RECORD,
   "kept/left-out.json",
 ] as const;
 

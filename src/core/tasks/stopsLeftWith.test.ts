@@ -39,9 +39,12 @@ function world(oldHome: { inReach: boolean }) {
   const crewmatesDir = join(dir, "crewmates");
   const keptJobs = new KeptJobs(join(dir, "kept", "jobs.json"), () => 1_000);
   const orders: string[] = [];
+  const closeAsks: unknown[] = [];
+  const unrecorded: { deviceId: string; task: string; report: LeftoversReport }[] = [];
   const devices = {
-    ask: async (_device: string, channel: string) => {
+    ask: async (_device: string, channel: string, args: unknown[]) => {
       orders.push(channel);
+      if (channel === "inf:session:close") closeAsks.push(args[0]);
       if (channel === "inf:session:close")
         return {
           ok: true,
@@ -78,6 +81,7 @@ function world(oldHome: { inReach: boolean }) {
     listsStops: () => true,
     decideKept: (task) => leftovers.decideKept(task),
     crewmatesDir,
+    unrecorded: (deviceId, task, report) => unrecorded.push({ deviceId, task, report }),
     log: () => {},
   });
   seedTask(tasks, { id: TASK, title: "Back up the notes folder nightly", status: "idle" });
@@ -94,7 +98,19 @@ function world(oldHome: { inReach: boolean }) {
     const event = tasks.timeline(TASK).findLast((each) => leftoversOf(each.data));
     return event && { text: event.text, report: leftoversOf(event.data) };
   };
-  return { tasks, keptJobs, keptRunning, leftovers, closes, folder, leftWith, closeLine, orders };
+  return {
+    tasks,
+    keptJobs,
+    keptRunning,
+    leftovers,
+    closes,
+    folder,
+    leftWith,
+    closeLine,
+    orders,
+    closeAsks,
+    unrecorded,
+  };
 }
 
 describe("what a task registered on a home taken over from", () => {
@@ -149,6 +165,33 @@ describe("what a task registered on a home taken over from", () => {
     expect(here.keptRunning.list().jobs.map((each) => each.computer)).toEqual([
       WAY_BACK,
       "an-older-home",
+    ]);
+  });
+
+  it("an old home that returns with a task this home never recorded keeps its jobs running, listed there for good", async () => {
+    const here = world({ inReach: true });
+    await here.closes.closeThere(WAY_BACK, "t-started-after-the-copy");
+
+    expect(here.closeAsks).toEqual([
+      {
+        orderId: "close:t-started-after-the-copy",
+        task: "t-started-after-the-copy",
+        keeps: "keep",
+      },
+    ]);
+    expect(here.keptRunning.list().jobs).toMatchObject([
+      { label: "the nightly backup", computer: WAY_BACK, computerName: "MacBook Pro" },
+    ]);
+    expect(here.keptJobs.untilClose("t-started-after-the-copy")).toEqual([]);
+    expect(here.unrecorded).toMatchObject([
+      {
+        deviceId: WAY_BACK,
+        task: "t-started-after-the-copy",
+        report: {
+          stops: [{ label: "the dev server", outcome: "ran" }],
+          kept: [{ label: "the nightly backup" }],
+        },
+      },
     ]);
   });
 

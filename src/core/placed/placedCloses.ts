@@ -45,6 +45,12 @@ export type PlacedClosesOptions = {
    * that old home answers ran there.
    */
   crewmatesDir?: string;
+  /**
+   * A close that computer answered for a task this home has no record of,
+   * such as one an old home started after its copy's last change: its stops
+   * ran there and its kept jobs keep running, so Activity names them.
+   */
+  unrecorded?: (deviceId: string, task: string, report: LeftoversReport) => void;
   log: (line: string) => void;
 };
 
@@ -130,9 +136,12 @@ export class PlacedCloses {
     // its kept jobs keep running there, and its own close decides them.
     const open = record !== undefined && !TaskService.isClosed(record);
     // A merged or answered close keeps them running there too; any other
-    // close, or one whose record is gone, removes them, as the computer
-    // does when the order says nothing.
-    const keeps = open || (record !== undefined && keepsAtClose(record.closedReason) === "keep");
+    // close removes them, as the computer does when the order says nothing.
+    // A task with no record here, such as one an old home started after its
+    // copy's last change, keeps them: no close here could ever decide them.
+    const unrecorded = stops && record === undefined;
+    const keeps =
+      open || unrecorded || (record !== undefined && keepsAtClose(record.closedReason) === "keep");
     const answer = await this.options.devices.ask(deviceId, "inf:session:close", [
       {
         orderId,
@@ -174,7 +183,10 @@ export class PlacedCloses {
     const kept = report?.kept ?? [];
     const now = this.options.tasks.get(task);
     const closedNow = now !== undefined && TaskService.isClosed(now);
-    const untilClose = !(closedNow && keepsAtClose(now.closedReason) === "keep");
+    // Kept for good with no record here: no close of it is ever coming.
+    const untilClose =
+      !(unrecorded && now === undefined) &&
+      !(closedNow && keepsAtClose(now.closedReason) === "keep");
     if (kept.length > 0)
       try {
         this.options.keptJobs.record(kept, {
@@ -190,6 +202,8 @@ export class PlacedCloses {
           `could not record the kept jobs of ${task}: ${caught instanceof Error ? caught.message : String(caught)}`,
         );
       }
+    if (unrecorded && now === undefined && report && (report.stops.length || kept.length))
+      this.options.unrecorded?.(deviceId, task, report);
     if (open && report && toldToCrewmate(report))
       this.options.leftComputer?.(task, deviceId, report, orderId);
     return answer;
