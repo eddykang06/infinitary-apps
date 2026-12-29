@@ -258,7 +258,7 @@ export function computerMoveHome() {
         ? {
             leftovers: { begin: async () => {}, settled: async () => {}, leave: options.leave },
             environments: {
-              fact: async (runtime) => ({ runtime, state: "ready" as const }),
+              refusal: async () => undefined,
               open: async ({ runtime }) => ({
                 runtime,
                 enter: "/unused",

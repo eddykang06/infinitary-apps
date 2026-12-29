@@ -110,7 +110,7 @@ async function askedInside(cwd: string): Promise<string> {
       enter: "/bin/sh",
       size: { cpus: 2, memoryMiB: 4096 },
     }),
-    fact: async () => ({ runtime: "docker" as const, state: "ready" as const }),
+    refusal: async () => undefined,
   };
   const answers: BoundTool = {
     name: APP_COMMAND_TOOL_NAME,
