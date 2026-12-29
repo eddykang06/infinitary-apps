@@ -148,6 +148,7 @@ export class PlacedCloses {
       await dropStopsLeftWith(join(this.options.crewmatesDir, task), deviceId).catch(
         (caught: unknown) =>
           this.options.log(
+            // i18n-exempt: a log line, never shown to a person
             `could not drop the stops ${task} left with ${deviceId}: ${caught instanceof Error ? caught.message : String(caught)}`,
           ),
       );

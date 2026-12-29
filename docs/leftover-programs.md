@@ -289,8 +289,7 @@ before they arrive (`takeOverKept`, `src/core/standby/takeOverKept.ts`):
   "A job the captain asked to keep").
 
 An old home that returns steps down (`docs/devices.md`,
-"An old home that returns")
-and takes each task's stops and keeps from its set-aside record into its own work, as after a move (`takeStopsLeftHere`).
+"An old home that returns") and takes each task's stops and keeps from its set-aside record into its own work, as after a move (`takeStopsLeftHere`).
 The new home closes each such task folder as one a task left there (`PlacedCopies.retireLeftover`),
 so the stops run there,
 and that close order's answer takes what the task's folder on the new home keeps for that computer off it (`PlacedCloses.closeThere`).

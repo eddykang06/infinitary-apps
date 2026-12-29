@@ -6,7 +6,13 @@ A takeover rewrites the files it lays out from the copy, never the copy itself (
 
 - In `kept/jobs.json`, each job whose `computer` is null names the old home's way back (`devices/returning.json`) instead; the field keeps its shape.
   With no way back those jobs leave the file, and `kept/left-out.json` (`{ version: 1, from, labels }`) names them until the first start says so in Activity and removes it.
-- Each task's `stops.json`, and a `stops.json.next` a write left, goes; `crewmates/<task>/stops-left-with.json` (`{ version: 1, homes: [{ computer, name, stops, keeps }] }`, `src/core/tasks/stopsLeftWith.ts`) keeps each stop's label and each keep, for the old home named by its way back, or null with none.
+- Each task's `stops.json`,
+  and a `stops.json.next` a write left,
+  goes;
+  `crewmates/<task>/stops-left-with.json` (`{ version: 1, homes: [{ computer, name, stops, keeps }] }`,
+  `src/core/tasks/stopsLeftWith.ts`) keeps each stop's label and each keep,
+  for the old home named by its way back,
+  or null with none.
   The task's close removes the file, and so does a close order the old home answers for the task.
 
 An older build ignores both new files: it runs no stop from them and lists no job from `left-out.json`.
