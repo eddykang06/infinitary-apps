@@ -1670,6 +1670,9 @@ It uses its installed browser identity and does not suppress its automation indi
   or on Linux no window (`src/main/host/chrome/chromeEngine.ts`).
   Closing the browser ends the context and everything it held.
   The kept profile runs in a separate process whose default context keeps its sign-ins on disk ("Signed-in sites").
+  Remove takes each cookie out of the partition Chrome keeps it in (`HostCookie.partitionKey`),
+  so one the site set inside another site's page goes too;
+  the built-in engine takes a cookie out of every partition by its name and address.
   Remove clears a site's page storage there through a page's session, an open page's or a blank one held at its start for it, since Chrome answers the browser's own session with an internal error.
   Chrome encrypts them there with its own fixed stand-in key (`--use-mock-keychain` on a Mac, `--password-store=basic` on Linux), never one the system keeps, so they are as safe as the computer's login and its disk; Remove all deletes both installed browsers’ kept profiles.
   Chrome binds no site's sign-in to a key in the computer's keychain (device-bound sessions, which Google's sign-in starts, are off), so a sign-in leaves nothing there and never raises the keychain's own dialog.
@@ -1965,7 +1968,10 @@ pictures of a long scrolled page,
 the visible part,
 the whole page from its top and one element,
 taken without the window ever showing and with the page's size and scroll put back,
-and a watched page made larger whose stream's pictures come at its new size,
+a watched page made larger whose stream's pictures come at its new size,
+Remove signing a site out of its frame on another site's page while that page's own sign-ins stay,
+with the kept profile's Chrome running and with it stopped,
+and taking a site's cookies out of every partition and no other site's in a 120-cookie bounded check,
 and the real task browsers on it sending each top-level page,
 a redirect's hop,
 a refused page and a download with its hash to a local collector (`docs/audit-stream.md`).
