@@ -273,6 +273,25 @@ describe("classifyClaudeSignal", () => {
       }),
     ).toEqual({ kind: "cut-off", cutOff: { class: "no_headroom", resetsAt: 1_800_000_000_000 } });
   });
+  // Reported (Claude 429 on Fable): a refusal whose credits marker the client
+  // did not type paused every Claude seat; the recorder scopes by the plan meter.
+  it("names the refused model on a spent allowance whether or not the client typed credits", () => {
+    for (const creditsRequired of [true, undefined]) {
+      expect(
+        classifyClaudeSignal({
+          ...failedResult,
+          assistantError: "rate_limit",
+          rateLimitStatus: "rejected",
+          resetsAt: 1_800_000_000_000,
+          model: "claude-fable-5-2",
+          ...(creditsRequired ? { creditsRequired } : {}),
+        }),
+      ).toEqual({
+        kind: "cut-off",
+        cutOff: { class: "no_headroom", resetsAt: 1_800_000_000_000, model: "claude-fable-5-2" },
+      });
+    }
+  });
   it("reads a rate limit without the vendor's rejected reading as an ordinary failed turn", () => {
     // The client types a transient capacity 429 and a switched-off model
     // as `rate_limit` too: only a rejected reading says the allowance is spent.

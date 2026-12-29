@@ -187,9 +187,10 @@ export type CutOffClass = (typeof CUT_OFF_CLASSES)[number];
 
 /**
  * A typed cut-off. `resetsAt` (epoch ms) rides `no_headroom` when the provider named one.
- * `model` rides a `no_headroom` the provider gave one model alone: it needs
- * usage credits, which are spent, while the plan's own allowance may have
- * room (a Claude credits-only model). It is held on that model, not the account.
+ * `model` rides every `no_headroom` a Claude turn refused for a model it asked for: the
+ * refusal may be that model's usage credits while the plan's own allowance has
+ * room (a Claude credits-only model). The recorder holds that model alone while
+ * the plan meter reads room, and the account otherwise (`spentAllowanceHold`).
  * `limit` rides such a `model` when what is spent is a limit the model
  * shares with a group of the account's models, named as the provider names
  * the group (an Antigravity usage report's "Claude and GPT models"), not
@@ -449,12 +450,6 @@ export type ClaudeSignal = {
   resetsAt?: number;
   /** That reading's `overageStatus`: whether extra usage answers past the plan window. */
   overageStatus?: string;
-  /**
-   * That reading says the refused model needs usage credits: its
-   * `errorCode` is `credits_required`, or what it refused is an overage
-   * window rather than one of the plan's.
-   */
-  creditsRequired?: boolean;
   /** The model the turn asked for. */
   model?: string;
 };
@@ -564,7 +559,7 @@ export function classifyClaudeSignal(signal: ClaudeSignal): ClaudeOutcome {
       cutOff: {
         class: "no_headroom",
         ...(signal.resetsAt !== undefined ? { resetsAt: signal.resetsAt } : {}),
-        ...(signal.creditsRequired && signal.model ? { model: signal.model } : {}),
+        ...(signal.model ? { model: signal.model } : {}),
       },
     };
   }

@@ -1,6 +1,5 @@
 import { type ClaudeSignal, type CutOff, classifyClaudeSignal } from "@shared/authFailure";
 import type { FmEvent, FmModelUsage, FmUsage } from "@shared/events";
-import { boundsNothing } from "@shared/quotaSignals";
 import type { ClientBackgroundTask, ClientTaskEnd } from "../session/session";
 
 /**
@@ -47,7 +46,7 @@ export type ClaudeNormalizerState = {
    */
   turnSignal: Pick<
     ClaudeSignal,
-    "assistantError" | "rateLimitStatus" | "resetsAt" | "overageStatus" | "creditsRequired"
+    "assistantError" | "rateLimitStatus" | "resetsAt" | "overageStatus"
   >;
   /** The model the session asks for, set by the session before each message. */
   model?: string;
@@ -266,8 +265,6 @@ export function fmEventsFromClaudeMessage(
       if (rateLimit.overageStatus !== undefined)
         state.turnSignal.overageStatus = rateLimit.overageStatus;
       else delete state.turnSignal.overageStatus;
-      if (needsCredits(rateLimit)) state.turnSignal.creditsRequired = true;
-      else delete state.turnSignal.creditsRequired;
       return { events: [], rateLimit };
     }
     case "result": {
@@ -571,19 +568,6 @@ function readRateLimit(info: unknown): ClaudeRateLimit | undefined {
     ...(overageDisabledReason ? { overageDisabledReason } : {}),
     ...(using !== undefined ? { usingOverage: using } : {}),
   };
-}
-
-/**
- * A refused reading that names usage credits rather than the plan: the
- * client's `credits_required` (it then reports `rejected` against a plan
- * window that still has room), or a refused overage window.
- */
-function needsCredits(reading: ClaudeRateLimit): boolean {
-  if (reading.status !== "rejected") return false;
-  return (
-    reading.errorCode === "credits_required" ||
-    (reading.windowId !== undefined && boundsNothing(reading.windowId))
-  );
 }
 
 function num(value: unknown): number | undefined {
