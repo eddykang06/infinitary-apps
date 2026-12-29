@@ -206,7 +206,7 @@ test("pictures", async () => {
     await expect(boardEntry(page)).toBeVisible();
     const ask = boardEntry(page).locator('[data-board-ask="ask-computers"]');
     await expect(ask.locator("[data-board-ask-line]").first()).toBeVisible();
-    await resizeWindow(app, page, { width: 960, height: 800 });
+    await resizeWindow(app, page, { width: 960, height: 1000 });
     const width = () => ask.locator(".fm-board-rows").evaluate((el) => el.clientWidth);
     let zoom = 1;
     while ((await width()) >= 560 && zoom < 1.6) {
@@ -220,8 +220,8 @@ test("pictures", async () => {
     console.log("NARROW", await width(), "zoom", zoom, await ask.innerText());
     for (const theme of ["dark", "light"] as const) {
       await themed(app, page, theme);
+      await ask.evaluate((el) => el.scrollIntoView({ block: "center" }));
       await regionShot(ask, join(out, "ask-narrow-" + theme + "-after.png"));
-      await regionShot(boardEntry(page), join(out, "board-narrow-" + theme + "-after.png"));
     }
   } finally {
     await close();
