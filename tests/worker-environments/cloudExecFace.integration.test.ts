@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { createServer } from "node:http";
 import { type AddressInfo, connect } from "node:net";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { PassThrough } from "node:stream";
 import { buffer, text } from "node:stream/consumers";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -472,11 +472,9 @@ it("ends a command at E2B whose input was lost, and lets one that closed its inp
 
 // Found in review: two commands at once could read a half-written host key, and a dead link held one for hours.
 it.skipIf(process.platform === "win32")(
-  "keeps a machine's host key whole while others read it, and gives a silent link up within a minute",
+  "gives a connection's socket room on a Mac, keeps a machine's host key whole while others read it, and gives a silent link up within a minute",
   async () => {
     const folder = scratchDir("ssh-options-");
-    vi.stubEnv("TMPDIR", folder);
-    over.push(() => vi.unstubAllEnvs());
     writeFileSync(join(folder, "ssh"), '#!/bin/sh\nexec /usr/bin/ssh -G "$@"\n', { mode: 0o755 });
     const ssh = new Ssh(join(folder, "state"), () => ({ PATH: `${folder}:${process.env.PATH}` }));
     const open = async (hostKey: string) => {
@@ -487,6 +485,11 @@ it.skipIf(process.platform === "win32")(
       return said;
     };
     const said = await open("ssh-ed25519 AAAAone");
+    // Found at boat.dev from a Mac: its temporary folder's path left a connection's socket no room, and every command failed.
+    const socket = /^controlpath (.+)$/m.exec(said)?.[1] as string;
+    over.push(() => rmSync(dirname(socket), { recursive: true, force: true }));
+    // macOS holds 104 with the end's zero, and `ssh` adds seventeen while it makes one.
+    expect(socket.length).toBeLessThanOrEqual(104 - 1 - 17);
     const setting = (name: string) => Number(new RegExp(`^${name} (\\d+)$`, "m").exec(said)?.[1]);
     const silent = setting("serveraliveinterval") * setting("serveralivecountmax");
     expect(silent).toBeGreaterThan(0);

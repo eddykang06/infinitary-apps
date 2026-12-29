@@ -1,7 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { providerFailed } from "../../lib/protocol.ts";
 import type { Stream } from "./provider.ts";
@@ -25,6 +24,7 @@ export type ChildEnv = () => NodeJS.ProcessEnv;
 const PLAIN = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/;
 /** An unused connection ends by itself, so that nothing holds a machine awake. */
 const IDLE_SECONDS = 60;
+const SOCKETS = "/tmp";
 
 /**
  * The system's own `ssh` with one key pair for each provider's folder. Its
@@ -76,17 +76,18 @@ export class Ssh {
   /**
    * The same for every process that uses this folder, so that they share a
    * machine's connection. A socket's path has room for about a hundred
-   * characters, so it is not in the folder itself.
+   * characters, and `ssh` needs sixty of them, so it is neither in the folder
+   * itself nor in a Mac's own temporary folder.
    */
   #socketFolder(): Promise<string> {
     this.#sockets ??= (async () => {
       const name = createHash("sha256").update(this.#folder).digest("hex").slice(0, 16);
-      const path = join(tmpdir(), `we-ssh-${name}`);
+      const path = join(SOCKETS, `we-ssh-${name}`);
       await mkdir(path, { mode: 0o700 }).catch(() => {});
       const found = await lstat(path);
-      // The system's temporary folder can be everyone's, and this name is no secret.
+      // That folder is everyone's, and this name is no secret.
       const own = found.isDirectory() && found.uid === process.getuid?.() && !(found.mode & 0o077);
-      return own ? path : mkdtemp(join(tmpdir(), "we-ssh-"));
+      return own ? path : mkdtemp(join(SOCKETS, "we-ssh-"));
     })();
     return this.#sockets;
   }
