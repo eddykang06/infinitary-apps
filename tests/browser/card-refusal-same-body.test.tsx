@@ -9,11 +9,13 @@ import { openSize, openWindow } from "./window";
 /**
  * A refusal reaches the card body that asked, also once its card has fully
  * left (primitives/predicted-changes.md, "Refused"). The ask: "card presses
- * show at once", without a refusal's reason ever being lost to it. The body's
- * own script writes the reason and counts its presses in a variable no draft
- * keeps, so only the same live document can show both. The first mate's card
- * is alone on the stage, then a second one comes forward as it leaves; the
- * answer is held until the leaving drawing is gone.
+ * show at once", without a refusal's reason ever being lost to it. The press
+ * is wired into the live document once, over the frame's own `inf` bridge,
+ * and counts in a variable only that document holds, so a rebuilt body can
+ * neither press nor say the reason. The wiring stands in for a body's own
+ * script, whose page this layer cannot load. The first mate's card is alone
+ * on the stage, then a second one comes forward as it leaves; the answer is
+ * held until the leaving drawing is gone.
  */
 
 const TITLE = "Choose the survey's first harbour";
@@ -23,16 +25,7 @@ const REASON = "The request could not be completed.";
 const REPLY_REASON = "The reply could not be sent.";
 const ACTIONS: CardAction[] = [{ id: "choose", label: "Choose" }];
 const BODY = `<p>The survey boat leaves on the morning tide.</p>
-  <button id="press">${PRESS}</button><p id="said"></p>
-  <script>
-    var pressed = 0;
-    document.getElementById("press").onclick = function () {
-      pressed += 1;
-      fm.action("choose").catch(function (error) {
-        document.getElementById("said").textContent = pressed + ": " + error.message;
-      });
-    };
-  </script>`;
+  <button id="press">${PRESS}</button><p id="said"></p>`;
 
 /** Holds `channel`'s newest answer until the test refuses it, as Electron hands a rejection on, or takes it. */
 function hold(bridge: FakeBridge, channel: "inf:cards:act" | "inf:cards:reply", taken: unknown) {
@@ -51,6 +44,19 @@ function hold(bridge: FakeBridge, channel: "inf:cards:act" | "inf:cards:reply", 
 const region = (title: string) => page.getByRole("region", { name: title, exact: true });
 const leavingDrawing = () => document.querySelector('[data-stage-entry="outgoing"]');
 const said = () => inCardBody(TITLE, () => document.getElementById("said")?.textContent ?? "");
+/** Wires the body's button: each press asks the host, and a refusal is written with the press's number. */
+const wireBody = () =>
+  inCardBody(TITLE, () => {
+    const { inf } = window as unknown as { inf: { action(id: string): Promise<void> } };
+    let pressed = 0;
+    (document.getElementById("press") as HTMLButtonElement).onclick = () => {
+      pressed += 1;
+      const press = pressed;
+      inf.action("choose").catch((error: Error) => {
+        (document.getElementById("said") as HTMLElement).textContent = `${press}: ${error.message}`;
+      });
+    };
+  });
 const pressInBody = () =>
   inCardBody(TITLE, () => (document.getElementById("press") as HTMLButtonElement).click());
 
@@ -68,6 +74,7 @@ test("a card's own body says why its press was refused after the card had left, 
   await openSize();
   await openWindow(bridge);
   await bodyDrawn(TITLE);
+  await wireBody();
   await stageAtRest();
 
   // Section: alone, the card has left for good before the refusal comes.
