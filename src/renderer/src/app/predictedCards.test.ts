@@ -139,6 +139,32 @@ describe("a press whose answer the connection lost", () => {
     expect(sent).toHaveBeenCalledTimes(1);
   });
 
+  // INF-20505: the body that asked still stands behind its press, so it hears what a list says of it.
+  it.each([
+    { said: "not made", list: ["first", "second"], hears: m.phoneJoinUnconfirmed() },
+    { said: "made", list: ["second"], hears: "made" },
+  ])("tells the card's own body once a list says the press was $said", async ({ list, hears }) => {
+    const { answers, cards } = shown();
+    window.infinitary.cards.list = async () => {
+      throw new Error("out of reach");
+    };
+    const heard = vi.fn();
+    void state()
+      .actOnCard("first", "go", "frame")
+      .then(
+        () => heard("made"),
+        (error: Error) => heard(error.message),
+      );
+    answers[0]?.reject(lostAnswer());
+    await settle();
+    expect(heard).not.toHaveBeenCalled();
+
+    window.infinitary.cards.list = async () => cards.filter(({ id }) => list.includes(id));
+    state().confirmLost();
+    await settle();
+    expect(heard.mock.calls).toEqual([[hears]]);
+  });
+
   // The link asks about each press once it is back, so their answers are lost one after another.
   it("brings back every press one drop lost, though the second is lost while the first is read about", async () => {
     vi.useFakeTimers();
