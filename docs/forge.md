@@ -410,6 +410,13 @@ No crewmate holds a code host's sign-in: every child the app starts, a crewmate'
   No child carries `GIT_ASKPASS` for a sign-in or the sign-ins' folder.
 - **Keys** (`keys.ts`): 32 random bytes in a 0600 file in the endpoint's 0700 folder, which each start empties.
   A task's key is made when its shell is (`withTaskGitKey`, inside `withTaskShell`, so every crewmate client gets it) and opens nothing once the task is done, dropped or gone.
+  A stop a closed task left (`docs/leftover-programs.md`,
+  "At the close") gets a key of its own for each run (`gitCleanupKey`,
+  `GitKeys.cleanup`),
+  which may only delete the branches that task created through the endpoint,
+  and closes when the stop ends;
+  a ref refused under it fails the stop even when its command exits cleanly.
+  The branches a task created stay with the endpoint after its key closes, until its close's sweep takes them for its stops (`takeCreated`), or its record goes (`forget`).
   Every other child - the first mate's tools, Git LFS fetching during the app's checkout, a package manager's git dependency - carries the one key that only fetches (`gitRouteEnv`); a task's hooks carry the task's key.
   A push of the app's own git gets a key for that one operation (`gitOperationKey`, `appOperation.ts`), which may push only the refs that one command names and closes when the command ends: crew processes can write the hooks and settings of the repositories the app's git runs in, so the app's git holds no sign-in either.
   A program the person runs themselves, such as a terminal a step opens, gets the person's own git without the route (`personEnv`).
@@ -427,6 +434,7 @@ No crewmate holds a code host's sign-in: every child the app starts, a crewmate'
      A reply whose headers or LFS reply would carry the sign-in is refused, and no log line or error names it.
 - **The push rule** (`refRule.ts`): a crewmate's push may create, update, force or delete only branches its task owns - its recorded branch, a branch it opened a change from through the app, or one it created through the endpoint in that repository - and may create a branch that does not exist yet.
   It never moves the default branch (read from the host before the push), a project's working branch, a tag, or a ref outside `refs/heads/`, and a key that only fetches pushes nothing, uploads no Git LFS object and makes or removes no Git LFS lock.
+  A closed task's stop's key only deletes branches that task created, and uploads and locks nothing.
   A push moves nothing unless every ref it names may: git prints `! [remote rejected]` for each refused ref with the way that passes - the merge card for the default and working branches, a write the person approves for a tag, a new branch or the app's open change for someone else's - and "another ref in this push was refused" for the rest.
   Each endpoint keeps the branches each task created through it (`git-endpoint/created.json`).
   A move of a started task carries that list to the endpoint where the task lands, in its pack's manifest (`created`, `src/core/workspace/workMove.ts`),

@@ -314,7 +314,7 @@ export class WorkingCopies {
     repository: string,
   ): Promise<{ account?: string } | undefined> {
     const of = (account: string | undefined) => (account ? { account } : {});
-    if (owner.kind === "task") {
+    if (owner.kind === "task" || owner.kind === "cleanup") {
       const note = await this.branchNote(owner.taskId);
       // A task's fork and its project are on one host and use one account.
       if (note?.origin && forgeOf(note.origin).host === host.toLowerCase()) return of(note.account);
