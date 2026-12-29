@@ -265,6 +265,21 @@ it("runs no program on this computer that a provider's address for a machine nam
   expect(existsSync(ran)).toBe(false);
 });
 
+// A bug the live check at boat.dev and Agent37 found: a short command's whole output was gone on a busy computer.
+it.skipIf(process.platform === "win32")(
+  "keeps what a command over SSH wrote for a caller that reads it after the command ended",
+  async () => {
+    const folder = scratchDir("ssh-late-");
+    const far = ["#!/bin/sh", "echo out", "echo err >&2", "exit 7", ""];
+    writeFileSync(join(folder, "ssh"), far.join("\n"), { mode: 0o755 });
+    const ssh = new Ssh(join(folder, "state"), () => ({ PATH: `${folder}:${process.env.PATH}` }));
+    const address = { host: "127.0.0.1", port: 9, user: "user", hostKey: "ssh-ed25519 AAAA" };
+    const { stdout, stderr, ended } = await ssh.open("m1", address, "true");
+    expect(await ended).toBe(7);
+    expect([await text(stdout), await text(stderr)]).toEqual(["out\n", "err\n"]);
+  },
+);
+
 /** A machine that is this computer, reached as `ssh` would: 255 is a lost connection or the command's own. */
 function here(turned: (script: string) => string = (script) => script, env = process.env) {
   const children: ChildProcess[] = [];

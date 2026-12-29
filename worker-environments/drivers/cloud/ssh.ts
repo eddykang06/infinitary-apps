@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { PassThrough, pipeline, type Readable } from "node:stream";
 import { providerFailed } from "../../lib/protocol.ts";
 import type { Stream } from "./provider.ts";
 
@@ -139,8 +140,8 @@ export class Ssh {
     ended.catch(() => {});
     return {
       stdin: child.stdin,
-      stdout: child.stdout,
-      stderr: child.stderr,
+      stdout: held(child.stdout),
+      stderr: held(child.stderr),
       ended,
       drop: () => void child.kill("SIGKILL"),
     };
@@ -160,6 +161,9 @@ async function keep(path: string, text: string): Promise<void> {
   await writeFile(draft, text, { mode: 0o600 });
   await rename(draft, path);
 }
+
+/** Node throws away what an ended child wrote and nobody reads yet, and a command can end before its caller's `curl` has started. */
+const held = (from: Readable) => pipeline(from, new PassThrough(), () => {});
 
 const isPort = (port: number) => Number.isInteger(port) && port > 0 && port < 65_536;
 
