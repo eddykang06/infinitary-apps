@@ -4,6 +4,7 @@ import type { FmEvent } from "@shared/events";
 import { said, saidLine } from "@shared/i18n/said";
 import type { PanelRemoveAnswer } from "@shared/personal/panelRemoval";
 import { BUILTIN_SURFACES } from "@shared/surfaces";
+import type { ItemLink } from "../listings/madeItems";
 import type { ShareHost } from "../listings/shareCommand";
 import type { CrewSupervisor } from "../orchestrator/crewSupervisor";
 import type { Ticker } from "../orchestrator/ticker";
@@ -73,7 +74,7 @@ export async function startHomePlugins({
     /** The stand-in public list an unpackaged run names (`StandIns.listingsUrl`). */
     listUrl: string | undefined;
     /** What the captain made, and their github.com sign-in. */
-    made: Pick<ShareHost, "items" | "login">;
+    made: Pick<ShareHost, "items" | "login"> & { links: () => readonly ItemLink[] };
   };
   /** Tells every window its rows of added items read differently now. */
   addedChanged: () => void;

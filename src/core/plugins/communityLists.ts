@@ -9,7 +9,7 @@ import {
   sameLogin,
 } from "@shared/listings";
 import type { ManagedPolicy } from "@shared/managedPolicy";
-import { ownListing } from "../listings/madeItems";
+import { type ItemLink, ownListing } from "../listings/madeItems";
 import type { ShareHost } from "../listings/shareCommand";
 import { gitSourceOf, judgeSource, limitsSources } from "./installSources";
 import type { ListingIndex } from "./listingIndex";
@@ -45,7 +45,7 @@ export function communityLists({
   installer: Pick<PluginInstaller, "addListed" | "lookListed" | "holdsListed">;
   records: Pick<PluginRecords, "view">;
   /** The captain's own items and github.com sign-in, which say whose a listing is. */
-  made: Pick<ShareHost, "items" | "login">;
+  made: Pick<ShareHost, "items" | "login"> & { links: () => readonly ItemLink[] };
   policy?: () => ManagedPolicy;
 }): CommunityLists {
   /** The address as listed: an add also judges where the person's git settings send it. */
@@ -58,7 +58,12 @@ export function communityLists({
     const blocked = blocks();
     const login = made.login();
     // Their folders are read from disk, so only for a row that could be one of them.
-    const mayOwn = login !== undefined && listings.some((one) => sameLogin(one.author, login));
+    const links = made.links();
+    const mayOwn = listings.some(
+      (one) =>
+        (login !== undefined && sameLogin(one.author, login)) ||
+        links.some(({ listing }) => listing === one.id),
+    );
     const items = mayOwn ? await made.items() : [];
     return listings.map((listing) => {
       const added = installer.holdsListed(listing);
@@ -68,7 +73,7 @@ export function communityLists({
         ...(added ? { added: true } : {}),
         ...(update === undefined ? {} : { update }),
         ...(blocked(listing) ? { blocked: true } : {}),
-        ...(items.some((item) => ownListing([listing], item, login)) ? { mine: true } : {}),
+        ...(items.some((item) => ownListing([listing], item, login, links)) ? { mine: true } : {}),
       };
     });
   };
