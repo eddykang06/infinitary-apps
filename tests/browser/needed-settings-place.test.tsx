@@ -1,13 +1,12 @@
 import { englishOf } from "@shared/i18n/said";
 import { NEEDED_SETTING_NAMES, neededSetting } from "@shared/neededSettings";
-import type { RepoView } from "@shared/repos";
 import { beforeAll, expect, test } from "vitest";
 import { useShellStore } from "../../src/renderer/src/app/store";
 import { settingsPlaceState } from "../../src/renderer/src/plugins/point/settingsPlace";
 import { settingsPlaceOf } from "../../src/shared/settingsPlaces";
 import { fakeBridge } from "./bridge";
 import { shown } from "./devicesTab";
-import { seededHome } from "./freshHome";
+import { freshHome, subscribed } from "./freshHome";
 import { openSize, openWindow } from "./window";
 
 /**
@@ -16,18 +15,20 @@ import { openSize, openWindow } from "./window";
  * (docs/task-board.md, "A setting a change needs"). A phone has no button,
  * so the words must be ones the person finds in Settings.
  */
-let repos: RepoView[];
-
 beforeAll(async () => {
-  const home = await seededHome({ project: { name: "wallet", key: "WAL" }, added: "wallet-api" });
-  repos = home["inf:repos:list"] as RepoView[];
   await openSize();
-  await openWindow(fakeBridge(home));
+  await openWindow(fakeBridge(subscribed(freshHome())));
 });
 
-/** Whether `within` draws exactly these words as one line of its own. */
-function draws(within: Element, words: string): boolean {
-  return [...within.querySelectorAll("*")].some(
+/** The two that Settings draws in a box of their own, not in a listed place's row. */
+const OWN_BOX: Record<string, string> = {
+  "device-hours": "[data-device-work-hours]",
+  "decision-model": '[data-slot-group="decisions"]',
+};
+
+/** Whether the box `selector` names draws exactly these words as one line of its own. */
+function draws(selector: string, words: string): boolean {
+  return [...document.querySelectorAll(`${selector} *`)].some(
     (one) =>
       one.checkVisibility() &&
       [...one.childNodes]
@@ -38,28 +39,16 @@ function draws(within: Element, words: string): boolean {
   );
 }
 
-function open(name: (typeof NEEDED_SETTING_NAMES)[number]): string {
-  const { section, item, label } = neededSetting(name);
-  useShellStore.setState(settingsPlaceState(item ? { section, item } : { section }));
-  return englishOf({ m: label });
-}
-
 test.each([...NEEDED_SETTING_NAMES])(
   "%s opens Settings where the words naming it are drawn",
   async (name) => {
-    const { section, item } = neededSetting(name);
-    const words = open(name);
-    const tab = await shown(`[data-settings-section="${section}"]`);
+    const { section, item, label } = neededSetting(name);
+    useShellStore.setState(settingsPlaceState(item ? { section, item } : { section }));
+    await shown(`[data-settings-section="${section}"]`);
     const place = settingsPlaceOf(section, item);
-    const at = place ? await shown(`[data-setting="${place.item}"][data-setting-landed]`) : tab;
-    await expect.poll(() => draws(at, words)).toBe(true);
+    const box = place
+      ? `[data-setting="${place.item}"][data-setting-landed]`
+      : (OWN_BOX[name] ?? "[data-no-box]");
+    await expect.poll(() => draws(box, englishOf({ m: label }))).toBe(true);
   },
 );
-
-test("the new projects' folder is landed on from an open project's page", async () => {
-  useShellStore.setState(settingsPlaceState({ section: "projects", item: repos[0]?.id ?? "" }));
-  await shown("[data-project-back]");
-  open("projects-folder");
-  await shown('[data-setting="projects-folder"][data-setting-landed]');
-  expect(document.querySelector("[data-project-back]")).toBeNull();
-});

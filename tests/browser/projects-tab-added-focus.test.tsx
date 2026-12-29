@@ -3,6 +3,8 @@ import type { RepoSetupResult, RepoView } from "@shared/repos";
 import type { ProjectView } from "@shared/tasks";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { useShellStore } from "../../src/renderer/src/app/store";
+import { settingsPlaceState } from "../../src/renderer/src/plugins/point/settingsPlace";
 import { fakeBridge } from "./bridge";
 import { afterNextFrame, button, held, shown } from "./devicesTab";
 import { seededHome } from "./freshHome";
@@ -112,4 +114,14 @@ test("a repository added to a project of one keeps focus when the repository lis
   await afterNextFrame();
   expect(tab.getAttribute("aria-selected")).toBe("true");
   expect(document.activeElement).toBe(tab);
+});
+
+// INF-16976's approved plan, part 3: "Open setting: Settings opens at that setting". The new
+// projects' folder is drawn under the list, with Add project's choices, never on a project's page.
+test("an arrival at the new projects' folder leaves the open project's page for the folder's line", async () => {
+  await shown("[data-project-back]");
+  useShellStore.setState(settingsPlaceState({ section: "projects", item: "projects-folder" }));
+  const line = await shown('[data-setting="projects-folder"][data-setting-landed]');
+  expect(line.textContent).toContain(m.settingsProjectsFolderLine());
+  expect(document.querySelector("[data-project-back]")).toBeNull();
 });
