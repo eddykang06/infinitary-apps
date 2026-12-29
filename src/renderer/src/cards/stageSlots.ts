@@ -36,7 +36,7 @@ export type StageSlots<V> = {
   /** A populated document retained only while its owner remains selected. */
   parked: (Slot & { view: V }) | null;
   retain: string | null;
-  /** Pressed cards' documents that have left the screen, each until its press is settled. */
+  /** The documents of the pressed cards that left the screen last (`WAITING_LIMIT`), each until its press is settled. */
   waiting: readonly (Slot & { view: V })[];
   /** The entries whose document is not dropped as it leaves (`Presses`). */
   kept: readonly string[];

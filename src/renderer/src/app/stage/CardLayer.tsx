@@ -578,8 +578,8 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   }
   // The drawing of a card that left the stack, once it has (`departed`).
   const departedKey = useRef<string | null>(null);
-  // The drawing of a card that left the stack is never shown again, except a
-  // pressed card's, which a refusal brings back (`selectSlots`). A card
+  // The drawing of a card that left the stack is never shown again, except
+  // the last pressed cards', which a refusal brings back (`selectSlots`). A card
   // that arrives while the last one drops away takes the stage as on an
   // empty one, and the card that left, put up again before the entry that
   // took its place is ready, is born afresh: Hide let its place go.

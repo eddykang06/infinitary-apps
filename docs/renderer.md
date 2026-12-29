@@ -204,7 +204,7 @@ Task-pane motion is deliberately not added: FI3-309/310 supersedes that layout w
 FI3-596's approved rendering, with FI3-711's next-card rule and FI3-871's held preparation.
 The stage keeps its ordinary pair of documents mounted (`stageSlots.ts`,
 a pure reducer with its own tests),
-plus a populated Info document only during the same task’s tab visit and each card pressed away until its press is settled (`primitives/predicted-changes.md`).
+plus a populated Info document only during the same task’s tab visit and the two cards pressed away last, each until its press is settled (`primitives/predicted-changes.md`).
 `CardLayer` owns the selection and motion; `drawStageSlots` returns the keyed slot children directly, without adding a wrapper to the tree:
 
 - **Shown**: the selected entry, in flow; the shell measures only it.
@@ -221,6 +221,7 @@ When the shown entry changes, a prepared successor is promoted in place: the sam
 A task’s populated Info document can also stay parked while its Crewmate or Browser tab is selected (`docs/task-card-tabs.md`).
 That document remains invisible, inert and in birth order, with live subscriptions; leaving the task releases it.
 A card pressed away parks the same way as its drawing leaves,
+only the two pressed last at once (`WAITING_LIMIT`),
 so a refusal reaches the body that asked and brings that same document back;
 once the press is done it goes,
 and a refused card behind another keeps it until it is shown.
@@ -270,7 +271,7 @@ the layer stays mounted until the last drawing has dropped away (`CardLayer`'s `
 and unseen while a card pressed away waits on its press;
 a card arriving meanwhile retires that drawing at once.
 The drawing of a card that left the stack is never shown again,
-except a pressed card's,
+except that of the two cards pressed away last,
 which comes back as the same page when its press is refused ([predicted changes](../primitives/predicted-changes.md)).
 Put up again before the entry that took its place is ready, the card retires that drawing and is born afresh, so Hide lets its place go (a panel card's `kept`, a record's open question).
 Rapid paging never queues: an entry that never appeared is dropped, the drawing on screen stays, and going back to a drawing nothing has replaced yet shows it again as it is; once a replacement has appeared, every selection mounts afresh.
