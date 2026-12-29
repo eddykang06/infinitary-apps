@@ -49,7 +49,10 @@ let key: string;
 let projectOfTask: string;
 
 beforeEach(async () => {
-  root = join(realpathSync(scratchDir("cloud-task-")), "a folder");
+  const scratch = realpathSync(scratchDir("cloud-task-"));
+  root = join(scratch, "a folder");
+  // What a command still ending leaves goes with the test's own folder.
+  vi.stubEnv("TMPDIR", scratch);
   opened = [];
   key = KEY;
   projectOfTask = REPO;
@@ -72,6 +75,7 @@ afterEach(async () => {
   configureGitRoute(undefined);
   await standIn.close();
   db.close();
+  vi.unstubAllEnvs();
 });
 
 /**

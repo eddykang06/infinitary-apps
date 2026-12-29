@@ -681,6 +681,7 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     "share-page.yml:browsers",
     // They start containers, for the same reason.
     "worker-environments.yml:kit",
+    "worker-environments.yml:cloud",
     "worker-environments.yml:journey",
     "ios-release.yml:resolve",
     // The Apple readiness job must not bring its credentials onto the fleet.

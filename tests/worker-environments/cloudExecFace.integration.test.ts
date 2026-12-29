@@ -358,7 +358,7 @@ describe.skipIf(process.platform === "win32")("a command inside a machine", () =
     );
     const spec = {
       base: { template: "base" },
-      workspace: { path: join(root, "workspace") },
+      workspace: { mode: "inside" as const, path: join(root, "workspace") },
       network: { egress: "open" as const },
       lease: { seconds: 600 },
       labels: { owner: "mine" },
@@ -451,6 +451,8 @@ it.skipIf(process.platform === "win32")(
   "keeps a machine's host key whole while others read it, and gives a silent link up within a minute",
   async () => {
     const folder = scratchDir("ssh-options-");
+    vi.stubEnv("TMPDIR", folder);
+    over.push(() => vi.unstubAllEnvs());
     writeFileSync(join(folder, "ssh"), '#!/bin/sh\nexec /usr/bin/ssh -G "$@"\n', { mode: 0o755 });
     const ssh = new Ssh(join(folder, "state"), () => ({ PATH: `${folder}:${process.env.PATH}` }));
     const open = async (hostKey: string) => {
