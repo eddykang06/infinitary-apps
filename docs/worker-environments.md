@@ -63,7 +63,7 @@ so a later change of the setting moves no started task.
 Each container app not installed or not running on the project's chosen computer is marked in the list.
 The window asks `inf:computers:container-apps`, the home answers for itself or asks that computer (`containerAppsOf`), and Automatic or a computer that cannot say marks nothing.
 A mark refuses nothing: each start reads the app again.
-Quitting ends a container app's program that is still answering, and what it started, and no question starts after it (`TaskEnvironments.dispose`).
+The start of a quit ends a container app's program that is still answering, and what it started, and no question starts after it (`stopContainerAsks`).
 On Linux, Podman tests its store in the person's home as it answers and,
 ended by force there,
 can leave a folder a plain delete cannot remove,

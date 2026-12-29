@@ -456,6 +456,7 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
       // A quit is asked for here: whatever this stop cuts is a quit's cut,
       // even when the shell's limit ends the process before it finishes.
       services.runNote.end();
+      services.stopContainerAsks();
       cancelDeferredIndexes();
       cancelSearchIndex();
       stopCacheRest();

@@ -64,6 +64,7 @@ import { askSignInsAgain, forgeAccountId } from "./signInAgain";
 async function quiesce(services: CoreServices, stopCopies: () => void): Promise<void> {
   // The copies on other computers stop following before the last copy.
   stopCopies();
+  services.stopContainerAsks();
   services.jobs.disposeAll();
   services.ticker.stop();
   services.corrections?.stop();

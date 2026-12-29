@@ -8,6 +8,7 @@ import * as m from "@shared/i18n/messages.generated";
 import type { WorkInvokeChannel } from "@shared/ipc";
 import { CLAUDE_PROVIDER_ID, CODEX_PROVIDER_ID, GROK_PROVIDER_ID } from "@shared/providers";
 import type { PlacedSpec } from "@shared/work";
+import type { Questions } from "../../../worker-environments/drivers/container/runtimes.ts";
 import { checkMissingLogin } from "../accounts/loginMissing";
 import { ANTIGRAVITY_CONTROL_PROFILE } from "../antigravity/session";
 import { computerSizeStandIn } from "../browser/browserLimit";
@@ -241,6 +242,8 @@ export type Conversations = {
   host: SessionHost;
   /** This computer's task browsers, where it has a browser engine (docs/task-browser.md, "On another computer"). */
   browsers?: ComputerBrowsers;
+  /** What the containers here ask a container app, which a stop ends as it begins: `close` can wait on a save first. */
+  containerAsks?: Questions;
   close: () => Promise<void>;
 };
 
@@ -638,6 +641,7 @@ export async function startConversations(options: {
   return {
     host: held,
     ...(browsers ? { browsers } : {}),
+    ...(environments ? { containerAsks: environments.questions } : {}),
     close: async () => {
       droppingPersonal?.stop();
       const closing = held.close();
