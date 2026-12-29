@@ -139,11 +139,18 @@ describe("a press whose answer the connection lost", () => {
     expect(sent).toHaveBeenCalledTimes(1);
   });
 
-  // INF-20505: the body that asked still stands behind its press, so it hears what a list says of it.
+  // INF-20505: the body that asked still stands behind its press, so it hears yes only for a press a list shows made.
   it.each([
     { said: "not made", list: ["first", "second"], hears: m.phoneJoinUnconfirmed() },
     { said: "made", list: ["second"], hears: "made" },
-  ])("tells the card's own body once a list says the press was $said", async ({ list, hears }) => {
+    {
+      said: "on a card revised since",
+      list: ["first", "second"],
+      revised: true,
+      hears: m.phoneJoinUnconfirmed(),
+    },
+    { said: "on a card this window no longer keeps", list: null, hears: m.phoneJoinUnconfirmed() },
+  ])("tells the card's own body once a lost press is $said", async ({ list, revised, hears }) => {
     const { answers, cards } = shown();
     window.infinitary.cards.list = async () => {
       throw new Error("out of reach");
@@ -159,8 +166,13 @@ describe("a press whose answer the connection lost", () => {
     await settle();
     expect(heard).not.toHaveBeenCalled();
 
-    window.infinitary.cards.list = async () => cards.filter(({ id }) => list.includes(id));
-    state().confirmLost();
+    if (list) {
+      const now = revised
+        ? [{ ...merge("first"), offerId: "offer-revised" }, ...cards.slice(1)]
+        : cards;
+      window.infinitary.cards.list = async () => now.filter(({ id }) => list.includes(id));
+      state().confirmLost();
+    } else state().forgetCards();
     await settle();
     expect(heard.mock.calls).toEqual([[hears]]);
   });

@@ -224,6 +224,37 @@ describe("a pressed card's document", () => {
     expect(back.shown).toEqual({ id: "a", key });
   });
 
+  // INF-20505's review: the app serves 8 scripted card pages at once (CARD_MOUNT_CAP).
+  it("keeps only the two pressed last, so a run of unanswered presses leaves room for the next card", () => {
+    const ids = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"];
+    let state = settled("a");
+    const keys = new Map([["a", keyOf(state, "a")]]);
+    for (const [at, id] of ids.slice(1).entries()) {
+      const stack = ids.slice(at + 1);
+      const left = ids[at] as string;
+      state = selectSlots(
+        state,
+        id,
+        null,
+        view(left),
+        false,
+        null,
+        press(ids.slice(0, at + 1), stack),
+      );
+      keys.set(id, keyOf(state, id));
+      state = retireSlot(revealSlot(state, keyOf(state, id)), keys.get(left) as string);
+    }
+    expect(roles(state)).toEqual([
+      { id: "h", role: "parked" },
+      { id: "i", role: "parked" },
+      { id: "j", role: "shown" },
+    ]);
+    // One let go still takes the stage when refused, as a fresh document.
+    const back = selectSlots(state, "a", null, view("j"), false, null, press([], ["a", "j"]));
+    expect(back.shown?.id).toBe("a");
+    expect(back.shown?.key).not.toBe(keys.get("a"));
+  });
+
   it("is let go once the press is done", () => {
     const gone = retireSlot(pressed(null), keyOf(settled("a"), "a"));
     expect(slotRoles(selectSlots(gone, null, null, undefined, false, null, press([], [])))).toEqual(

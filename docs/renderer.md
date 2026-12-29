@@ -269,7 +269,10 @@ When the stack empties,
 the layer stays mounted until the last drawing has dropped away (`CardLayer`'s `onEmptied`),
 and unseen while a card pressed away waits on its press;
 a card arriving meanwhile retires that drawing at once.
-The drawing of a card that left the stack is never shown again: put up again before the entry that took its place is ready, the card retires that drawing and is born afresh, so Hide lets its place go (a panel card's `kept`, a record's open question).
+The drawing of a card that left the stack is never shown again,
+except a pressed card's,
+which comes back as the same page when its press is refused ([predicted changes](../primitives/predicted-changes.md)).
+Put up again before the entry that took its place is ready, the card retires that drawing and is born afresh, so Hide lets its place go (a panel card's `kept`, a record's open question).
 Rapid paging never queues: an entry that never appeared is dropped, the drawing on screen stays, and going back to a drawing nothing has replaced yet shows it again as it is; once a replacement has appeared, every selection mounts afresh.
 A prepared or leaving body raises no action, link, picture or interaction, and the answers its form posts become the card's saved draft only once it is shown.
 The shell shares one focus fallback: when no usable focused control remains (removed, disabled, hidden or inert), focus goes straight to the available main prompt, never by way of incoming card controls or another pager arrow.

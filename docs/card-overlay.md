@@ -127,7 +127,8 @@ Each way out sends the panel away without answering, keeping what was typed:
   with words in it,
   or during a call,
   held here or in Infinitary's window,
-  the panel stays as the box alone;
+  the panel stays as the box alone.
+  While that press waits, the box shows alone but takes neither the keys nor a click beside it;
 - a click on the game, another app, another Space (the panel loses the keys);
 - the screen locking, the computer sleeping, or a display going away.
 

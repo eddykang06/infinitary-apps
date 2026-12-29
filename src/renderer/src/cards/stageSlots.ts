@@ -14,8 +14,8 @@
  * moving an iframe in the DOM reloads its document. Releasing the owner
  * drops that document. A card pressed away parks the same way (`waiting`)
  * until its press is settled, so a refusal reaches the body that asked and
- * brings back that same document. Other destinations retain their existing
- * lifetime.
+ * brings back that same document; only the newest few do (`WAITING_LIMIT`).
+ * Other destinations retain their existing lifetime.
  * Pure: the stage calls it on every render and keeps what it returns.
  */
 
@@ -52,6 +52,13 @@ export type Presses = {
   /** The entries in the stack now: a refused card stands there again, perhaps behind another. */
   stack: readonly string[];
 };
+/**
+ * The most pressed cards' documents kept unseen: the newest. With the shown,
+ * leaving, prepared and parked documents they stay under the count of scripted
+ * bodies the app serves (`CARD_MOUNT_CAP`), past which the next card's body
+ * could not open. An older one refused is born afresh and still says why.
+ */
+const WAITING_LIMIT = 2;
 const NO_PRESSES: Presses = { under: [], stack: [] };
 
 export function emptySlots<V>(): StageSlots<V> {
@@ -150,7 +157,9 @@ const waitingWith = <V>(
   state: StageSlots<V>,
   slot: (Slot & { view: V }) | null,
 ): StageSlots<V>["waiting"] =>
-  slot && state.kept.includes(slot.id) ? [...state.waiting, slot] : state.waiting;
+  slot && state.kept.includes(slot.id)
+    ? [...state.waiting, slot].slice(-WAITING_LIMIT)
+    : state.waiting;
 
 /** A new selection, holding whatever the captain sees now. */
 function select<V>(

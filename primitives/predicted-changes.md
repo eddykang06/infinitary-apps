@@ -46,6 +46,9 @@ A press is `sent`, then `accepted`, `refused` or `lost`:
   and in front unless the person has pressed something since.
   Its body never left: the stage keeps a pressed card's page alive, unseen,
   so the body that asked hears the refusal and has lost nothing its script held.
+  Only the two pressed last are kept once they have left (`WAITING_LIMIT`),
+  since the app serves few scripted pages at once;
+  an older one comes back as a fresh page, with the same words of the refusal.
 - **Lost**, when the connection went and the press's own answer never came:
   at the drop,
   or once the link is back for a reply, a button or a Got it,

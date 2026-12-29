@@ -61,7 +61,7 @@ export type PredictionSlice = {
 /** What a sender gets back: the answer, or that it was lost with the press still drawn. */
 export type PressAnswer<T> =
   | { answer: T }
-  /** `made` says whether it was, once a list has settled it. */
+  /** `made` says whether a list showed it made, once the press has ended. */
   | { lost: true; made: Promise<boolean> };
 
 type Heard = { cards?: Card[]; thread?: { cardId: string; messages: CardMessage[] } };
@@ -74,7 +74,7 @@ type Sent = {
   drawn: boolean;
   /** Puts back what the press took from its field, once a lost press turns out not to have been made. */
   unconfirmed?: (() => void) | undefined;
-  /** Whether it was made, as its end shows. */
+  /** Whether a list showed it made; no for every other end. */
   made: Promise<boolean>;
   settle: (made: boolean) => void;
   /** The captain's presses counted as this one left. */
@@ -293,7 +293,7 @@ export function predictionSlice(
   const finish = ({ press, end }: EndedPress): void => {
     const sent = sentRequests.get(press.id);
     clearTimeout(sent?.timer);
-    sent?.settle(end !== "refused" && end !== "unconfirmed");
+    sent?.settle(end === "held");
     // A list may show a press before its answer comes: the answer still tells its sender what became of it.
     if (sent?.outcome) sentRequests.delete(press.id);
     const { intent } = press;
@@ -413,7 +413,10 @@ export function predictionSlice(
       });
     },
     forgetCards: () => {
-      for (const sent of sentRequests.values()) clearTimeout(sent.timer);
+      for (const sent of sentRequests.values()) {
+        clearTimeout(sent.timer);
+        sent.settle(false);
+      }
       sentRequests.clear();
       set({
         presses: [],
