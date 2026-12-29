@@ -28,7 +28,7 @@ async function search(
       addListed: () => Promise.reject(new Error("no add")),
     },
     records: { view: () => undefined },
-    made: { items: async () => [], login: () => undefined },
+    made: { items: async () => [], login: () => undefined, links: () => [] },
   });
   return foundListings(await lists.find(listingAsk(listingSearchArgs.parse(args))), NOW);
 }
