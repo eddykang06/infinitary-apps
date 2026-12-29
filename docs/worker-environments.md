@@ -284,8 +284,8 @@ So the driver builds a template for each size it is first asked for, named such 
   Three minutes before it, or a quarter of a shorter lease, `rest` brings the files and commits here and notes it in `environment.json` as `home`.
   Until a command runs again, the app reads the task here and leaves the machine stopped.
 - **The next command starts a stopped machine again**, with its files.
-  What was running in it can be gone, or can still be running with nobody reading it: E2B freezes a machine with its programs, and boat.dev often does.
-  A crewmate's own command can run on so too.
+  What was running in it can be gone, or can still be running with nobody reading it: E2B and Agent37 freeze a machine with its programs, and boat.dev often does.
+  A crewmate's own command can run on so too, but at Agent37 the driver has ended it when the lease was over.
   Git's relay is the app's to replace: a new one ends the one from before, and counts as ready once a connection inside reaches the app through it.
   When the limit has no room, the command fails and says so.
 

@@ -14,8 +14,8 @@ import { promisify } from "node:util";
  * refused. What it leaves out: a provider's own network, prices, limits and
  * timing (but for E2B's list, which leaves a new machine out for a while, and
  * its templates, which take a while to build), a real SSH server, and Agent37's sleep after a time without traffic.
- * A stop at E2B and boat.dev freezes a machine with its programs and cuts its
- * streams, as both did in trials; at Agent37 it ends them.
+ * A stop freezes a machine with its programs and cuts its streams, as it did
+ * at all three in trials.
  *
  * `node cloudStandIn.ts <runtime> <folder> [image]` serves until it is ended,
  * and prints its address. The folder gets an `ssh` that leads to a machine's
@@ -34,8 +34,6 @@ type Machine = {
   cpus: number;
   memoryMiB: number;
   state: "running" | "stopped";
-  /** Whether a stop keeps what runs in it. */
-  freezes: boolean;
   madeAt: number;
   endsAt?: number;
 };
@@ -143,7 +141,7 @@ export class CloudStandIn {
 
   async #stop(machine: Machine): Promise<void> {
     machine.state = "stopped";
-    await this.#run(machine.freezes ? "pause" : "kill", machine.name).catch(() => {});
+    await this.#run("pause", machine.name).catch(() => {});
     this.cutStreams(machine);
   }
 
@@ -161,16 +159,14 @@ export class CloudStandIn {
   }
 
   async #start(machine: Machine, seconds?: number): Promise<void> {
-    if (machine.state === "stopped") {
-      await this.#run(machine.freezes ? "unpause" : "start", machine.name);
-    }
+    if (machine.state === "stopped") await this.#run("unpause", machine.name);
     machine.state = "running";
     if (seconds) machine.endsAt = Date.now() + seconds * 1000;
   }
 
   async #remove(machine: Machine): Promise<void> {
     this.machines.delete(machine.id);
-    if (machine.state === "stopped" && machine.freezes) {
+    if (machine.state === "stopped") {
       await this.#run("unpause", machine.name).catch(() => {});
     }
     await this.#run("rm", "-f", machine.name).catch(() => {});
@@ -179,7 +175,7 @@ export class CloudStandIn {
   /** A repeat with the same key gives the first one's machine. */
   #create(
     key: string,
-    { cpus, memoryMiB, tags, freezes }: Pick<Machine, "cpus" | "memoryMiB" | "tags" | "freezes">,
+    { cpus, memoryMiB, tags }: Pick<Machine, "cpus" | "memoryMiB" | "tags">,
     seconds?: number,
   ): Promise<Machine> {
     const made = this.#made.get(key);
@@ -196,7 +192,6 @@ export class CloudStandIn {
         cpus,
         memoryMiB,
         state: "running",
-        freezes,
         madeAt: Date.now(),
       };
       if (seconds) machine.endsAt = Date.now() + seconds * 1000;
@@ -268,11 +263,7 @@ export class CloudStandIn {
       }
       const { cpus, memoryMiB } = template;
       const { metadata: tags = {} } = body;
-      const machine = await this.#create(
-        key,
-        { cpus, memoryMiB, tags, freezes: true },
-        body.timeout,
-      );
+      const machine = await this.#create(key, { cpus, memoryMiB, tags }, body.timeout);
       return reply(response, 201, shown(machine));
     }
     const [id, what] = first === "v2" ? [third, fourth] : [second, third];
@@ -319,7 +310,7 @@ export class CloudStandIn {
       return reply(
         response,
         201,
-        shown(await this.#create(key, { cpus, memoryMiB, tags, freezes: true }, ttlSeconds)),
+        shown(await this.#create(key, { cpus, memoryMiB, tags }, ttlSeconds)),
       );
     }
     const machine = this.machines.get(id);
@@ -353,7 +344,7 @@ export class CloudStandIn {
     }
     if (!id) {
       const { cpu: cpus, memory } = body.resources ?? { cpu: 2, memory: 4 };
-      const wanted = { cpus, memoryMiB: memory * 1024, tags: body.metadata ?? {}, freezes: false };
+      const wanted = { cpus, memoryMiB: memory * 1024, tags: body.metadata ?? {} };
       return reply(response, 201, shown(await this.#create(key, wanted)));
     }
     const machine = this.machines.get(id);
