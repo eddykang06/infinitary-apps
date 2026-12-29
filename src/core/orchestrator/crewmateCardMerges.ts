@@ -1,6 +1,6 @@
 import { type Card, type MergeEffect, mergeEffectOf } from "@shared/cards";
-import type { SaidPart } from "@shared/i18n/said";
 import { readyPresentation } from "@shared/changePresentation";
+import type { SaidPart } from "@shared/i18n/said";
 import { isForkReview, type MergeReview } from "@shared/mergeReview";
 import { currentChange } from "../storage/changeProjection";
 import type { MergeReceipt } from "../storage/decisionStore";

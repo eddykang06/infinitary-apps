@@ -331,7 +331,9 @@ the card's kept offer moves to the version it comes back as,
 so the captain's press is the one it offers,
 and a crewmate already idle has the card shown at once,
 since no close-out is coming to show it (`CrewmateCardMerges.restoreButtons`).
-An approval the app gave itself from the card that ends before the merge gives the card its buttons back the same way (INF-20428, the captain's pick "Give the buttons back, and say why the approval ended"):
+An approval the app gave itself from the card that ends before the merge gives the card its buttons back the same way (INF-20428,
+the captain's pick "Give the buttons back,
+and say why the approval ended"):
 a direction that now forbids the merge,
 the task no longer merging on its own,
 a hold,

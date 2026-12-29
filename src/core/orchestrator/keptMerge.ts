@@ -437,7 +437,9 @@ export class KeptMerge {
     if (ended?.status === "superseded") return;
     const reason = ended?.reason;
     const whose = approvalOwner(ended?.issuer, true);
-    const back = ended && this.host.cards.get(ended.card.id)?.actions.some((action) => mergeEffectOf(action));
+    const back =
+      ended && this.host.cards.get(ended.card.id)?.actions.some((action) => mergeEffectOf(action));
+    // i18n-exempt: served to the first mate, never shown to a person
     const text = `${whose} kept merge approval for "${title}" ended: ${reason ?? "it no longer stands"}. ${back ? "Its merge card has its buttons back and says why, so the captain can merge or discard it from there; no new card is needed for this version." : "A new merge card is the way to merge it."}`;
     this.settle.wakeOnSettle(
       taskId,
