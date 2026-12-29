@@ -686,11 +686,11 @@ extension PhoneJourney {
     /// Reads the card down in slow drags until `button` shows, which steps the top bar and the bottom row aside. A flick
     /// carries this card to its end, which brings them back.
     private func readDown(to button: XCUIElement, in card: XCUIElement) {
-        for _ in 0..<3 {
+        for _ in 0..<1 {
             waitForSteadyTarget(button)
             if button.isHittable, button.frame.midY < app.frame.maxY - 16 { break }
             let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 0, dy: 200))
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -350)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -150)), withVelocity: .slow, thenHoldForDuration: 0.3)
         }
         XCTAssertTrue(app.staticTexts["card-head-count"].waitForPresence(timeout: 5), "Reading must step the row aside: \(app.debugDescription)")
     }
