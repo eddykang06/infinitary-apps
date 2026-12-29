@@ -93,6 +93,7 @@ export const RECORD_ROOTS = [
   "devices/take-over.json",
   "devices/returning.json",
   "sign-in-again.json",
+  KEPT_JOBS_RECORD,
   "kept/left-out.json",
 ] as const;
 
