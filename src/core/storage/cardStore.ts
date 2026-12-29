@@ -1349,7 +1349,11 @@ export class CardStore {
     return this.evidence.lastSeenOffer(cardId, lifecycleId, except);
   }
 
-  seenCards(taskId: string): { cardId: string; at: number }[] {
+  writtenAt(cardId: string, lifecycleId: string, offerId: string): number | undefined {
+    return this.evidence.writtenAt(cardId, lifecycleId, offerId);
+  }
+
+  seenCards(taskId: string): { cardId: string; at: number; written: number }[] {
     return this.evidence.seenCards(taskId);
   }
 

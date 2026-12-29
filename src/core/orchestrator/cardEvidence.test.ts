@@ -983,7 +983,11 @@ describe("CardService quiet revisions", () => {
     expect(head().minimized).toBe(true);
     expect(head().currentUpdateId).not.toBe(first.currentUpdateId);
     expect(head().currentUpdateSeen).toBe(true);
-    expect(cardStore.seenCards("reviewer").map((seen) => seen.cardId)).toEqual([id]);
+    // Read before the recheck, which is the version that counts as seen.
+    const recheck = cardStore.offer(id, head().offerId!)!.at;
+    expect(cardStore.seenCards("reviewer")).toEqual([
+      { cardId: id, at: expect.any(Number), written: recheck },
+    ]);
 
     emit(review("Reviewed again at 96c7082.", "The header row is fixed too."), {
       actions: [...actions, { id: "merge-anyway", label: "Merge with the finding" }],

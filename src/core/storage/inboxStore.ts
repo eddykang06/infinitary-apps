@@ -60,7 +60,9 @@ import { prepared } from "./statements";
  * - Every firstmate- and supervision-lane row carries its `origin` (migration
  *   32, `ServedOrigin`): the emitter says what the message is, so the reader
  *   classifies it structurally and never by the `[fm-op]`/`[user]` wording
- *   in the payload. Task-lane rows (guidance to a crewmate) carry none.
+ *   in the payload. Task-lane rows (guidance to a crewmate) carry none,
+ *   except the first mate's own message, whose column says so
+ *   (`InboxRow.fromFirstmate`): its prose reads like the host's otherwise.
  *
  * - The payload is a typed wake envelope (migration 48, the primitives
  *   review's P3; `orchestrator/wakes.ts`): `{v, facts, ways}` for every
@@ -124,6 +126,8 @@ export const CRASH_HOLD_LIMIT = 2;
 export const FIRSTMATE_RECIPIENT = "firstmate";
 /** The supervision session's lane (design B); its owner drains it. */
 export const SUPERVISION_RECIPIENT = "supervision";
+/** The `origin` column of a first mate's own message on a task's lane; no served frame carries it. */
+export const FROM_FIRSTMATE = "firstmate";
 /**
  * How long an acked wake still counts as the lane's last one (WI-3). Long
  * enough to swallow a replay storm (Sep 14: one stale text re-sent for five
@@ -223,6 +227,8 @@ export type InboxRow = WakeEnvelope & {
   id: number;
   recipient: string;
   createdAt: number;
+  /** A message the first mate wrote to this task's crewmate; a row from before it was kept reads as the host's. */
+  fromFirstmate?: true;
   /** Set while a live session holds the row, awaiting the handling ack. */
   deliveredAt: number | null;
   attempts: number;
@@ -371,6 +377,7 @@ function fromRow(row: Row): InboxRow {
     stuckCrashes: row.stuck_crashes ?? null,
     ref: row.ref,
     origin: originOf(row.origin),
+    ...(row.origin === FROM_FIRSTMATE ? { fromFirstmate: true as const } : {}),
   };
 }
 
@@ -492,7 +499,12 @@ export class InboxStore {
    * crewmate's own acts, and their callers hold the returned id. A message
    * for the firstmate or supervision lane names its `origin`.
    */
-  enqueue(recipient: string, body: WakeBody, ref?: string, origin?: ServedOrigin): number {
+  enqueue(
+    recipient: string,
+    body: WakeBody,
+    ref?: string,
+    origin?: ServedOrigin | typeof FROM_FIRSTMATE,
+  ): number {
     this.changed();
     const info = this.db
       .prepare(
@@ -503,7 +515,7 @@ export class InboxStore {
         encodeWake(body),
         this.now(),
         ref ?? null,
-        wakeIdentity(body, origin ?? null),
+        wakeIdentity(body, originOf(origin ?? null)),
         origin ?? null,
       );
     const id = Number(info.lastInsertRowid);

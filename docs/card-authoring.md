@@ -73,7 +73,7 @@ When the footer's count, Decline and the choices would not fit one row, the coun
 Pressing it records the captain's answer "none of these choices" through the choice path under the reserved id `app-decline` (`DECLINE_ACTION_ID` in `src/shared/cardLeave.ts`), and its author gets the one card-choice message (`DECLINE_WORDS`) saying the captain's typed words, if any, say why: settled elsewhere (read that work and go on from it without redoing or undoing it), no longer applies (drop the question), or otherwise go on without these choices.
 On an answer task Decline closes the task as answered,
 as any choice does,
-unless the card is marked `continues` or another card on the task still asks the captain (`docs/task-capture.md`,
+unless the card is marked `continues` or another card or a newer message on the task still waits for an answer (`docs/task-capture.md`,
 "How a message ends").
 On a card for a step only the captain can do, Decline drops that step's task and closes the card, and the first mate hears it with the steps still waiting on it (`docs/required-actions.md`, "Confirmation and deferral"), moving each waiting step's wait onto the task the captain's words name when they name the task doing the step.
 An available crewmate shows its own findings and decisions on its own card, rather than reporting only for the first mate to relay them.
@@ -1528,7 +1528,10 @@ Nor is a card that hands the captain the task's browser (`browser_handoff`, its 
 `renderAnswerShapeSection` tells the crewmate which of its cards closes the task.
 The minimize corner is presentation only: a decision or consent stays open, and a note is marked read without completing its task.
 The host draws Done on the newest crewmate note marked `answering`, and in its task record, while that answer is ready and no reply awaits its author.
-Done closes the answer task `done/answered`; the saved note supplies the same operation after a restart or after it was put away.
+Done closes the answer task `done/answered`,
+unless another card or a newer message still waits for an answer (`docs/task-capture.md`,
+"How a message ends");
+the saved note supplies the same operation after a restart or after it was put away.
 No timer completes a put-away answer, and its task remains Waiting on you with the answer's recorded age.
 So the card carries the answer itself rather than a pointer to it: a builder spawned with `basis` naming that task receives this body verbatim, saved whole in a file its brief names, and any agent can read it back with the `tasks` query by key.
 
@@ -2117,7 +2120,14 @@ Every card has one leaving control, the minimize minus, after Maximize (INF-1879
 The phone draws the received corner and uses generated fallback words with an older core; a client without the corner uses the older safe minimize request instead of its destructive close.
 A decision or attention card stays open under Waiting on you and comes back when its author changes it.
 A note stays open too, and its task stays under Waiting on you until the captain presses the note's own footer button (INF-2794).
-That button is Done when the click will close the task, on the answer note of an active answer task, and Got it otherwise; `noteDoneOf` in the same file owns the label and rest words, catalog messages (`cardAnswerDone`, `cardGotIt` and their rest lines); the core puts it on every live note as `noteDone`, worded in its own language beside the facts (`said`) that the window (`wordedNoteDone`) and the phone word in their own.
+That button is Done on the answer note of an active answer task,
+with a hint that it closes the task when it will,
+and Got it otherwise;
+`noteDoneOf` in the same file owns the label and rest words,
+catalog messages (`cardAnswerDone`,
+`cardGotIt` and their rest lines);
+the core puts it on every live note as `noteDone`,
+worded in its own language beside the facts (`said`) that the window (`wordedNoteDone`) and the phone word in their own.
 Got it reads the note: the record keeps it, its past card says the captain chose Got it, and an open task's crewmate gets the read wake.
 Words left in the card's field go with either button ("The two sends").
 The footer button is the note's first choice, so ⌘1 presses it, and `cards.done` presses it by name.

@@ -63,9 +63,9 @@ import { HostCardStack } from "./hostCardStack";
 import { withHostAnswerer } from "./hostCards";
 import {
   type AnswerClose,
-  type CardStillAsking,
   cardHoldingAnswer,
   cardKeepingOpen,
+  type StillAsking,
 } from "./keepsOpen";
 import type { AskingCards } from "./lostQuestions";
 import { PutOffs } from "./putOffs";
@@ -336,6 +336,9 @@ export class CardService {
     });
   }
 
+  /** The answer notes something held when the lanes last moved (`recheckAnswerNotes`). */
+  private heldNotes = "";
+
   dispose(): void {
     this.unsubscribeTasks();
     this.order.dispose();
@@ -472,7 +475,7 @@ export class CardService {
   }
 
   /** A task's cards the captain saw, passing over lifecycles their author withdrew. */
-  seenCards(taskId: string): { cardId: string; at: number }[] {
+  seenCards(taskId: string): { cardId: string; at: number; written: number }[] {
     return this.host.cardStore.seenCards(taskId);
   }
 
@@ -1261,21 +1264,57 @@ export class CardService {
     );
   }
 
-  /** The card an answer task would stay open for once `answered` is answered (`cardHoldingAnswer`). */
-  holdingAnswer(taskId: string, answered: string): CardStillAsking | undefined {
-    return cardHoldingAnswer(this.cards.values(), taskId, this.host.tasks, answered);
+  /**
+   * What an answer task would stay open for once `answered`, as the captain
+   * reads it, is answered: another card (`cardHoldingAnswer`), else a newer
+   * message (`messageHoldingAnswer`). The one reader of it, for the close and
+   * for what a button says it does.
+   */
+  holdingAnswer(taskId: string, answered: Card): StillAsking | undefined {
+    const card = cardHoldingAnswer(this.cards.values(), taskId, this.host.tasks, answered.id);
+    if (card) return card;
+    const message = this.host.messageHolding?.(taskId, {
+      id: answered.id,
+      written: this.writtenAt(answered),
+    });
+    return message && { message };
+  }
+
+  /** When its author wrote the version of a card given: one from before the capture reads its creation. */
+  private writtenAt(card: Card): number {
+    const { id, lifecycleId, offerId, createdAt } = card;
+    return (
+      (lifecycleId && offerId
+        ? this.host.cardStore.writtenAt(id, lifecycleId, offerId)
+        : undefined) ?? createdAt
+    );
+  }
+
+  /**
+   * A task's lane or requests moved: the stack is drawn again when an answer
+   * note's Done closes its task no longer, or closes it again.
+   */
+  recheckAnswerNotes(): void {
+    const held = [...this.cards.values()]
+      .filter((card) => card.author === "crewmate" && card.answering && card.actions.length === 0)
+      .filter((card) => card.taskId && this.holdingAnswer(card.taskId, card))
+      .map((card) => card.id)
+      .join(" ");
+    if (held === this.heldNotes) return;
+    this.heldNotes = held;
+    this.scheduleBroadcast();
   }
 
   /**
    * Whether Done on `card` closes its task: it is the task's saved answer and
-   * no other card holds the task. Read before the press, which takes the card
+   * nothing else holds the task. Read before the press, which takes the card
    * off the stack.
    */
   doneClosesTask(card: Card): boolean {
     return (
       card.taskId !== undefined &&
       this.answerNoteForTask(card.taskId)?.id === card.id &&
-      this.holdingAnswer(card.taskId, card.id) === undefined
+      this.holdingAnswer(card.taskId, card) === undefined
     );
   }
 

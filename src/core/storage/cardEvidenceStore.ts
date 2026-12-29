@@ -463,6 +463,19 @@ export class CardEvidenceStore {
     return row?.at ?? undefined;
   }
 
+  /** When its author wrote the version of a card that `offerId` shows: the newest `emitted` offer up to that one. */
+  writtenAt(cardId: string, lifecycleId: string, offerId: string): number | undefined {
+    const row = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT MAX(recorded_at) AS at FROM card_observations
+         WHERE card_id = ? AND lifecycle_id = ? AND kind = 'offer'
+           AND json_extract(payload_json, '$.basis') = 'emitted'
+           AND seq <= (SELECT seq FROM card_observations WHERE id = ?)`,
+    ).get(cardId, lifecycleId, offerId) as { at: number | null } | undefined;
+    return row?.at ?? undefined;
+  }
+
   lastAvailableOffer(cardId: string, lifecycleId: string): string | undefined {
     const row = this.db
       .prepare(
@@ -510,9 +523,10 @@ export class CardEvidenceStore {
    * counts, and of its current update once one was released, or of an update
    * in its quiet run (`QuietUpdates.through`), since an older sighting cannot
    * prove the latest answer was read (docs/card-evidence.md);
-   * a lifecycle its own author withdrew never counts.
+   * a lifecycle its own author withdrew never counts. `written` is when that
+   * current version was written, which a later sighting never moves.
    */
-  seenCards(taskId: string): { cardId: string; at: number }[] {
+  seenCards(taskId: string): { cardId: string; at: number; written: number }[] {
     const rows = this.db
       .prepare(
         `SELECT card_id, lifecycle_id, offer_id, kind, recorded_at,
@@ -538,7 +552,7 @@ export class CardEvidenceStore {
     }
     const current = new Map<
       string,
-      { lifecycleId?: string; offerId?: string; through?: Set<string> }
+      { lifecycleId?: string; offerId?: string; through?: Set<string>; written: number }
     >();
     const seen = new Map<string, number>();
     for (const row of rows) {
@@ -549,6 +563,10 @@ export class CardEvidenceStore {
         version = {
           ...(card?.lifecycleId ? { lifecycleId: card.lifecycleId } : {}),
           ...(card?.offerId ? { offerId: card.offerId } : {}),
+          written:
+            (card?.offerId ? this.offer(row.card_id, card.offerId)?.at : undefined) ??
+            card?.createdAt ??
+            0,
         };
         if (version.lifecycleId && version.offerId) {
           const update = this.host.currentUpdate(row.card_id, version.lifecycleId, version.offerId);
@@ -568,7 +586,11 @@ export class CardEvidenceStore {
         continue;
       seen.set(row.card_id, Math.max(seen.get(row.card_id) ?? 0, row.recorded_at));
     }
-    return [...seen].map(([cardId, at]) => ({ cardId, at }));
+    return [...seen].map(([cardId, at]) => ({
+      cardId,
+      at,
+      written: current.get(cardId)?.written ?? 0,
+    }));
   }
 
   offer(

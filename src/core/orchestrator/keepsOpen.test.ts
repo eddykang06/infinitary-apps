@@ -195,6 +195,70 @@ describe("a choice on an answer task while another of its cards still asks", () 
   });
 });
 
+/** The approved fix for outside #3305: Done on an answer settles only the questions it answered. */
+describe("an answer with a newer question still waiting", () => {
+  const Q2 = "Does the split hold with the network off?";
+  const buttonOf = (h: Awaited<ReturnType<typeof answerTask>>, title: string) =>
+    h.supervisor.cards.shown(h.idOf(title))?.noteDone;
+
+  it("drops the closing hint while the question waits, draws the stack again, and gives it back once answered", async () => {
+    const h = await answerTask(ANSWER);
+    const drawn = vi.spyOn(h.supervisor.cards, "scheduleBroadcast");
+    expect(buttonOf(h, ANSWER.title)).toMatchObject({ closesTask: true });
+    vi.setSystemTime(Date.now() + 1_000);
+    await h.supervisor.steer.steerFromCrewmateTab(h.taskId, Q2);
+    await settle();
+    expect(buttonOf(h, ANSWER.title)).toMatchObject({ restWords: "", closesTask: false });
+    expect(drawn).toHaveBeenCalled();
+    drawn.mockClear();
+    await endTurn(h.crewmate, h.taskId, "It holds.");
+    await settle();
+    expect(buttonOf(h, ANSWER.title)).toMatchObject({ closesTask: true });
+    expect(drawn).toHaveBeenCalled();
+  });
+
+  it("tells the crewmate of Done with the question it owes, and closes on the answer to that", async () => {
+    const h = await answerTask(ANSWER);
+    vi.setSystemTime(Date.now() + 1_000);
+    await h.supervisor.steer.steerCrewmate(h.taskId, Q2, "firstmate", {
+      response: { mode: "expected" },
+    });
+    await settle();
+    const request = h.inbox.pendingResponses(h.taskId)[0]?.id as string;
+    h.supervisor.pressNote(h.idOf(ANSWER.title));
+    await settle();
+    expect(h.status().status).toBe("active");
+    const told = h.inbox.inFlight(h.taskId).map(renderWake).join("\n");
+    expect(told).toContain('The captain pressed Done on your answer "How the split went"');
+    expect(told).toContain(`the first mate's response request ${request} still waits`);
+
+    vi.setSystemTime(Date.now() + 1_000);
+    await h.specs[0]?.onCard?.({ ...ANSWER, id: "answer-2", title: "It holds offline" } as never);
+    h.inbox.cancelResponse(request);
+    await endTurn(h.crewmate, h.taskId, "It holds offline.");
+    await settle();
+    h.supervisor.pressNote(h.idOf("It holds offline"));
+    await settle();
+    expect(h.status()).toEqual({ status: "done", closedReason: "answered" });
+  });
+
+  it("holds Done for another card, then the choice on that card for the question", async () => {
+    const h = await answerTask(PRIVATE, ANSWER);
+    h.supervisor.pressNote(h.idOf(ANSWER.title));
+    await settle();
+    await endTurn(h.crewmate, h.taskId, "The other card stays up.");
+    vi.setSystemTime(Date.now() + 1_000);
+    await h.supervisor.steer.steerCrewmate(h.taskId, Q2);
+    await settle();
+    h.supervisor.cardActions.act(h.idOf(PRIVATE.title), "leave");
+    await settle();
+    expect(h.status().status).toBe("active");
+    const heard = h.firstmateHeard();
+    expect(heard).toHaveLength(1);
+    expect(heard[0]).toContain('"still_asks":{"message":{"from":"firstmate"}}');
+  });
+});
+
 describe("the first mate's own drop while a card still asks", () => {
   it("names the card and the way through", async () => {
     const h = await answerTask(PRIVATE);

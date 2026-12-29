@@ -202,7 +202,7 @@ The card resolves under the `settled-by-reply` action through the sign-off's pat
 The ended record keeps the captain's message as its answer, as written-in words, so the past card reads "Settled by your reply" with their words, and `answeredQuestionRefusal` counts the card as answered: every choice question on it is settled, as the app's Decline settles one, and a repeat is refused quoting their words.
 Unlike a sign-off, the mark ends a card still `asking` or `continues`, since the captain answered it in words instead of a choice.
 On a crewmate's answer task,
-a card without `continues` closes its task as answered once no other card on it still asks,
+a card without `continues` closes its task as answered once no other card on it still asks and no newer message to its crewmate waits,
 as the captain's choice on it would,
 and the close's wake to the first mate (`answer_task_closed`) carries the captain's words and the crewmate's line as `settled`,
 since the close ends the crewmate's turn before it could report;

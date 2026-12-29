@@ -19,9 +19,14 @@ import {
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { APPROVED, approved } from "../../../tests/helpers/crewHarnessGit";
+import { freshDatabase } from "../../../tests/helpers/database";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { FROM_FIRSTMATE, InboxStore } from "../storage/inboxStore";
 import { seedTask } from "../tasks/seedTask";
 import { seedProject } from "../workspace/seedProject";
+import { SUPERVISOR_STEER } from "./crewRuntime";
+import { messageHoldingAnswer } from "./keepsOpen";
+import type { WakeBody } from "./wakes";
 
 vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
@@ -223,10 +228,18 @@ const ANSWER = {
   answering: true,
 };
 
+/** A message to the crewmate sent after its card went up. */
+type Newer = {
+  what: string;
+  /** Holds the task once its crewmate's turn has read it to the end, and before that. */
+  holds: { read: boolean; unread: boolean };
+  send: (h: Harness, taskId: string) => unknown;
+};
 type Started = Awaited<ReturnType<typeof started>>;
 async function started(
   waiting: Waiting,
   given: { answer: boolean; card?: object; decisionCards?: DecisionCards },
+  newer?: Newer,
 ) {
   const crewmate = fakeCrewmate();
   const h = setup(crewmate);
@@ -260,8 +273,16 @@ async function started(
   const cardId = h.supervisor.cards
     .snapshot()
     .find((card) => card.taskId === taskId && card.id !== other)?.id as string;
+  // The app chooses as the turn ends, so what it could hold for is sent before that.
+  const send = async () => {
+    vi.setSystemTime(Date.now() + 1_000);
+    await newer?.send(h, taskId);
+    await tick();
+  };
+  if (given.decisionCards) await send();
   await endTurn(crewmate, taskId, "The cards are up.");
   await tick();
+  if (!given.decisionCards) await send();
   return { ...h, crewmate, taskId, cardId };
 }
 
@@ -281,15 +302,15 @@ const settle = async () => {
 
 /** Where the task stands after a way ran, and what the way did: how its card ended, or whether the drop took. */
 type Outcome = { status: string | undefined; did: unknown };
-type Way = { how: string; run: (waiting: Waiting) => Promise<Outcome> };
+type Way = { how: string; run: (waiting: Waiting, newer?: Newer) => Promise<Outcome> };
 const onAnswerTask = (
   how: string,
   given: { card: object; decisionCards?: DecisionCards },
   end: (h: Started) => unknown,
 ): Way => ({
   how,
-  run: async (waiting) => {
-    const h = await started(waiting, { answer: true, ...given });
+  run: async (waiting, newer) => {
+    const h = await started(waiting, { answer: true, ...given }, newer);
     await end(h);
     await settle();
     return { status: h.tasks.get(h.taskId)?.status, did: h.cardStore.ending(h.cardId) };
@@ -432,4 +453,160 @@ describe("a task stays open while another card on it still asks the captain", ()
     expect(h.supervisor.cards.get(second)?.title).toBe(QUESTION.title);
     expect(h.tasks.get("review")?.status).toBe("done");
   });
+});
+
+const NOTE_UP: Waiting = {
+  what: "a note",
+  asks: false,
+  raise: (h) =>
+    h.specs[0]?.onCard?.({
+      id: "fyi",
+      title: "The split is measured",
+      body: "<p>Two.</p>",
+      actions: [],
+    }),
+};
+const Q2 = "Does it still hold with the network off?";
+const NEWER: readonly Newer[] = [
+  {
+    what: "the first mate's question",
+    holds: { read: false, unread: true },
+    send: (h, taskId) => h.supervisor.steer.steerCrewmate(taskId, Q2),
+  },
+  {
+    what: "the first mate's question that asks for a response",
+    holds: { read: true, unread: true },
+    send: (h, taskId) =>
+      h.supervisor.steer.steerCrewmate(taskId, Q2, "firstmate", { response: { mode: "expected" } }),
+  },
+  {
+    what: "a line typed in the Crewmate tab",
+    holds: { read: false, unread: true },
+    send: (h, taskId) => h.supervisor.steer.steerFromCrewmateTab(taskId, Q2),
+  },
+  {
+    what: "a reply under another of its cards",
+    holds: { read: false, unread: true },
+    send: (h) => {
+      const note = h.supervisor.cards
+        .snapshot()
+        .find((card) => card.title === "The split is measured");
+      h.supervisor.cardActions.replyToCard(note?.id as string, Q2);
+    },
+  },
+  {
+    what: "the app's own line",
+    holds: { read: false, unread: false },
+    send: (h, taskId) =>
+      h.supervisor.steer.steerInternal(
+        taskId,
+        { facts: { kind: "turn-resumed", stopped: "quit" } },
+        SUPERVISOR_STEER,
+      ),
+  },
+  { what: "nothing", holds: { read: false, unread: false }, send: () => undefined },
+];
+
+/**
+ * The rule, from the approved fix for outside #3305: a task never closes on an
+ * answer while a newer question to its crewmate, from the first mate or the
+ * captain, has no answer, or a response request is pending; and it closes on
+ * that answer when nothing newer waits (INF-1736).
+ *
+ * A bounded check of every message above beside every way an answer ends, on
+ * the real supervisor, then of every kind of lane row at every age and state.
+ */
+describe("a task stays open while a newer question to its crewmate has no answer", () => {
+  for (const newer of NEWER)
+    for (const { way, ending } of ANSWERS) {
+      // The turn that ends on the app's choice has read what was sent in it.
+      const held = way.how === "the app's automatic choice" ? newer.holds.read : newer.holds.unread;
+      it(`after ${newer.what}, on ${way.how}`, async () => {
+        expect(await way.run(NOTE_UP, newer)).toEqual({
+          status: held ? "active" : "done",
+          did: ending,
+        });
+      });
+    }
+
+  const LINES: readonly { what: string; asks: boolean; put: (inbox: InboxStore) => number }[] = [
+    {
+      what: "the first mate's words",
+      asks: true,
+      put: (inbox) => inbox.enqueue("split", Q2, undefined, FROM_FIRSTMATE),
+    },
+    ...(
+      [
+        ["a Crewmate tab line", true, { facts: { kind: "crewmate-tab-line", words: Q2 } }],
+        [
+          "a Crewmate tab line with pictures",
+          true,
+          {
+            facts: {
+              kind: "attachments-dropped",
+              guidance: { kind: "crewmate-tab-line", words: Q2 },
+            },
+          },
+        ],
+        [
+          "a reply under another card",
+          true,
+          { facts: { kind: "thread-reply", card: { id: "other", title: "Other" }, words: Q2 } },
+        ],
+        [
+          "a reply under the answered card",
+          false,
+          { facts: { kind: "thread-reply", card: { id: "answer", title: "Answer" }, words: Q2 } },
+        ],
+        ["the host's own prose", false, "This task left the backlog."],
+        [
+          "a card's choice",
+          false,
+          {
+            facts: {
+              kind: "card-choice",
+              to: "crewmate",
+              card: { id: "other", title: "Other" },
+              choice: { id: "keep", label: "Keep it" },
+            },
+          },
+        ],
+      ] as [string, boolean, WakeBody][]
+    ).map(([what, asks, body]) => ({
+      what,
+      asks,
+      put: (inbox: InboxStore) => inbox.enqueue("split", body),
+    })),
+  ];
+  const STATES: readonly {
+    state: string;
+    waits: boolean;
+    move: (inbox: InboxStore, id: number) => void;
+  }[] = [
+    { state: "queued", waits: true, move: () => {} },
+    { state: "handed to a turn", waits: true, move: (inbox, id) => inbox.markDelivered([id]) },
+    { state: "set aside", waits: false, move: (inbox, id) => inbox.markEscalated(id) },
+    {
+      state: "read to a turn's end",
+      waits: false,
+      move: (inbox, id) => {
+        inbox.markDelivered([id]);
+        inbox.ack([id]);
+      },
+    },
+  ];
+  const WRITTEN = 1_000;
+  for (const line of LINES)
+    for (const { state, waits, move } of STATES)
+      for (const [age, after] of [
+        ["before the card", -1],
+        ["with the card", 0],
+        ["after the card", 1],
+      ] as const)
+        it(`reads ${line.what} ${state}, sent ${age}`, () => {
+          const inbox = new InboxStore(freshDatabase(), { now: () => WRITTEN + after });
+          move(inbox, line.put(inbox));
+          const holding = messageHoldingAnswer(inbox, "split", { id: "answer", written: WRITTEN });
+          expect(holding !== undefined).toBe(line.asks && waits && after > 0);
+        });
 });

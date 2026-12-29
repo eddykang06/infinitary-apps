@@ -17,7 +17,7 @@ import type { AskEnding } from "./askEnding";
 import type { CardEvidence } from "./cardEvidence";
 import type { CardService } from "./cardService";
 import type { CardStage } from "./cardStage";
-import type { AnswerClose } from "./keepsOpen";
+import type { AnswerClose, MessageStillAsking } from "./keepsOpen";
 import type { ReworkVerdict } from "./reworkHold";
 import type { MergeBehind, SettleFactsTarget } from "./settleCardFacts";
 
@@ -53,7 +53,7 @@ export type CardServiceHost = {
   cardSlices?: CardSliceRead | undefined;
   /** A card placed, revised or gone on a task: the ladder's captain gate follows. */
   syncCaptainGate(taskId: string, now: number): void;
-  /** An answer task closes on its card's resolution (Task B), unless another card on it still asks. */
+  /** An answer task closes on its card's resolution (Task B), unless something on it still asks (`CardService.holdingAnswer`). */
   closeAnsweredTask(
     card: Card,
     resolved: CardResolved,
@@ -61,6 +61,11 @@ export type CardServiceHost = {
     /** What else the captain's choice carried, for the first mate's closing notice. */
     carried?: ChoiceCarriedRecord,
   ): AnswerClose;
+  /** The message an answer task stays open for past this answer (`messageHoldingAnswer`). Absent, none does. */
+  messageHolding?(
+    taskId: string,
+    answered: { id: string; written: number },
+  ): MessageStillAsking | undefined;
   /** The fact strip a settle card carries (an HTML fragment), as much of it as the card takes. */
   settleFacts(taskId: string, part: TaskFactsPart, target?: SettleFactsTarget): string | undefined;
   /** Someone else's pull request a card is about, for the mark in its head (`SettleFacts.theirMark`). */

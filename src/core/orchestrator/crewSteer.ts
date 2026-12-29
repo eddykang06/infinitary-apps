@@ -18,6 +18,7 @@ import type { LiveRunFacts } from "../placed/graphicsRunNotice";
 import type { SecretAnswerFacts, SecretUseConsent } from "../secrets/requesters";
 import type { EndedUseReceipt } from "../secrets/requests";
 import { LOCAL_MACHINE_ID, type ModelSession, type SessionEvent } from "../session/session";
+import { FROM_FIRSTMATE } from "../storage/inboxStore";
 import { withoutOutsideWords } from "../storage/outsideDataScrub";
 import type { TaskRecord } from "../storage/taskRecords";
 import { entryNote, inputNote } from "../tasks/crewTranscript";
@@ -1073,7 +1074,11 @@ export class CrewSteer {
         message = renderWake(durable);
         notice = "";
       }
-      if (response?.mode !== "expected") return this.enqueueSteer(taskId, durable);
+      // A card's outcome steered as the first mate's is no message of theirs.
+      if (response?.mode !== "expected")
+        return given.actor === "firstmate" && given.via !== "card"
+          ? this.core.options.inbox.enqueue(taskId, durable, undefined, FROM_FIRSTMATE)
+          : this.enqueueSteer(taskId, durable);
       const requested = this.core.options.inbox.requestResponse(
         taskId,
         renderWake(body),

@@ -22,7 +22,7 @@ import type { AskEnding } from "./askEnding";
 import type { CardService } from "./cardService";
 import type { MergeBoundary, MergeGuard, PrOutcome } from "./changeMerge";
 import type { EndedCards } from "./endedCards";
-import type { CardStillAsking } from "./keepsOpen";
+import type { StillAsking } from "./keepsOpen";
 import type { AskingCards } from "./lostQuestions";
 import type { MergedStory } from "./mergedStory";
 import type { MergeActor } from "./settleRefusals";
@@ -66,6 +66,8 @@ export type SettleCards = {
   /** Where a card stands for the captain (`CardService.place`); absent reads every card as theirs. */
   place?(id: string): CardPlace | undefined;
   values(): IterableIterator<Card>;
+  /** What an answer task stays open for past this answer (`CardService.holdingAnswer`). */
+  holdingAnswer: CardService["holdingAnswer"];
   /** Where a task's unanswered questions wait (`openQuestionsOf`). */
   asking: AskingCards;
   snapshot(): Card[];
@@ -256,7 +258,7 @@ export type SettleServiceHost = {
    * Done on a saved answer whose task another card keeps open (outside
    * #1940): its crewmate hears it with the card that still asks.
    */
-  answerDoneHeld?: (card: Card, stillAsks: CardStillAsking) => void;
+  answerDoneHeld?: (card: Card, stillAsks: StillAsking) => void;
   /**
    * A kept merge stopped on something only a new version clears (a conflict,
    * a moved version, a removal from the host's merge queue): the task's own

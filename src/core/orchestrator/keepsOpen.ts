@@ -2,23 +2,41 @@ import { type Card, keepsTaskOpen, mergeEffectOf } from "@shared/cards";
 import { softHoldWords } from "@shared/holds";
 import type { WriteAsk } from "@shared/writeAsk";
 import { inSeatCommands } from "../axi/appToolWords";
+import type { InboxStore } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { taskHolds } from "../tasks/taskHolds";
 import type { TaskService } from "../tasks/taskService";
 import { acts, asksOnlyPages, listedOn, waitingOnCards } from "./integrationAsks";
 import { asksAbout, reviewedTaskOf } from "./reviewCard";
+import { waitingRows } from "./waitingGuidance";
+import { innerFactsOf } from "./wakes";
 
 /** The card that keeps a task open, as its crewmate and the first mate are told of it. */
 export type CardStillAsking = { id: string; title: string };
 
 /**
- * What an answer on a card did to its answer task: closed it, left it as it
- * was, or left it open for another card that still asks (outside #1940).
+ * A message to a task's crewmate that has no answer yet, which keeps the task
+ * open past an answer written before it (outside #3305): who sent it, the
+ * response request it carries, and the card it was typed under.
  */
-export type AnswerClose = boolean | { stillAsks: CardStillAsking };
+export type MessageStillAsking = {
+  from: "captain" | "firstmate";
+  request?: string;
+  under?: CardStillAsking;
+};
 
-/** The card an answered task stays open for, when one does. */
-export function stillAskingOf(close: AnswerClose): CardStillAsking | undefined {
+/** What keeps an answered task open: another card, or a newer message. */
+export type StillAsking = CardStillAsking | { message: MessageStillAsking };
+
+/**
+ * What an answer on a card did to its answer task: closed it, left it as it
+ * was, or left it open for another card that still asks (outside #1940) or a
+ * message with no answer yet (outside #3305).
+ */
+export type AnswerClose = boolean | { stillAsks: StillAsking };
+
+/** What an answered task stays open for, when something does. */
+export function stillAskingOf(close: AnswerClose): StillAsking | undefined {
   return typeof close === "object" ? close.stillAsks : undefined;
 }
 
@@ -70,6 +88,33 @@ export function cardHoldingAnswer(
   });
   const card = cardKeepingOpen(own, taskId, tasks, answered);
   return card && { id: card.id, title: card.title };
+}
+
+/**
+ * The message an answer task stays open for once a card written at `written`
+ * is answered: a response request still pending, or a question sent after that
+ * card which its crewmate has not finished with. A row leaves the lane when
+ * the turn that read it ends, so a row still there has no answer. A request's
+ * own row counts only through the request, which its crewmate may answer
+ * before that turn ends. The host's own lines and a card's outcome ask
+ * nothing, and a reply under the answered card itself is what the answer ends.
+ */
+export function messageHoldingAnswer(
+  inbox: InboxStore,
+  taskId: string,
+  answered: { id: string; written: number },
+): MessageStillAsking | undefined {
+  const [request] = inbox.pendingResponses(taskId);
+  if (request) return { from: "firstmate", request: request.id };
+  for (const row of waitingRows(inbox, taskId)) {
+    if (row.createdAt <= answered.written) continue;
+    if (row.fromFirstmate) return { from: "firstmate" };
+    const facts = innerFactsOf(row.facts);
+    if (facts?.kind === "crewmate-tab-line") return { from: "captain" };
+    if (facts?.kind === "thread-reply" && facts.card.id !== answered.id)
+      return { from: "captain", under: { id: facts.card.id, title: facts.card.title } };
+  }
+  return undefined;
 }
 
 /**

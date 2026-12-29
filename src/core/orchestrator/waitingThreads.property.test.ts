@@ -37,7 +37,7 @@ function play(seed: number, keeps: boolean) {
   const up = new Map<string, Card>();
   const stored = new Map<string, Card>();
   const shown = new Map<string, number>();
-  const seen = new Map<string, { cardId: string; at: number }[]>();
+  const seen = new Map<string, { cardId: string; at: number; written: number }[]>();
   const requests = new Map<string, "pending" | "unread">();
   const answeredOn = new Map<string, string>();
   const said: string[] = [];
@@ -297,7 +297,10 @@ function play(seed: number, keeps: boolean) {
       if (how < 0.35) ending.captainResponded(card, "choice");
       else if (how < 0.6) ending.captainResponded({ ...card, actions: [] }, "close");
       else if (how < 0.8 && card.taskId)
-        seen.set(card.taskId, [...(seen.get(card.taskId) ?? []), { cardId: card.id, at: now() }]);
+        seen.set(card.taskId, [
+          ...(seen.get(card.taskId) ?? []),
+          { cardId: card.id, at: now(), written: shown.get(card.id) ?? 0 },
+        ]);
       up.delete(card.id);
     }),
     // A request is answered, then its answer is read.

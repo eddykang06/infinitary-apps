@@ -67,7 +67,7 @@ import { SUPERVISOR_STEER } from "./crewRuntime";
 import { currentHandoff } from "./draftHandoff";
 import type { WriteAskSent } from "./githubGateway";
 import type { TakenCard } from "./integrationAsks";
-import { type CardStillAsking, stillAskingOf } from "./keepsOpen";
+import { type StillAsking, stillAskingOf } from "./keepsOpen";
 import { standingAuthorization } from "./mergeAuthorization";
 import { MergeCardActions } from "./mergeCardActions";
 import { filesRefusal as taskFilesRefusal } from "./messageHandover";
@@ -1354,7 +1354,7 @@ export class CardActions {
     browserGone?: "stopped" | "quit",
     kept?: KeptCarried,
     carriedOut?: true,
-    stillAsks?: CardStillAsking,
+    stillAsks?: StillAsking,
   ): void {
     void this.core.steer
       .steerCrewmate(
@@ -1398,9 +1398,9 @@ export class CardActions {
   ): string | undefined {
     const tasks = this.core.options.tasks;
     // An answer task's choice closes it, and the first mate's notice carries
-    // the choice, unless another card keeps the task and its crewmate.
+    // the choice, unless something keeps the task and its crewmate.
     if (!replying && card.taskId && answerTaskChoice(card, tasks.get(card.taskId), chosen.id))
-      return this.core.cards.holdingAnswer(card.taskId, card.id) && chosen.effect?.kind !== "settle"
+      return this.core.cards.holdingAnswer(card.taskId, card) && chosen.effect?.kind !== "settle"
         ? card.taskId
         : undefined;
     const asker =
@@ -1502,14 +1502,15 @@ export class CardActions {
   }
 
   /**
-   * Done on a saved answer whose task another card keeps open (outside
-   * #1940): its crewmate hears it with the card that still asks. One that
-   * declared its work finished has nothing left to do (`tellCardClosed`).
+   * Done on a saved answer whose task something keeps open (outside #1940,
+   * #3305): its crewmate hears it with the card or message that still asks. One
+   * that declared its work finished has nothing left to do (`tellCardClosed`),
+   * unless a message still waits for its answer.
    */
-  tellAnswerDone(card: Card, stillAsks: CardStillAsking): void {
+  tellAnswerDone(card: Card, stillAsks: StillAsking): void {
     const record = card.taskId ? this.core.options.tasks.get(card.taskId) : undefined;
     if (!record || TaskService.isClosed(record)) return;
-    if (record.delivery?.finishedAt !== undefined) {
+    if (record.delivery?.finishedAt !== undefined && !("message" in stillAsks)) {
       this.core.ladder.finishedRead(record.id, this.core.now());
       return;
     }

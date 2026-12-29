@@ -31,10 +31,11 @@ export type AskEndingHost = {
   /** When the captain was last offered the card as it stands. */
   shownAt: (card: Card) => number;
   /**
-   * A task's cards the captain saw, with when they last saw each, passing
-   * over every lifecycle its own author withdrew (`CardStore.seenCards`).
+   * A task's cards the captain saw, with when they last saw each and when
+   * what they saw was written, passing over every lifecycle its own author
+   * withdrew (`CardStore.seenCards`).
    */
-  seenCards: (taskId: string) => readonly { cardId: string; at: number }[];
+  seenCards: (taskId: string) => readonly { cardId: string; at: number; written: number }[];
   /**
    * Whether a response request still waits for its answer: `pending` while
    * open, `unread` once answered with the answer not yet served to the first
@@ -150,7 +151,7 @@ export function askEndingOf(
     readonly ended?: { answers(): Iterable<Card> };
     stored(id: string): Card | undefined;
     shownAt(card: Card): number;
-    seenCards(taskId: string): readonly { cardId: string; at: number }[];
+    seenCards(taskId: string): readonly { cardId: string; at: number; written: number }[];
   },
   requestOpen?: (requestId: string) => "pending" | "unread" | undefined,
   answeredOn?: (requestId: string) => string | undefined,
@@ -327,8 +328,9 @@ export class AskEnding {
 
   /**
    * An answer the captain saw (INF-2845, direction A): the newest answering
-   * crewmate card of the thread's work they saw since its message, never a
-   * merge offer and never one its own author withdrew. Once the thread's
+   * crewmate card of the thread's work written and seen since its message,
+   * never a merge offer and never one its own author withdrew. A card written
+   * before the message is no answer to it, whenever it was read (#3305). Once the thread's
    * work has ended it is the answer: the crewmate is not asked again, the
    * first mate is not asked, and no closing note goes up.
    */
@@ -340,7 +342,8 @@ export class AskEnding {
     let newest: { card: Card; at: number } | undefined;
     for (const task of work) {
       for (const seen of this.host.seenCards(task.id)) {
-        if (seen.at < since || (newest && newest.at >= seen.at)) continue;
+        if (seen.written < since || seen.at < since) continue;
+        if (newest && newest.at >= seen.at) continue;
         const card = this.host.storedCard(seen.cardId);
         if (card?.author !== "crewmate" || card.answering !== true) continue;
         if (card.actions.some((action) => mergeEffectOf(action) !== undefined)) continue;

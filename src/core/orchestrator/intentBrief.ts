@@ -671,8 +671,8 @@ export const ANSWER_MARK_WORDS = `Mark the card that is your answer answering on
  * since contract 4.6 (docs/sequences.md): an answer task like any other.
  * Both shapes say which of its cards closes it (INF-1226): the captain's
  * choice on a card its crewmate declared `continues` comes back to the
- * crewmate, and a choice on any other closes the task answered once no
- * other card on it still asks (`DeclaredCloses.closeAnsweredTask`).
+ * crewmate, and a choice on any other closes the task answered once nothing
+ * on it still asks (`DeclaredCloses.closeAnsweredTask`).
  */
 export function renderAnswerShapeSection(internalStep = false, kind?: WorkKind): string {
   const shape = answerShape(internalStep);
