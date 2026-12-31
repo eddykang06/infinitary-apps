@@ -815,8 +815,8 @@ export class AccountVault {
    * was observed against a lower reading ends: credits were added, or the
    * vendor reset the allowance, before the reset it named. A reading lower
    * than the one observed, or the first one for a hold observed before any,
-   * is the sensor catching up with the refusal, so the hold keeps it. It
-   * says nothing of a limit set at the provider. Answers whether a hold ended.
+   * is the sensor catching up with the refusal, so the hold keeps it. It says nothing of a
+   * limit set at the provider; a 0% drops the model a refusal's hold waits on. Answers whether a hold ended.
    */
   noteReading(accountId: string, leftPercent: number): boolean {
     const account = this.registry.accounts.find((entry) => entry.id === accountId);
@@ -827,7 +827,6 @@ export class AccountVault {
       this.clearCutOff(accountId);
       return true;
     }
-    // A reading that finds the plan spent after a model's refusal drops that model (`narrowHeldModel`).
     if (!account?.cutOff) return false;
     const next = { ...account.cutOff, leftPercent, ...(leftPercent === 0 && { model: undefined }) };
     if (next.leftPercent !== account.cutOff.leftPercent || next.model !== account.cutOff.model) {

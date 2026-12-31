@@ -47,7 +47,12 @@ export type ClaudeNormalizerState = {
    */
   turnSignal: Pick<
     ClaudeSignal,
-    "assistantError" | "rateLimitStatus" | "resetsAt" | "overageStatus" | "creditsRequired" | "utilization"
+    | "assistantError"
+    | "rateLimitStatus"
+    | "resetsAt"
+    | "overageStatus"
+    | "creditsRequired"
+    | "utilization"
   >;
   /** The model the session asks for, set by the session before each message. */
   model?: string;
