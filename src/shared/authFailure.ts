@@ -191,7 +191,7 @@ export type CutOffClass = (typeof CUT_OFF_CLASSES)[number];
  * usage credits, which are spent, while the plan's own allowance may have
  * room (a Claude credits-only model). It is held on that model, not the account.
  * `checking` rides that `model` when the refusal did not say what ran out and
- * its plan window was not spent: the account stays held until a reading taken
+ * its plan window read short of spent: the account stays held until a reading taken
  * after the refusal shows whether the plan has room (`narrowHeldModel`).
  * `limit` rides such a `model` when what is spent is a limit the model
  * shares with a group of the account's models, named as the provider names
@@ -579,13 +579,15 @@ export function classifyClaudeSignal(signal: ClaudeSignal): ClaudeOutcome {
 
 /**
  * The model a spent-allowance refusal names: one that says it needs usage
- * credits holds that model alone at once. One that says neither that nor a
- * spent plan window (`utilization` 1) leaves the account held until a reading
- * after it shows what ran out; a spent plan window names no model.
+ * credits holds that model alone at once. One whose plan window reads short of
+ * spent (`utilization` below 1) yet refused is the model's, and leaves the
+ * account held until a reading after it shows what ran out. A spent window, or
+ * one that reads no utilization (the real client's `rejected` reading for a
+ * plan run-out carries none), names no model, as before.
  */
 function refusedModel(signal: ClaudeSignal): Pick<CutOff, "model" | "checking"> {
   if (!signal.model) return {};
   if (signal.creditsRequired) return { model: signal.model };
-  if (signal.utilization !== undefined && signal.utilization >= 1) return {};
+  if (signal.utilization === undefined || signal.utilization >= 1) return {};
   return { model: signal.model, checking: true };
 }

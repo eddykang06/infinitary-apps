@@ -275,7 +275,7 @@ describe("classifyClaudeSignal", () => {
   });
   // Reported (Claude 429 on Fable): a refusal that names neither credits nor a
   // spent plan window waits for a reading taken after it.
-  it("marks the refused model as checking when the refusal says neither credits nor a spent plan window", () => {
+  it("marks the refused model as checking when its plan window reads short of spent and no credits are named", () => {
     const refused = {
       ...failedResult,
       assistantError: "rate_limit",
@@ -292,8 +292,11 @@ describe("classifyClaudeSignal", () => {
         checking: true,
       },
     };
-    expect(classifyClaudeSignal(refused)).toEqual(checking);
     expect(classifyClaudeSignal({ ...refused, utilization: 0.3 })).toEqual(checking);
+    expect(classifyClaudeSignal(refused)).toEqual({
+      kind: "cut-off",
+      cutOff: { class: "no_headroom", resetsAt: 1_800_000_000_000 },
+    });
     expect(classifyClaudeSignal({ ...refused, utilization: 1 })).toEqual({
       kind: "cut-off",
       cutOff: { class: "no_headroom", resetsAt: 1_800_000_000_000 },
