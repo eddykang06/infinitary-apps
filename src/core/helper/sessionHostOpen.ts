@@ -14,7 +14,6 @@ import { crewmateBuild, crewmateContractStamp, crewmateResume } from "../orchest
 import { CREWMATE_TOOLS } from "../pi/crewmateTaskTools";
 import { sessionPolicy } from "../policy/sessionPolicy";
 import { CREW_GUIDE_TOOL_NAME } from "../prompts/crewGuides";
-import { checkingScope } from "../quota/spentAllowance";
 import { sourceContext, sourceIdentity } from "../selfSource/resolve";
 import { serveAnswerFiles } from "../session/answerFiles";
 import { SESSION_COMPACTION } from "../session/compaction";
@@ -453,12 +452,7 @@ export class SessionHostOpen {
         held.heldRenewal = undefined;
         held.following = await followCompletions(
           session,
-          (placed) => {
-            // This computer's hold waits to scope a refused model: its turn's record says so.
-            const event =
-              placed.type === "turn_failed" && placed.cutOff && held.account
-                ? { ...placed, cutOff: checkingScope(placed.cutOff) }
-                : placed;
+          (event) => {
             if (event.type !== "tool_observation") held.endPending?.();
             // Work was admitted on this home's major, which includes folds:
             // its crewmate's directions go again.

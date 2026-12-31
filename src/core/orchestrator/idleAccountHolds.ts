@@ -211,6 +211,12 @@ export class AccountHolds {
     return this.stopHold(accountId, stop);
   }
 
+  /** A refusal's account hold waits for the reading taken after it, which scopes it to its model or the plan. */
+  private waitsToScope(accountId: string): boolean {
+    const standing = this.host.serveability?.cutOff(accountId);
+    return standing?.class === "no_headroom" && standing.model !== undefined;
+  }
+
   /** What holds one model of an account that serves its others: its own refusal, or its limit's reading. */
   private modelHold(accountId: string, model: string): LaneCutOff | undefined {
     const serveability = this.host.serveability;
@@ -294,6 +300,8 @@ export class AccountHolds {
         this.checkModelHolds(accountId, tasks);
         continue;
       }
+      // Neither the run-out card nor the first mate's wake before the reading says what ran out.
+      if (this.waitsToScope(accountId)) continue;
       const once = cutOffOnce(accountId, cutOff.since);
       if (this.host.inbox.woken(ACCOUNT_WAKE_REF, once)) continue;
       const movesByItself = (task: WakeTask) =>

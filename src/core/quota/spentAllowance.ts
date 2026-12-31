@@ -147,15 +147,27 @@ export function spentAllowanceHold(
   cutOff: CutOff,
   spent: SpentAllowance | undefined,
   sensedLeft: number | undefined,
+  sensedRoom?: SensedRoom,
 ): { cutOff: CutOff; seen?: HoldSeen } {
-  if (cutOff.model) {
-    // A refusal that names a model is held on the account until a reading
-    // taken after it shows room in the plan (`narrowHeldModel`):
-    // the sensor's reading from before it can be minutes old, and the
-    // refusal says nothing of whether the plan or the model is spent.
-    const { model, ...account } = cutOff;
+  if (cutOff.model && cutOff.checking) {
+    // A refusal that says neither that the model needs usage credits nor that
+    // the plan's window is spent is held on the account until a reading
+    // taken after it shows room in the plan (`narrowHeldModel`): the sensor's
+    // reading from before it can be minutes old.
+    const { model, checking: _checking, ...account } = cutOff;
     const held = spentAllowanceHold(account, spent, 0);
     return { ...held, seen: { ...held.seen, model } };
+  }
+  if (cutOff.model) {
+    // A refusal that names one model's credits holds that model only while
+    // the sensor reads room in the plan's account-wide allowance; otherwise
+    // the plan is spent too, and the account is held as any spent allowance.
+    const planLeft = sensedRoom?.planLeft;
+    if (planLeft !== undefined && planLeft > 0 && cutOff.resetsAt !== undefined) {
+      return { cutOff, seen: { creditsLeft: sensedRoom?.creditsLeft ?? 0 } };
+    }
+    const { model: _model, ...account } = cutOff;
+    return spentAllowanceHold(account, spent, sensedLeft);
   }
   if (spent)
     return {
@@ -197,31 +209,25 @@ export function narrowHeldModel(
 
 /**
  * What a turn's record says of a refused model right after the vault recorded
- * it: the account hold still waiting to scope the model is checking; one the
- * plan's own (no model) names none; with no account hold the model alone is held.
+ * it. A refusal still waiting for its reading keeps `checking`; one the
+ * account is held for without waiting (the plan's spent) names no model.
  */
 export function recordedScope(
   cutOff: CutOff,
   standing: { class: string; model?: string } | undefined,
 ): CutOff {
-  if (cutOff.class !== "no_headroom" || !cutOff.model || standing?.class !== "no_headroom")
-    return cutOff;
-  if (standing.model) return { ...cutOff, checking: true };
-  const { model: _model, ...plan } = cutOff;
-  return plan;
+  if (cutOff.class !== "no_headroom" || !cutOff.model) return cutOff;
+  if (cutOff.checking) {
+    if (standing?.model) return cutOff;
+    const { checking: _checking, ...held } = cutOff;
+    return standing?.class === "no_headroom" ? withoutModel(held) : held;
+  }
+  return standing?.class === "no_headroom" ? withoutModel(cutOff) : cutOff;
 }
 
-/**
- * The refusal of a model, as a computer that runs work records it: its hold
- * waits to scope the model until its own reading says (`recordCutOff`).
- */
-export function checkingScope(cutOff: CutOff): CutOff {
-  return cutOff.class === "no_headroom" &&
-    cutOff.model &&
-    cutOff.limit === undefined &&
-    cutOff.resetsAt !== undefined
-    ? { ...cutOff, checking: true }
-    : cutOff;
+function withoutModel(cutOff: CutOff): CutOff {
+  const { model: _model, ...plan } = cutOff;
+  return plan;
 }
 
 /** What recording a cut-off on this Mac reaches (the vault, the pushed readings, the quota clock). */
@@ -233,6 +239,8 @@ export type SpentAllowanceSeams = {
    * account, before any refusal is laid over it; undefined before one.
    */
   sensedLeft(accountId: string): number | undefined;
+  /** The account's room in the sensor's own latest reading (`roomOf`); undefined before one. */
+  sensedRoom?(accountId: string): SensedRoom | undefined;
   /** `AccountVault.noteCutOff`. */
   hold(accountId: string, cutOff: CutOff, seen?: HoldSeen): void;
   /** Whether a spent allowance stands on the account after `hold`. */
@@ -269,7 +277,12 @@ export function recordCutOff(
     return;
   }
   const spent = heldAgainst(cutOff, seams.providerOf(accountId), seams.latest(), accountId, now);
-  const held = spentAllowanceHold(cutOff, spent, seams.sensedLeft(accountId));
+  const held = spentAllowanceHold(
+    cutOff,
+    spent,
+    seams.sensedLeft(accountId),
+    seams.sensedRoom?.(accountId),
+  );
   seams.hold(accountId, held.cutOff, held.seen);
   if (!seams.holding(accountId)) return;
   if (spent)

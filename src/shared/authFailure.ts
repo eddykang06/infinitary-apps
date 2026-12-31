@@ -187,12 +187,12 @@ export type CutOffClass = (typeof CUT_OFF_CLASSES)[number];
 
 /**
  * A typed cut-off. `resetsAt` (epoch ms) rides `no_headroom` when the provider named one.
- * `model` rides every `no_headroom` a Claude turn refused for a model it asked for: the
- * refusal may be that model's usage credits while the plan's own allowance has
- * room (a Claude credits-only model). The recorder holds that model alone while
- * the plan meter reads room, and the account otherwise (`spentAllowanceHold`).
- * `checking` rides that `model` while the account stays held for it until a
- * reading taken after the refusal shows whether the plan has room.
+ * `model` rides a `no_headroom` the provider gave one model alone: it needs
+ * usage credits, which are spent, while the plan's own allowance may have
+ * room (a Claude credits-only model). It is held on that model, not the account.
+ * `checking` rides that `model` when the refusal did not say what ran out and
+ * its plan window was not spent: the account stays held until a reading taken
+ * after the refusal shows whether the plan has room (`narrowHeldModel`).
  * `limit` rides such a `model` when what is spent is a limit the model
  * shares with a group of the account's models, named as the provider names
  * the group (an Antigravity usage report's "Claude and GPT models"), not
@@ -453,6 +453,14 @@ export type ClaudeSignal = {
   resetsAt?: number;
   /** That reading's `overageStatus`: whether extra usage answers past the plan window. */
   overageStatus?: string;
+  /**
+   * That reading says the refused model needs usage credits: its
+   * `errorCode` is `credits_required`, or what it refused is an overage
+   * window rather than one of the plan's.
+   */
+  creditsRequired?: boolean;
+  /** That reading's share of its window used, 1 when the window is spent. */
+  utilization?: number;
   /** The model the turn asked for. */
   model?: string;
 };
@@ -562,9 +570,22 @@ export function classifyClaudeSignal(signal: ClaudeSignal): ClaudeOutcome {
       cutOff: {
         class: "no_headroom",
         ...(signal.resetsAt !== undefined ? { resetsAt: signal.resetsAt } : {}),
-        ...(signal.model ? { model: signal.model } : {}),
+        ...refusedModel(signal),
       },
     };
   }
   return { kind: "turn-failed" };
+}
+
+/**
+ * The model a spent-allowance refusal names: one that says it needs usage
+ * credits holds that model alone at once. One that says neither that nor a
+ * spent plan window (`utilization` 1) leaves the account held until a reading
+ * after it shows what ran out; a spent plan window names no model.
+ */
+function refusedModel(signal: ClaudeSignal): Pick<CutOff, "model" | "checking"> {
+  if (!signal.model) return {};
+  if (signal.creditsRequired) return { model: signal.model };
+  if (signal.utilization !== undefined && signal.utilization >= 1) return {};
+  return { model: signal.model, checking: true };
 }

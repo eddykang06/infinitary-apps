@@ -988,9 +988,7 @@ export class CrewTurns {
     // another computer met it on that computer's own sign-in, which records
     // it there (docs/helper.md, "Its own sign-ins"): never on this Mac's
     // account, whose Firstmate and crew keep serving.
-    // The classifier names the model the turn asked for; the vault decides the
-    // scope, so the record follows what it held. A computer that runs work
-    // marked its own (`checkingScope`).
+    // The record follows what the vault held for the refused model.
     if (cutOff && task.accountId && this.core.facts.machineOf(task.id) === LOCAL_MACHINE_ID) {
       this.core.options.noteCutOff?.(task.accountId, cutOff);
       cutOff = recordedScope(cutOff, this.core.facts.serveability()?.cutOff(task.accountId));

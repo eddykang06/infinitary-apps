@@ -397,8 +397,8 @@ describe("extra usage in the pushed reading", () => {
   });
 
   // Reported: a credits-only model's refusal paused the whole Claude account
-  // while its plan windows had room. The refusal names the model the turn asked for.
-  it("names the model on every spent-allowance refusal, with or without the credits marker", () => {
+  // while its plan windows had room. The refusal names the model it held.
+  it("names the model a refusal for usage credits holds, and none for a spent plan window", () => {
     const failedOn = (name: string) => {
       const state = createNormalizerState();
       state.model = "claude-fable-5-2";
@@ -414,11 +414,34 @@ describe("extra usage in the pushed reading", () => {
       resetsAt: 1_763_074_800_000,
       model: "claude-fable-5-2",
     });
-    // The scope is decided from the plan meter (`spentAllowanceHold`), not here.
     expect(failedOn("claude-rate-limit-out-of-credits.json")).toEqual({
       class: "no_headroom",
       resetsAt: 1_763_074_800_000,
+    });
+  });
+
+  // Reported: a refusal of a model that carried no credits code paused every
+  // Claude seat. With the plan window short of spent, the refusal names the
+  // model and waits for the reading after it (docs/quota.md, "A hold on one model").
+  it("names the model, checking, for a refusal that says neither credits nor a spent plan window", () => {
+    const state = createNormalizerState();
+    state.model = "claude-fable-5-2";
+    const refused = fixture("claude-rate-limit-credits-required.json") as {
+      rate_limit_info: Record<string, unknown>;
+    };
+    delete refused.rate_limit_info.errorCode;
+    fmEventsFromClaudeMessage(refused, "task-1", state);
+    expect(
+      fmEventsFromClaudeMessage(
+        successResult({ is_error: true, result: "API Error: 429" }),
+        "task-1",
+        state,
+      ).failure?.cutOff,
+    ).toEqual({
+      class: "no_headroom",
+      resetsAt: 1_763_074_800_000,
       model: "claude-fable-5-2",
+      checking: true,
     });
   });
 });

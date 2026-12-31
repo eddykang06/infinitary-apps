@@ -914,7 +914,12 @@ describe("CrewSupervisor", () => {
         type: "turn_failed",
         taskId,
         error: "429",
-        cutOff: { class: "no_headroom", resetsAt: 1_800_000_000_000, model: "claude-fable-5-2" },
+        cutOff: {
+          class: "no_headroom",
+          resetsAt: 1_800_000_000_000,
+          model: "claude-fable-5-2",
+          checking: true,
+        },
       });
       crewmate.emit({ type: "turn_end", taskId });
       crewmate.finishPrompt();
@@ -931,15 +936,11 @@ describe("CrewSupervisor", () => {
 
   it("records a typed backend's session failure as typed, so its words never read as a sign-in", async () => {
     const crewmate = {
-      ...fakeCrewmate({ model: { provider: "anthropic-claude", id: "claude-fable-5-2" } }),
+      ...fakeCrewmate(),
       controlProfile: { ...PI_CONTROL_PROFILE, backgroundWork: "client", failureSignals: "typed" },
     } satisfies FakeCrewmate;
     const { supervisor, cards, tasks } = setup(crewmate);
-    const { taskId, started } = await supervisor.intake.commission({
-      title: "t",
-      intent: intentOf("work"),
-    });
-    await started;
+    const { taskId } = await supervisor.intake.commission({ title: "t", intent: intentOf("work") });
     await tick();
     // The client exited, in words a prose classifier would read as a sign-in.
     crewmate.failPrompt("Claude Code process exited with code 1: 401 Unauthorized");

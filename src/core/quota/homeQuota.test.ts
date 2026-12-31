@@ -594,7 +594,12 @@ describe("a Claude model's refusal, through the real sensor path", () => {
       windowId: "five_hour",
       resetsAt: resetsAt(),
     });
-    home.noteCutOff(id, { class: "no_headroom", resetsAt: resetsAt(), model: FABLE });
+    home.noteCutOff(id, {
+      class: "no_headroom",
+      resetsAt: resetsAt(),
+      model: FABLE,
+      checking: true,
+    });
     await settle();
   };
   const left = (home: Awaited<ReturnType<typeof heldHome>>["home"], id: string) =>

@@ -687,6 +687,14 @@ export class AccountVault {
     }
     if (cutOff.class === "no_headroom") this.forgetServedOnCredits(account);
     if (cutOff.class === "no_headroom" && spentHoldOver(cutOff, now)) return;
+    if (cutOff.class === "no_headroom" && cutOff.model && cutOff.resetsAt !== undefined) {
+      this.modelHolds.hold(accountId, cutOff.model, {
+        ...seen,
+        resetsAt: cutOff.resetsAt,
+        ...(cutOff.limit !== undefined ? { limit: cutOff.limit } : {}),
+      });
+      return;
+    }
     // A cut-off with a looser way back never replaces a stricter one that
     // stands: a refusal outlives a later lost sign-in or spent allowance
     // (a turn already in flight settling after it), or a clock or a routine

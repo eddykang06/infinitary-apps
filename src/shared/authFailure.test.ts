@@ -273,18 +273,32 @@ describe("classifyClaudeSignal", () => {
       }),
     ).toEqual({ kind: "cut-off", cutOff: { class: "no_headroom", resetsAt: 1_800_000_000_000 } });
   });
-  // Reported (Claude 429 on Fable): a refusal whose credits marker the client
-  // did not type paused every Claude seat; the recorder scopes by the plan meter.
-  it("names the refused model on a spent allowance without a typed credits marker", () => {
-    expect(
-      classifyClaudeSignal({
-        ...failedResult,
-        assistantError: "rate_limit",
-        rateLimitStatus: "rejected",
+  // Reported (Claude 429 on Fable): a refusal that names neither credits nor a
+  // spent plan window waits for a reading taken after it.
+  it("marks the refused model as checking when the refusal says neither credits nor a spent plan window", () => {
+    const refused = {
+      ...failedResult,
+      assistantError: "rate_limit",
+      rateLimitStatus: "rejected",
+      resetsAt: 1_800_000_000_000,
+      model: "claude-fable-5-2",
+    } as const;
+    const checking = {
+      kind: "cut-off",
+      cutOff: {
+        class: "no_headroom",
         resetsAt: 1_800_000_000_000,
         model: "claude-fable-5-2",
-      }),
-    ).toEqual({
+        checking: true,
+      },
+    };
+    expect(classifyClaudeSignal(refused)).toEqual(checking);
+    expect(classifyClaudeSignal({ ...refused, utilization: 0.3 })).toEqual(checking);
+    expect(classifyClaudeSignal({ ...refused, utilization: 1 })).toEqual({
+      kind: "cut-off",
+      cutOff: { class: "no_headroom", resetsAt: 1_800_000_000_000 },
+    });
+    expect(classifyClaudeSignal({ ...refused, utilization: 0.3, creditsRequired: true })).toEqual({
       kind: "cut-off",
       cutOff: { class: "no_headroom", resetsAt: 1_800_000_000_000, model: "claude-fable-5-2" },
     });

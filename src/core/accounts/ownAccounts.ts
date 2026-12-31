@@ -153,6 +153,7 @@ export type OwnAllowance = {
   reading: (refresh: QuotaRefresh) => QuotaRefresh;
   /** The lowest percent left in the sensor's own latest reading, before a refusal is laid over it. */
   sensedLeft: (accountId: string) => number | undefined;
+  sensedRoom: (accountId: string) => SensedRoom | undefined;
   /** What was read under a login that changed is not the account's any more. */
   forget: (accountId: string) => void;
   /**
@@ -320,6 +321,7 @@ export function ownAllowance(
   const { vault, served } = store;
   const unread = new Map<string, ProviderOutcome>();
   const sensedLeft = new Map<string, number>();
+  const sensedRoom = new Map<string, SensedRoom>();
   const plans = new PlanWatch();
   const runReader = claude.reader ?? ((command: string) => runAllowanceReader(command));
   // The last run of each account's reader, served until the Claude ask
@@ -376,6 +378,7 @@ export function ownAllowance(
         vault.noteCutOff(accountId, { class: "no_headroom", resetsAt: later });
     }
     const room = roomOf(windows);
+    sensedRoom.set(accountId, room);
     return room;
   };
   /**
@@ -664,8 +667,10 @@ export function ownAllowance(
       }
     },
     sensedLeft: (accountId) => sensedLeft.get(accountId),
+    sensedRoom: (accountId) => sensedRoom.get(accountId),
     forget: (accountId) => {
       sensedLeft.delete(accountId);
+      sensedRoom.delete(accountId);
       readerReads.delete(accountId);
     },
     checkReader: (command) => runReader(command),
@@ -689,6 +694,7 @@ export function ownAllowance(
           {
             vault,
             sensedLeft: (id) => sensedLeft.get(id),
+            sensedRoom: (id) => sensedRoom.get(id),
             ...refusal,
           },
           accountId,
@@ -703,6 +709,7 @@ export function ownAllowance(
         {
           vault,
           sensedLeft: (id) => sensedLeft.get(id),
+          sensedRoom: (id) => sensedRoom.get(id),
           ...refusal,
         },
         accountId,
@@ -752,6 +759,7 @@ function recordOwnCutOff(
   seams: {
     vault: Pick<AccountVault, "get" | "noteCutOff" | "cutOff">;
     sensedLeft: (accountId: string) => number | undefined;
+    sensedRoom: (accountId: string) => SensedRoom | undefined;
   } & Partial<OwnRefusal>,
   accountId: string,
   cutOff: CutOff,
@@ -764,6 +772,7 @@ function recordOwnCutOff(
       providerOf: (id) => vault.get(id)?.providerId,
       latest: () => latest ?? undefined,
       sensedLeft: seams.sensedLeft,
+      sensedRoom: seams.sensedRoom,
       hold: (id, held, seen) => vault.noteCutOff(id, held, seen),
       holding: (id) => vault.cutOff(id)?.class === "no_headroom",
       refuse: seams.refuse ?? (() => {}),
